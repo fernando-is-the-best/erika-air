@@ -110,6 +110,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 #drops { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 @media (max-width: 640px) { .tm { flex-direction: column; align-items: stretch } }
 @media (max-width: 640px) { .ev { flex-direction: column; align-items: stretch } .ev .evr { justify-content: space-between } .stat { grid-template-columns: 90px 1fr 60px } }
+/* phones turned sideways: a smaller map up under the lap times, so it doesn't cover BACK and GAS */
+@media (max-height: 520px) and (min-width: 641px) { #mini { width: 96px; height: 96px; bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 116px) } #tower { font-size: 12px } }
 @media (max-width: 640px) { #tower { min-width: 140px; font-size: 12px } #timing { min-width: 140px } #timing .cur { font-size: 20px } #mini { width: 110px; height: 110px; bottom: 116px } #dash { bottom: 112px } }
 /* Erika Pro look: one design for every screen. Inter for text, Barlow Condensed for titles, a solid dark panel with hairline borders,
    colour only on what is selected and on the main button */
