@@ -6141,7 +6141,7 @@ const MotoChamp = {
       P.best[C.id] = Math.min(P.best[C.id] || 99, me); if (me === 1) P.titles = (P.titles || 0) + 1;
       P.last = P.last || {}; P.last[C.id] = { pos: me, pts: s.pts.You || 0, champ: table[0][0], champPts: table[0][1] };
       delete P.on[C.id];
-      html += `<tr><td colspan="4" style="color:#ffd60a;font-size:1.15em;padding-top:6px"><b>${me === 1 ? `🏆 WORLD CHAMPION! You won the ${C.name}!` : me <= 3 ? `${me === 2 ? '🥈' : '🥉'} You finished the season P${me}. ${table[0][0]} is champion.` : `Season over: you finished P${me}. ${table[0][0]} is champion with ${table[0][1]} points.`}</b></td></tr>`;
+      html += `<tr><td colspan="4" style="color:#ffd60a;font-size:1.15em;padding-top:6px"><b>${me === 1 ? `🏆 CHAMPION! You won the ${C.name}!` : me <= 3 ? `${me === 2 ? '🥈' : '🥉'} You finished the season P${me}. ${table[0][0]} is champion.` : `Season over: you finished P${me}. ${table[0][0]} is champion with ${table[0][1]} points.`}</b></td></tr>`;
       if (me === 1) game.finishFx = { t: performance.now(), text: 'CHAMPION!' };
     }
     this.save(); return html;
