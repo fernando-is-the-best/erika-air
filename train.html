@@ -133,6 +133,11 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
 .sched { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; font-size: 13.5px; font-variant-numeric: tabular-nums } .sched b { font-weight: 600 } .sched span { color: var(--dim) }
 .grade { font: 800 64px/1 var(--disp); color: var(--accent) }
 @media (max-width: 900px) { #tLine { width: 300px; height: 96px } }
+/* phones turned sideways: a smaller dial and lever, and the route strip below the touch buttons */
+@media (max-height: 520px) and (min-width: 701px) {
+  #tSpeed { width: 150px; height: 150px } #tLever { left: calc(max(14px, env(safe-area-inset-left)) + 160px); width: 58px; padding: 5px 4px; gap: 0 } #tLever i { font-size: 8.5px; padding: 0; line-height: 1.25 }
+  #tLine { width: 270px; height: 64px } #tNext { padding: 6px 10px } #tNext .n { font-size: 20px } #tClock .c { font-size: 22px }
+}
 @media (max-width: 700px) {
   #tSpeed { width: 150px; height: 150px; bottom: 100px } #tLever { left: calc(max(14px, env(safe-area-inset-left)) + 160px); bottom: 100px; width: 60px } #tLever i { font-size: 9px; padding: 0 }
   #tLine { width: calc(100% - 28px); height: 70px; top: calc(max(14px, env(safe-area-inset-top)) + 150px); bottom: auto } #tLim { top: calc(max(14px, env(safe-area-inset-top)) + 92px) }
