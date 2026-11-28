@@ -504,6 +504,7 @@ table.records{width:100%;border-collapse:collapse;font-size:13px}table.records t
     <div id="scr-settings" class="screen hidden"><p class="sub">Settings</p><div id="settingsRows"></div></div>
     <div id="scr-track" class="screen hidden"><p class="sub" id="trackTitle"></p><div id="trackBack"></div><div id="trackPreview"></div><div class="worlds tracks" id="trackCards"></div></div>
     <div id="scr-setup" class="screen hidden"><p class="sub" id="setupTitle"></p><div id="setupRows"></div></div>
+    <div id="scr-mchamp" class="screen hidden"><p class="sub" id="mchampTitle">Championship</p><div id="mchampRows"></div></div>
     <div id="scr-career" class="screen hidden"><p class="sub" id="careerTitle">Career</p><div id="careerRows"></div></div>
     <div id="scr-board" class="screen hidden"><p class="sub">Leaderboards — your best laps, the field, and 🌐 friends you've raced online</p><div id="boardRows"></div></div>
     <div id="scr-tune" class="screen hidden"><p class="sub" id="tuneTitle">Tuning</p><div id="tuneRows"></div></div>
@@ -5892,7 +5893,7 @@ class Race {
       return `<tr class="${r.player ? 'me' : ''}"><td>${k + 1}</td><td><i style="background:${r.color}"></i>${r.name}${r.ai ? ` <small style="opacity:.55">${r.ai.style}</small>` : ''}</td><td>${t}</td><td>${fmtTime(best)}</td></tr>`;
     }).join('');
     const penNote = this.penLog.length ? `<tr><td colspan="4" style="color:#ff9a8a;font-size:.85em;padding-top:10px">Penalties: ${this.penLog.map(p => `+${p.sec} s ${p.why}`).join(' · ')}</td></tr>` : '';
-    const careerNote = game.cfg && game.cfg.challenge ? Challenges.raceDone(st) : game.cfg && game.cfg.career && game.cfg.career.event ? Career.raceDone(game.cfg, st) : '';
+    const careerNote = game.cfg && game.cfg.motoChamp ? MotoChamp.raceDone(game.cfg, st) : game.cfg && game.cfg.challenge ? Challenges.raceDone(st) : game.cfg && game.cfg.career && game.cfg.career.event ? Career.raceDone(game.cfg, st) : '';
     $('resultsTitle').textContent = `${this.world.name} — ${this.spec.pid === 'road_rick' ? 'Rickshaw' : isBike(this.spec.pid) ? 'GP Bike' : this.cls === 'f1' ? 'F1' : this.cls === 'gt' ? 'GT3' : 'Road car'} race, ${this.laps} lap${this.laps > 1 ? 's' : ''}`;
     $('resultsTable').innerHTML = `<tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>` + rows + penNote + careerNote;
     Menu.show('results'); setPaused(true, true);
@@ -6097,6 +6098,56 @@ const MODES = {
   gt:   { name: 'GT3 Race', desc: 'GT3 sports cars: 6.2 V8, about 550 hp on slicks with a big wing, against a full GT3 field.' },
 };
 
+/* ============================ MOTO CHAMPIONSHIP ============================
+   Erika Moto only: a season of Grand Prix races. Every round gives MotoGP points (25 for a win down to 1 for 15th),
+   the same riders come back every round, and whoever has the most points after the last round is the champion.
+   You can pick any bike from the championship's class before each round. Saved in this browser (and in the save slots). */
+const MOTO_POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const MOTO_CHAMPS = [
+  { id: 'motogp', name: 'MotoGP World Championship', group: 'MotoGP bikes', laps: 3, opp: 11, diff: 'medium',
+    desc: 'Six Grand Prix on the MotoGP bikes, from Barcelona to Brazil.',
+    rounds: [{ track: 'catalunya' }, { track: 'silverstone' }, { track: 'redbullring' }, { track: 'sepang', weather: 'changing' }, { track: 'cota' }, { track: 'interlagos', tod: 'golden' }] },
+  { id: 'sbk', name: 'Superbike Cup', group: 'Superbikes', laps: 3, opp: 11, diff: 'medium',
+    desc: 'Four races on the road superbikes, with lights and mirrors still on.',
+    rounds: [{ track: 'brandshatch' }, { track: 'oschersleben' }, { track: 'zandvoort', weather: 'cloudy' }, { track: 'monza', tod: 'dusk' }] },
+];
+const MotoChamp = {
+  get p() { if (!this._p) this._p = Object.assign({ on: {}, best: {}, titles: 0 }, load('erikamoto.v1.motochamp') || {}); return this._p; },
+  save() { store('erikamoto.v1.motochamp', this.p); },
+  get(id) { return MOTO_CHAMPS.find((c) => c.id === id); },
+  season(C) { return this.p.on[C.id] || { round: 0, pts: {}, res: [] }; },
+  bikes(C) { return MOTO_BIKES.filter((b) => b.group === C.group && (b.id === GP_BIKE.id || !Career.blocked(b.id))); },
+  bike(C) { const l = this.bikes(C), s = this.season(C), id = s.bike || load(MOTO_SEL); return (l.find((b) => b.id === id) || l[0]).id; },
+  myPos(C) { return this.table(C).findIndex(([n]) => n === 'You') + 1 || '–'; },
+  table(C) { const s = this.season(C); return Object.entries(s.pts).sort((a, b) => b[1] - a[1] || (a[0] === 'You' ? -1 : b[0] === 'You' ? 1 : 0)); },
+  start(C) {
+    const s = this.season(C), R = C.rounds[s.round], c = Menu.choice; if (!R) return;
+    startSession({ mode: 'road', track: R.track, car: 'road', variant: this.bike(C), laps: C.laps, difficulty: C.diff, opponents: C.opp, startPos: 'middle',
+      gfx: c.gfx, tod: R.tod || 'noon', weather: R.weather || 'clear', limits: c.limits || 'lenient', tyre: 'M', formation: false, fuel: 'off', damage: c.damage || 'light',
+      motoChamp: { id: C.id, round: s.round } });
+  },
+  reset(C) { delete this.p.on[C.id]; this.save(); },
+  // after a championship race: points for everyone, the table, and the trophy after the last round. Returns HTML for the results page.
+  raceDone(cfg, st) {
+    const C = this.get(cfg.motoChamp.id), P = this.p; if (!C) return '';
+    const s = P.on[C.id] || (P.on[C.id] = { round: 0, pts: {}, res: [] });
+    if (s.round !== cfg.motoChamp.round) return '';   // this round already counted
+    const pos = st.findIndex((r) => r.player) + 1;
+    st.forEach((r, k) => { const n = r.player ? 'You' : r.name; s.pts[n] = (s.pts[n] || 0) + (MOTO_POINTS[k] || 0); });
+    s.res.push(pos); s.round++; s.bike = cfg.variant;
+    const table = this.table(C), me = table.findIndex(([n]) => n === 'You') + 1, got = MOTO_POINTS[pos - 1] || 0;
+    let html = `<tr><td colspan="4" style="padding-top:10px">🏆 <b>${C.name}</b> · round ${s.round} of ${C.rounds.length}. You scored <b>${got}</b> point${got === 1 ? '' : 's'} and you're <b>P${me}</b> with ${s.pts.You || 0}. Top 3: ${table.slice(0, 3).map(([n, v]) => `${n} ${v}`).join(' · ')}</td></tr>`;
+    game.motoChampDone = s.round >= C.rounds.length;
+    if (game.motoChampDone) {
+      P.best[C.id] = Math.min(P.best[C.id] || 99, me); if (me === 1) P.titles = (P.titles || 0) + 1;
+      P.last = P.last || {}; P.last[C.id] = { pos: me, pts: s.pts.You || 0, champ: table[0][0], champPts: table[0][1] };
+      delete P.on[C.id];
+      html += `<tr><td colspan="4" style="color:#ffd60a;font-size:1.15em;padding-top:6px"><b>${me === 1 ? `🏆 WORLD CHAMPION! You won the ${C.name}!` : me <= 3 ? `${me === 2 ? '🥈' : '🥉'} You finished the season P${me}. ${table[0][0]} is champion.` : `Season over: you finished P${me}. ${table[0][0]} is champion with ${table[0][1]} points.`}</b></td></tr>`;
+      if (me === 1) game.finishFx = { t: performance.now(), text: 'CHAMPION!' };
+    }
+    this.save(); return html;
+  },
+};
 /* ================================ CAREER ================================
    Earn credits in races, pass licence tests, buy cars, win championships. Saved in this browser. */
 /* Career racing teams: join one (Career screen) to race in its colours with a team-mate, get its perk, and score in an 8-race
@@ -6493,7 +6544,7 @@ const WORLD_BLD = [
    Saves live in this browser — "Download this save" makes a file you can open on another computer. */
 const Saves = {
   N: 3,
-  isGameKey: k => !!k && (k === 'erikamoto.v1.career' || k === 'erikamoto.v1.rush' || k.startsWith('erikamoto.v1.lb.') || k.startsWith('erikamoto.v1.tune.') || k === 'cargame.v1.flat.bestDrift'),
+  isGameKey: k => !!k && (k === 'erikamoto.v1.career' || k === 'erikamoto.v1.motochamp' || k === 'erikamoto.v1.rush' || k.startsWith('erikamoto.v1.lb.') || k.startsWith('erikamoto.v1.tune.') || k === 'cargame.v1.flat.bestDrift'),
   liveKeys() { const o = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (this.isGameKey(k)) o.push(k); } return o; },
   slot(i) { return load('erikamoto.v1.slot.' + i); },
   any() { for (let i = 0; i < this.N; i++) if (this.slot(i)) return true; return false; },
@@ -6507,16 +6558,16 @@ const Saves = {
     try { localStorage.setItem('erikamoto.v1.slot.' + i, JSON.stringify({ name: old.name || `Game ${i + 1}`, created: old.created || Date.now(), date: Date.now(), sum: this.summary(), data })); } catch (e) {}
   },
   touch() { clearTimeout(this._t); this._t = setTimeout(() => this.commit(), 300); },
-  clearLive() { for (const k of this.liveKeys()) localStorage.removeItem(k); Career._p = null; },
+  clearLive() { for (const k of this.liveKeys()) localStorage.removeItem(k); Career._p = null; MotoChamp._p = null; },
   open(i) {
     const s = this.slot(i); if (!s) return false;
     this.commit(); this.clearLive();
     for (const [k, v] of Object.entries(s.data || {})) if (this.isGameKey(k)) try { localStorage.setItem(k, v); } catch (e) {}
-    Career._p = null; this.active = i; return true;
+    Career._p = null; MotoChamp._p = null; this.active = i; return true;
   },
   fresh(i) {   // a new game in slot i (whatever was there is replaced)
     this.commit(); this.clearLive(); localStorage.removeItem('erikamoto.v1.slot.' + i);
-    this.active = i; Career._p = null; Career.save(); this.commit();
+    this.active = i; Career._p = null; MotoChamp._p = null; Career.save(); this.commit();
   },
   remove(i) { localStorage.removeItem('erikamoto.v1.slot.' + i); if (this.active === i) { this.clearLive(); this.active = -1; } },
   // first run with this version: whatever you'd already played becomes save slot 1
@@ -7056,6 +7107,7 @@ const Menu = {
     if (name === 'pause') this.renderPause();
     if (name === 'tune') this.renderTune();
     if (name === 'career') this.renderCareer();
+    if (name === 'mchamp') this.renderMotoChamp();
     if (name === 'board') this.renderBoard();
     if (name === 'race') this.renderRace();
     if (name === 'world') this.renderWorld();
@@ -7143,6 +7195,11 @@ const Menu = {
     else if (k === 'lbt') { this.lbTrack = v; const keep = this.sel; this.renderBoard(); this.sel = keep; this.highlight(); }
     else if (k === 'lbc') { this.lbCls = v; const keep = this.sel; this.renderBoard(); this.sel = keep; this.highlight(); }
     else if (k === 'creset') { if (this.resetArm) { localStorage.removeItem('erikamoto.v1.career'); Career._p = null; this.resetArm = false; Saves.touch(); } else { this.resetArm = true; setTimeout(() => this.resetArm = false, 3000); banner('Click "Reset career" again to wipe your career'); } this.renderCareer(); }
+    else if (k === 'mchamp') { this.mcSel = v || null; this.mcResetArm = false; if (game.world) { game.race = null; game.chal = null; MenuScene.start(); } this.show('mchamp'); }
+    else if (k === 'mcgo') { const C = MotoChamp.get(v); if (C) MotoChamp.start(C); }
+    else if (k === 'mcnext') { const C = MotoChamp.get(v); if (C) MotoChamp.start(C); }
+    else if (k === 'mcbike') { const [id, b] = v.split('='), C = MotoChamp.get(id); if (C) { const P = MotoChamp.p; (P.on[id] || (P.on[id] = { round: 0, pts: {}, res: [] })).bike = b; MotoChamp.save(); store(MOTO_SEL, b); } const keep = this.sel; this.renderMotoChamp(); this.sel = keep; this.highlight(); }
+    else if (k === 'mcreset') { const C = MotoChamp.get(v); if (C) { if (this.mcResetArm) { MotoChamp.reset(C); this.mcResetArm = false; banner('Season started over'); } else { this.mcResetArm = true; setTimeout(() => { this.mcResetArm = false; }, 3000); banner('Click "Start over" again to wipe this season'); } } const keep = this.sel; this.renderMotoChamp(); this.sel = keep; this.highlight(); }
     else if (k === 'cnext') { const e = CAREER.events.find(x => x.id === game.cfg.career.event); Career.startEvent(e); }
     else if (k === 'noop') {}
     else if (k === 'tset' || k === 'treset') {
@@ -7162,6 +7219,7 @@ const Menu = {
   back() {
     if (MOTO && this.screen === 'home') return;
     if (MOTO && this.screen === 'track') { this.show('home'); return; }
+    if (this.screen === 'mchamp') { if (this.mcSel) { this.mcSel = null; this.show('mchamp'); } else this.show('home'); return; }
     if (this.screen === 'home' || this.screen === 'saves') { this.show('title'); return; }
     if (this.screen === 'title') return;
     if (this.screen === 'mp') {
@@ -7268,7 +7326,9 @@ const Menu = {
       : !todo ? "You finished the briefing! Bring it to my pit wall."
       : `Next on your briefing: ${todo[0]}.`;
     if (MOTO) {   // Erika Moto: straight to a Grand Prix bike race, or the settings
+      const on = MOTO_CHAMPS.find((C) => MotoChamp.p.on[C.id]), onS = on && MotoChamp.season(on);
       $('modeCards').innerHTML = hm('flag', 'Race', MOTO_BIKES.length + ' bikes on ' + TRACK_ORDER.length + ' circuits: MotoGP bikes and road superbikes. Choose a bike, a track, the field and the weather.', 'bikes', 'big')
+        + hm('trophy', 'Championship', on ? `${on.name}: round ${onS.round + 1} of ${on.rounds.length} is next. You have ${onS.pts.You || 0} points.` : 'A season of races with points. Win the most points to be champion.', 'mchamp', 'big')
         + hm('gear', 'Settings', 'Graphics, sound, steering and controls.', 'settings');
       $('nextEvent').innerHTML = ''; this.bind('modeCards'); return;
     }
@@ -7440,6 +7500,44 @@ const Menu = {
     if (!rows.some(r => r.me)) html += `<p class="sub" style="margin-top:8px">No laps yet — set a clean lap here in Free Drive, Qualifying or a race to get on the board.</p>`;
     $('boardRows').innerHTML = html; this.bind('boardRows');
   },
+  // Erika Moto: the championships (a list, then one championship's rounds, bike and points table)
+  renderMotoChamp() {
+    const P = MotoChamp.p, medal = (p) => p === 1 ? '🥇' : p === 2 ? '🥈' : p === 3 ? '🥉' : p && p < 99 ? `P${p}` : '';
+    const C = this.mcSel && MotoChamp.get(this.mcSel);
+    let html = this.card('back', '← Back', 'back');
+    if (!C) {
+      $('mchampTitle').innerHTML = `Championships <b>·</b> ${P.titles ? `🏆 ${P.titles} title${P.titles > 1 ? 's' : ''} won` : 'win a season to be champion'}`;
+      html += '<div class="worlds">';
+      for (const X of MOTO_CHAMPS) {
+        const s = P.on[X.id];
+        const st = s && s.round ? `Round ${s.round + 1} of ${X.rounds.length} next · you're P${MotoChamp.myPos(X)} with ${s.pts.You || 0} points` : `${X.rounds.length} rounds: ${X.rounds.map((r) => TRACK_DATA[r.track].name).join(', ')}`;
+        html += this.card('world', `<h3>🏆 ${X.name} ${medal(P.best[X.id])}</h3><p>${X.desc}<br>${X.group} · ${X.laps} laps a race · ${X.opp + 1} riders<br><b>${st}</b></p>`, 'mchamp:' + X.id);
+      }
+      html += `</div><p style="margin:12px 0 0;opacity:.75;font:500 14px/1.45 system-ui,sans-serif">Points every race: 1st 25 · 2nd 20 · 3rd 16 · 4th 13 · 5th 11 · 6th 10 … down to 1 point for 15th.</p>`;
+    } else {
+      const s = MotoChamp.season(C), next = C.rounds[s.round], bike = MotoChamp.bike(C);
+      $('mchampTitle').innerHTML = `🏆 ${C.name} <b>·</b> ${s.round ? `round ${s.round + 1} of ${C.rounds.length} next` : 'new season'}`;
+      html += `<div class="setup"><div><div class="sec">Rounds</div><table class="records"><tr><th>#</th><th>Circuit</th><th>Conditions</th><th>You</th></tr>${C.rounds.map((r, i) => {
+        const done = i < s.round, now = i === s.round, cond = [r.weather === 'changing' ? 'rain later' : r.weather === 'cloudy' ? 'cloudy' : '', r.tod === 'golden' ? 'golden hour' : r.tod === 'dusk' ? 'dusk' : ''].filter(Boolean).join(', ') || 'sunny';
+        return `<tr style="${now ? 'color:var(--acc);font-weight:700' : done ? 'opacity:.75' : ''}"><td>${i + 1}</td><td>${now ? '▶ ' : ''}${TRACK_DATA[r.track].name}</td><td>${cond}</td><td>${done ? (medal(s.res[i]) || 'P' + s.res[i]) + ` · ${MOTO_POINTS[s.res[i] - 1] || 0} pts` : ''}</td></tr>`; }).join('')}</table>`;
+      const row = (label, opts) => `<div class="optrow"><span>${label}</span><div>${opts.join('')}</div></div>`;
+      html += `<div class="sec">Your bike</div>` + row(C.group === 'MotoGP bikes' ? 'MotoGP' : 'Superbikes', MotoChamp.bikes(C).map((b) => this.card('opt' + (b.id === bike ? ' on' : ''), `${b.name} · ${tunedSpec('road', TUNE_DEF, b.id).hp} hp`, `mcbike:${C.id}=${b.id}`)));
+      html += `<p style="opacity:.7;font-size:13px;margin:-2px 0 8px 144px">${variantOf('road', bike).desc}. You can change bikes between rounds.</p>`;
+      const tbl = MotoChamp.table(C);
+      if (tbl.length) html += `<div class="sec">Points table</div><table class="records"><tr><th>Pos</th><th>Rider</th><th>Points</th><th>Gap</th></tr>${tbl.map(([n, v], i) =>
+        `<tr style="${n === 'You' ? 'color:var(--acc);font-weight:700' : ''}"><td>${i + 1}</td><td>${n === 'You' ? 'You' : n}</td><td>${v}</td><td>${i ? '-' + (tbl[0][1] - v) : ''}</td></tr>`).join('')}</table>`;
+      const L = P.last && P.last[C.id];
+      if (L) html += `<p style="opacity:.75;font-size:13px;margin:8px 0">Last season: you were ${L.pos === 1 ? '<b>champion</b> 🏆' : 'P' + L.pos} with ${L.pts} points${L.pos === 1 ? '' : `. ${L.champ} won with ${L.champPts}`}.</p>`;
+      html += '</div>';
+      const R = next || C.rounds[0];
+      html += `<div class="summary">${trackSVG(R.track)}<h2>${TRACK_DATA[R.track].name}</h2><p>Round ${s.round + 1} of ${C.rounds.length} · ${TRACK_DATA[R.track].km.toFixed(2)} km</p>
+        <p style="margin-top:10px"><b>${variantOf('road', bike).name}</b></p><p>${C.laps} laps · ${C.opp} rivals · start mid-pack</p>
+        <p>${s.round ? `You: P${MotoChamp.myPos(C)} · ${s.pts.You || 0} points` : 'Score points in every race'}</p>
+        ${this.card('btn startbtn', s.round ? `Start round ${s.round + 1} ›` : 'Start the season ›', 'mcgo:' + C.id)}
+        ${s.round ? this.card('btn ghostbtn', this.mcResetArm ? 'Click again to start over' : 'Start over', 'mcreset:' + C.id) : ''}</div></div>`;
+    }
+    $('mchampRows').innerHTML = html; this.bind('mchampRows');
+  },
   renderCareer() {
     const P = Career.p, fmtC = n => n.toLocaleString();
     $('careerTitle').innerHTML = `💰 <b>${fmtC(P.credits)}</b> credits · Licences: <b>${P.lic.join(' ') || 'none yet'}</b> · ${P.races} races, ${P.wins} wins`;
@@ -7515,6 +7613,11 @@ const Menu = {
     }
     if (game.cfg && game.cfg.challenge) {
       $('resultsCards').innerHTML = this.card('btn', 'Try again', 'chretry') + (REPLAY.can() ? this.card('btn ghostbtn', '▶ Watch replay', 'replay:results') : '') + this.card('btn ghostbtn', 'Challenges', 'challenges') + this.card('btn ghostbtn', 'Main menu', 'home');
+      this.bind('resultsCards'); return;
+    }
+    if (game.cfg && game.cfg.motoChamp) {
+      $('resultsCards').innerHTML = (game.motoChampDone ? this.card('btn', '🏆 See the final table', 'mchamp:' + game.cfg.motoChamp.id) : this.card('btn', 'Next round →', 'mcnext:' + game.cfg.motoChamp.id) + this.card('btn ghostbtn', 'Points table', 'mchamp:' + game.cfg.motoChamp.id))
+        + (REPLAY.can() ? this.card('btn ghostbtn', '▶ Watch replay', 'replay:results') : '') + this.card('btn ghostbtn', 'Main menu', 'home');
       this.bind('resultsCards'); return;
     }
     const car_ = game.cfg && game.cfg.career, champNext = car_ && CAREER.events.find(e => e.id === car_.event && e.rounds) && !game.champDone;
