@@ -26,7 +26,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 #tower .row { display: grid; grid-template-columns: 20px 6px 1fr auto; gap: 8px; align-items: center; padding: 3px 12px }
 #tower .row.me { background: rgba(47, 212, 196, .16) } #tower .row i { width: 6px; height: 15px; border-radius: 2px; display: block } #tower .row .g { color: var(--dim); font: 500 12px var(--f-mono) }
 #timing { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); padding: 10px 14px; text-align: right; min-width: 190px }
-#timing .lap { font: 700 15px var(--f-display); letter-spacing: .1em; color: var(--dim) } #timing .cur { font: 500 26px var(--f-mono) } #timing .sub { font: 500 13px var(--f-mono); color: var(--dim) }
+#timing .lap { font: 700 15px var(--f-display); letter-spacing: .1em; color: var(--dim) } #timing .cur { font: 500 26px var(--f-mono) } #timing .sub { font: 500 13px var(--f-mono); color: var(--dim) } #timing #tGhost.ahead { color: #4be38a } #timing #tGhost.behind { color: #ff7a6b }
 #dash { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 10px 20px; display: flex; gap: 20px; align-items: flex-end }
 #dash .big { font: 700 46px/0.9 var(--f-display) } #dash .u { font: 600 12px var(--f-body); color: var(--dim); letter-spacing: .1em }
 #thrBar { width: 10px; height: 52px; background: #10303c; border-radius: 3px; position: relative; overflow: hidden } #thrBar i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent) }
@@ -155,7 +155,7 @@ html, body { font-family: var(--f-body) }
 <canvas id="drops" hidden></canvas>
 <div class="hud" id="hud" hidden>
   <div id="tower" class="box"></div>
-  <div id="timing" class="box"><div class="lap" id="tLap">LAP 1</div><div class="cur" id="tCur">0:00.000</div><div class="sub" id="tLast">Last --</div><div class="sub" id="tBest">Best --</div><div class="sub" id="tPen"></div></div>
+  <div id="timing" class="box"><div class="lap" id="tLap">LAP 1</div><div class="cur" id="tCur">0:00.000</div><div class="sub" id="tLast">Last --</div><div class="sub" id="tBest">Best --</div><div class="sub" id="tPen"></div><div class="sub" id="tGhost"></div></div>
   <div id="dash" class="box"><div id="thrBar"><i id="thrFill"></i></div><div><div class="big" id="kn">0</div><div class="u">KNOTS</div></div><div><div class="big" id="kmh" style="font-size:28px">0</div><div class="u">KM/H</div></div></div>
   <div id="gateArrow"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l7 12h-4v8h-6v-8H5z"/></svg><span id="gateTxt">GATE 1</span></div>
   <canvas id="mini" class="box" width="360" height="360"></canvas>
@@ -175,6 +175,7 @@ html, body { font-family: var(--f-body) }
       <div><div class="lbl">Course</div><div class="seg" id="segCourse"></div></div>
       <div><div class="lbl">Race</div><div class="seg" id="segLaps"><button type="button" data-v="2">2 laps</button><button type="button" data-v="3">3 laps</button><button type="button" data-v="5">5 laps</button></div></div>
       <div><div class="lbl">Rivals</div><div class="seg" id="segAi"><button type="button" data-v="0.92">Easy</button><button type="button" data-v="0.97">Medium</button><button type="button" data-v="1.01">Hard</button></div></div>
+      <div><div class="lbl">Ghost</div><div class="seg" id="segGhost"><button type="button" data-v="1">On<small>race a see-through boat that drives your best lap</small></button><button type="button" data-v="0">Off</button></div></div>
       <div class="prize" id="prizeLine"></div>
       <div class="keys"><b>↑ / W</b><span>Throttle</span><b>↓ / S</b><span>Back off / reverse</span><b>← → / A D</b><span>Steer (lift off to turn tighter at speed)</span><b>C · R · Esc</b><span>Camera · back on course · pause</span></div>
       <div class="foot"><button class="btn main" id="btnGo" type="button">Start</button><span id="bestLine" style="color:var(--dim)"></span><span class="links"><a href="#" title="Send Fernando a message" onclick="if (window.ErikaAccess &amp;&amp; ErikaAccess.message) ErikaAccess.message(); return false;">Message Fernando</a><a href="./" title="Back to the game choice">← All games</a></span></div>
@@ -1994,7 +1995,7 @@ B.Game = function () {
   const $ = (id) => document.getElementById(id); this.$ = $;
   this.world = new B.World($('view')); this.input = new B.Input(); this.sound = new B.Sound();
   // cfg: the quick-race settings (saved); rc: the race being shown or run (a quick race, a career event or a garage preview)
-  this.cfg = Object.assign({ boat: 'rib', course: 'lagoon', laps: 3, skill: .97 }, store.get('cfg', {}));
+  this.cfg = Object.assign({ boat: 'rib', course: 'lagoon', laps: 3, skill: .97, ghost: 1 }, store.get('cfg', {}));
   if (!B.Career.owned(this.cfg.boat)) this.cfg.boat = 'rib';
   if (!B.COURSES[this.cfg.course]) this.cfg.course = 'lagoon';
   this.tab = store.get('tab', 'race'); this.gSel = this.cfg.boat;
@@ -2034,6 +2035,7 @@ B.Game = function () {
     on('segCourse', 'button', (b) => { this.cfg.course = b.dataset.v; save(); this._paint(); this._show(); });
     on('segLaps', 'button', (b) => { this.cfg.laps = +b.dataset.v; save(); this._paint(); });
     on('segAi', 'button', (b) => { this.cfg.skill = +b.dataset.v; save(); this._paint(); });
+    on('segGhost', 'button', (b) => { this.cfg.ghost = +b.dataset.v; save(); this._paint(); });
     on('events', '[data-ev]', (b) => this.start(B.EVENTS.find((e) => e.id === b.dataset.ev)));
     on('gGrid', '[data-b]', (b) => { this.gSel = b.dataset.b; this._paint(); this._show(this.gSel); });
     on('gDetail', '[data-act]', (b) => {
@@ -2098,7 +2100,7 @@ B.Game = function () {
     mark('segPaint', pt.mode === 'team' && !tm ? 'boat' : pt.mode);
     // quick race: only boats you own
     $('segBoat').innerHTML = Object.entries(B.TYPES).filter(([k]) => Cr.owned(k)).map(([k, T]) => `<button type="button" data-v="${k}">${T.name}<small>${T.cls} &middot; ${kn(B.spec(k, Cr.levels(k)).top)} kn</small></button>`).join('');
-    mark('segBoat', c.boat); mark('segCourse', c.course); mark('segLaps', c.laps); mark('segAi', c.skill);
+    mark('segBoat', c.boat); mark('segCourse', c.course); mark('segLaps', c.laps); mark('segAi', c.skill); mark('segGhost', c.ghost ? 1 : 0);
     const q = Cr.quote(c.course, c.laps, c.skill, c.boat); $('prizeLine').textContent = q.credits ? 'A win pays ' + fmt(q.credits) + ' and ' + q.pts + ' licence points (less for lower places).' : 'Just for fun: races in the ' + B.TYPES[c.boat].name + ' pay no prize money or licence points.';
     const best = store.get('best.' + c.course + '.' + c.boat, null); $('bestLine').textContent = best ? 'Best lap here: ' + fmtT(best) : '';
     // career: rank and events
@@ -2186,7 +2188,7 @@ B.Game = function () {
     else if (ev) { const boat = ev.allow.indexOf(this.cfg.boat) >= 0 && Cr.owned(this.cfg.boat) ? this.cfg.boat : ev.allow.filter((id) => Cr.owned(id)).pop(); if (!boat) return;
       this.rc = { boat, course: ev.course, laps: ev.laps, skill: ev.skill, event: ev }; }
     else this.rc = Object.assign({}, this.cfg, { event: null });
-    this.load(); this.award = null;
+    this.load(); this.award = null; this._ghostSetup();
     this.$('menu').hidden = true; this.$('results').hidden = true; this.$('mainCard').hidden = false; this.$('hud').hidden = false; this.$('touch').hidden = !this.touch;
     this.preview = false; this.paused = false; this.mode = 'count'; this.countT = 3.6; this.clock = 0;
     this.$('hud').classList.toggle('split', !!this.p2); this.$('msg2').innerHTML = ''; this._resize();
@@ -2231,8 +2233,8 @@ B.Game = function () {
   P._lapDone = function (R) {
     R = R || this; const now = this.clock;
     if (R.lapStart != null) { const t = now - R.lapStart; R.lastLap = t; if (R.bestLap == null || t < R.bestLap) R.bestLap = t;
-      if (R === this && !this.rc.multi) { const key = 'best.' + this.rc.course + '.' + this.rc.boat, old = store.get(key, null); if (old == null || t < old) { store.set(key, t); R.flash('Best lap', 1.8, fmtT(t)); } } }
-    R.lap++; R.lapStart = now;
+      if (R === this && !this.rc.multi) { const key = 'best.' + this.rc.course + '.' + this.rc.boat, old = store.get(key, null); if (old == null || t < old) { store.set(key, t); R.flash('Best lap', 1.8, fmtT(t)); } this._ghostLap(t); } }
+    R.lap++; R.lapStart = now; if (R === this) { this.gRec = []; this._gPen = this.penalty; this.gT = 0; }
     if (R.lap > this.rc.laps) this._finish(R); else if (R.lap === this.rc.laps) R.flash('Final lap', 1.6); else if (R.lap > 1) R.flash('Lap ' + R.lap + ' / ' + this.rc.laps, 1.2);
   };
   // the chequered flag for racer R. Career and quick races pay at the line (so quitting now keeps the prize); 2-player and online races
@@ -2333,6 +2335,7 @@ B.Game = function () {
       const n = Math.max(1, Math.round(dtF * 240)), dt = dtF / n;
       for (let k = 0; k < n; k++) { this.clock += dt; this._stepPlayer(dt, i1); if (P2) { this._stepPlayer(dt, inp.b, P2); this._bump(this.player, P2.player, dt); } this._stepAI(dt); }
       if (this.remotes && this.remotes.length) this._stepRemotes(dtF);
+      this._ghostRec(dtF);
     } else this.clock += dtF;
     if (this.net) this.net.tick(dtF);
     if (live) this._fx(dtF);
@@ -2437,6 +2440,72 @@ B.Game = function () {
       const TH = m.userData.throttle; if (TH) TH.levers.forEach((lv) => { lv.rotation.z = TH.style === 'lcd' ? b.thr * .5 : -b.thr * .65; });   // levers upright at idle, pushed forward with the throttle; the trigger squeezes
     }
   };
+  // ------------------------------------------------ ghost: race a see-through boat that drives your best lap on this course in this boat
+  // A lap is saved as samples every 1/10 s: [course index, x, z, heading, height] (kept small for the browser's storage).
+  // Only the 12 newest ghosts are kept. Quick races and career races only (not 2-player or online).
+  const G_DT = .1, G_KEEP = 12;
+  P._ghostKey = function () { return 'ghost.' + this.rc.course + '.' + this.rc.boat; };
+  P._ghostSetup = function () {
+    this.gRec = null; this.ghost = null; this.gMesh = null;
+    if (this.rc.multi) return;
+    const g = store.get(this._ghostKey(), null);
+    if (this.cfg.ghost && g && g.s && g.s.length >= 10) this._ghostUse(g);
+  };
+  P._ghostUse = function (g) {
+    const c = this.course, N = c.N, g0 = c.gates[0], s = g.s, n = Math.floor(s.length / 5), prog = new Float32Array(n);
+    let m = 0; for (let k = 0; k < n; k++) { let p = ((s[k * 5] - g0) % N + N) % N; if (k < 20 && p > N * .8) p = 0; m = Math.max(m, p); prog[k] = m; }   // how far round the lap, never going back
+    this.ghost = { t: g.t, s, n, prog };
+    if (!this.gMesh) {
+      const mesh = this.gMesh = this.world.makeBoat(this.rc.boat, ['#bfe9ff', '#ffffff'], 0, false);
+      const see = (mt) => { mt = mt.clone(); mt.transparent = true; mt.opacity = .5; mt.depthWrite = false; if (mt.color) mt.color.set(0xc8f4ff); if (mt.emissive) mt.emissive.set(0x3fc6ff); if (mt.map && !mt.map.isCanvasTexture) mt.map = null; return mt; };
+      mesh.traverse((o) => { if (o.material) o.material = Array.isArray(o.material) ? o.material.map(see) : see(o.material); });
+      mesh.renderOrder = 2; mesh.visible = false;
+      // a floating GHOST tag, so you can spot it from far away
+      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const x = cv.getContext('2d');
+      x.font = '700 44px "Saira Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 8; x.strokeStyle = 'rgba(5,30,45,.7)'; x.strokeText('GHOST', 128, 34); x.fillStyle = '#9fe8ff'; x.fillText('GHOST', 128, 34);
+      const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: .9, depthWrite: false, sizeAttenuation: false }));   // the same size on screen near or far
+      tag.scale.set(.32, .08, 1); tag.position.set(0, Math.max(3, B.TYPES[this.rc.boat].len * .2), 0); tag.renderOrder = 3; mesh.add(tag);
+      this.gBoat = { x: 0, y: 0, z: 0, h: 0, pitch: 0, roll: 0 };
+    }
+  };
+  // gT: time into this lap, counted only while racing (not while paused), so the ghost waits for you
+  P._ghostRec = function (dt) {
+    if (this.mode !== 'run' || this.rc.multi || this.lapStart == null || !this.gRec) return;
+    const b = this.player, t = this.gT += dt, r = this.gRec;
+    while (r.length / 5 * G_DT <= t) r.push(this.pIdx || 0, Math.round(b.x * 10) / 10, Math.round(b.z * 10) / 10, Math.round(b.h * 1000) / 1000, Math.round(b.y * 100) / 100);
+  };
+  // a lap is done in time t: if it beats the saved ghost, it becomes the new ghost (and races you from the next lap)
+  P._ghostLap = function (t) {
+    const r = this.gRec; if (!r || r.length < 50 || this.penalty !== this._gPen) return;   // a lap with a missed gate doesn't count
+    const key = this._ghostKey(), old = store.get(key, null);
+    if (old && old.t <= t) return;
+    const g = { t: Math.round(t * 1000) / 1000, s: r.slice() }; store.set(key, g);
+    let list = store.get('ghosts', []).filter((k) => k !== key); list.push(key);
+    while (list.length > G_KEEP) { const k = list.shift(); try { localStorage.removeItem('erikaboats.' + k); } catch (e) { /* storage unavailable */ } }
+    store.set('ghosts', list);
+    if (this.cfg.ghost) { this._ghostUse(g); if (old) this.flash('New ghost', 1.8, 'Your ghost now drives this lap: ' + fmtT(t)); }
+  };
+  P._ghostPlace = function () {
+    const G = this.ghost, m = this.gMesh; if (!m) return;
+    const t = this.lapStart != null && this.mode !== 'menu' ? this.gT : -1, f = t / G_DT, k = Math.floor(f);
+    if (!G || t < 0 || k + 1 >= G.n || this.finished) { m.visible = false; return; }
+    const s = G.s, u = f - k, a = k * 5, b = a + 5, gb = this.gBoat;
+    let dh = s[b + 3] - s[a + 3]; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+    gb.x = lerp(s[a + 1], s[b + 1], u); gb.z = lerp(s[a + 2], s[b + 2], u); gb.h = s[a + 3] + dh * u; gb.y = lerp(s[a + 4], s[b + 4], u);
+    const fw = B.waveAt(gb.x + Math.cos(gb.h) * 3, gb.z + Math.sin(gb.h) * 3, this.clock, this.course.calm), w = B.waveAt(gb.x, gb.z, this.clock, this.course.calm);
+    gb.pitch = Math.atan2(fw - w, 3) * .6; gb.roll = clamp(-dh / G_DT * .4, -.3, .3);
+    this._place(m, gb); m.visible = true;
+  };
+  // how far ahead (-) or behind (+) your ghost you are, at the same place on the course
+  P._ghostHud = function () {
+    const el = this.$('tGhost'), G = this.ghost;
+    if (!G || this.lapStart == null || this.finished) { el.textContent = G && this.lapStart == null && this.mode !== 'menu' ? 'Ghost ' + fmtT(G.t) : ''; el.className = 'sub'; return; }
+    const t = this.gT; if (t < 2) { el.textContent = 'Ghost ' + fmtT(G.t); el.className = 'sub'; return; }
+    const c = this.course, p = (((this.pIdx || 0) - c.gates[0]) % c.N + c.N) % c.N;
+    let lo = 0, hi = G.n - 1; if (G.prog[hi] < p) { el.textContent = 'Ghost ' + fmtT(G.t); el.className = 'sub'; return; }
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (G.prog[mid] < p) lo = mid + 1; else hi = mid; }
+    const d = t - lo * G_DT; el.textContent = 'Ghost ' + (d < 0 ? '-' : '+') + Math.abs(d).toFixed(2) + ' s'; el.className = 'sub ' + (d < 0 ? 'ahead' : 'behind');
+  };
   P._render = function (dt) {
     const W = this.world, b = this.player, cam = W.cam, c = this.course, R = W.renderer, P2 = this.p2;
     const fleet = [[this.pMesh, b]].concat(P2 ? [[P2.mesh, P2.player]] : [], this.ai.map((A) => [A.mesh, A.boat]), (this.remotes || []).map((X) => [X.mesh, X.boat, X]));
@@ -2445,6 +2514,7 @@ B.Game = function () {
       if (m.userData.fan) m.userData.fan.rotation.x += (6 + 40 * o.thr) * dt;   // airboat propellers
       (m.userData.sheets || (m.userData.sheets = new B.BowSheets(m, B.seaTex(this.world.renderer).foam))).update(o, this.clock);
     }
+    this._ghostPlace();
     if (W.buoyLamps) {   // the buoy lamps pulse together, red and green a beat apart
       const t = this.clock, pr = .5 + .5 * Math.sin(t * 3.4), pg = .5 + .5 * Math.sin(t * 3.4 + Math.PI), L = W.buoyLamps;
       L.glows[0].opacity = .35 + .65 * pr; L.glows[1].opacity = .35 + .65 * pg; L.lamps[0].color.setRGB(1, .55 + .45 * pr, .6 + .4 * pr); L.lamps[1].color.setRGB(.6 + .4 * pg, 1, .7 + .3 * pg);
@@ -2485,7 +2555,7 @@ B.Game = function () {
     $('kn').textContent = Math.round(b.speed * 1.944); $('kmh').textContent = Math.round(b.speed * 3.6); $('thrFill').style.height = (b.thr * 100) + '%';
     $('tLap').textContent = 'LAP ' + clamp(this.lap, 1, this.rc.laps) + ' / ' + this.rc.laps;
     $('tCur').textContent = this.lapStart != null ? fmtT(this.clock - this.lapStart) : this.mode === 'count' ? 'START' : 'TO THE LINE';
-    $('tLast').textContent = 'Last ' + fmtT(this.lastLap); $('tBest').textContent = 'Best ' + fmtT(this.bestLap); $('tPen').textContent = this.penalty ? 'Penalty +' + this.penalty + ' s' : '';
+    $('tLast').textContent = 'Last ' + fmtT(this.lastLap); $('tBest').textContent = 'Best ' + fmtT(this.bestLap); $('tPen').textContent = this.penalty ? 'Penalty +' + this.penalty + ' s' : ''; this._ghostHud();
     // arrow to the next gate, relative to the boat's heading
     const gi = c.gates[this.nextGate % c.gates.length], g = c.P[gi], ang = Math.atan2(g.z - b.z, g.x - b.x) - b.h;
     $('gateArrow').querySelector('svg').style.transform = `rotate(${ang * 180 / Math.PI + 90}deg)`;
@@ -2515,6 +2585,7 @@ B.Game = function () {
     const dot = (px, pz, col, r) => { const q = this._mm(px, pz); x.fillStyle = col; x.beginPath(); x.arc(q[0], q[1], r, 0, 7); x.fill(); };
     const g = c.P[c.gates[this.nextGate % c.gates.length]]; dot(g.x, g.z, '#ffb52e', 7);
     this.ai.forEach((A) => dot(A.boat.x, A.boat.z, A.col, 7)); for (const X of this.remotes || []) if (!X.gone) dot(X.boat.x, X.boat.z, X.col, 8);
+    if (this.gMesh && this.gMesh.visible) dot(this.gBoat.x, this.gBoat.z, 'rgba(200,244,255,.85)', 8);
     if (this.p2) dot(this.p2.player.x, this.p2.player.z, '#ffb52e', 10); dot(this.player.x, this.player.z, '#2fd4c4', 10);
   };
 })();
