@@ -206,7 +206,7 @@ select option { background: #11151c }
       <div class="box" id="hDetail"></div>
     </div>
     <div class="row" id="mAssistRow"><div><div class="lbl">Assist</div><div class="seg" id="mAssist"><button type="button" data-v="manual">Manual</button><button type="button" data-v="steer">Steering help</button><button type="button" data-v="auto">Autopilot</button></div></div></div>
-    <div class="keys"><b>Shift / W &middot; Ctrl / S</b><span>Throttle up and down (Z full, X off)</span><b>A / D</b><span>Turn the rocket (it holds where it points when you let go)</span><b>Space</b><span>Light the engines, then drop each empty stage</span><b>T &middot; M &middot; C</b><span>Assist &middot; orbit map &middot; camera</span><b>, / .</b><span>Time warp down and up (when coasting in space)</span></div>
+    <div class="keys"><b>1 &ndash; 9 &middot; 0</b><span>Throttle 10% to 90% &middot; 0 full (lights the engine if it is off)</span><b>Shift / W &middot; Ctrl / S</b><span>Throttle up and down (Z full, X off)</span><b>A / D</b><span>Turn the rocket (it holds where it points when you let go)</span><b>Space</b><span>Light the engines, then drop each empty stage</span><b>T &middot; M &middot; C</b><span>Assist &middot; orbit map &middot; camera</span><b>, / .</b><span>Time warp down and up (when coasting in space)</span></div>
     <div class="foot"><button class="btn" id="mGo" type="button">Launch</button><span class="links"><a href="#" class="msgF" title="Send Fernando a message">Message Fernando</a><a href="./" title="Back to the game choice">&larr; All games</a></span></div>
   </div>
 </section>
@@ -1037,6 +1037,7 @@ const Input = {
     const k = this.k, p = this.pressed, t = this.touch, o = { turn: 0, thrUp: 0, thrDn: 0, full: false, cut: false, stage: false, cam: false, map: false, pause: false, mute: false, assist: false, warpUp: false, warpDn: false, prograde: false };
     o.turn = ((k.KeyD || k.ArrowRight || t.right) ? 1 : 0) - ((k.KeyA || k.ArrowLeft || t.left) ? 1 : 0);
     o.thrUp = (k.ShiftLeft || k.ShiftRight || k.KeyW || k.ArrowUp || t.up) ? 1 : 0; o.thrDn = (k.ControlLeft || k.ControlRight || k.KeyS || k.ArrowDown || t.down) ? 1 : 0;
+    for (let i = 0; i <= 9; i++) if (p['Digit' + i] || p['Numpad' + i]) o.set = i ? i / 10 : 1;   // number keys: 1 = 10% ... 9 = 90%, 0 = full
     if (p.KeyZ) o.full = true; if (p.KeyX) o.cut = true; if (p.Space || p.T_stage) o.stage = true; if (p.KeyC) o.cam = true; if (p.KeyM || p.Tab) o.map = true;
     if (p.Escape || p.KeyP) o.pause = true; if (p.KeyN) o.mute = true; if (p.KeyT || p.T_assist) o.assist = true; if (p.Period || p.NumpadAdd) o.warpUp = true; if (p.Comma || p.NumpadSubtract) o.warpDn = true;
     const gps = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -1210,15 +1211,20 @@ const Game = {
     // controls (the autopilot answers first; the pilot's keys win)
     const ap = autopilot(c, M.type === 'free' ? { type: 'orbit', peri: 200e3 } : M, r.mem); r.ap = ap;
     let rate = 0, thr = r.thrSet;
+    if (r.assist === 'auto' && (inp.set != null || inp.full || inp.cut || inp.thrUp || inp.thrDn)) { r.assist = 'steer'; r.usedAssist = 'steer'; this.msg('You have the throttle', 'The autopilot still steers · T: assist', 1.6); }   // the throttle keys work all the time
     if (r.assist === 'auto') { if (ap.stage) this.doStage(); if (ap.cut) cutoff(c); if (ap.light) ignite(c); thr = ap.thr; r.thrSet = thr; rate = steerTo(c, ap.want); if (M.type === 'free' && inp.turn) r.assist = 'manual'; }
     else {
-      if (inp.full) r.thrSet = 1; if (inp.cut) { r.thrSet = 0; }
-      r.thrSet = clamp(r.thrSet + (inp.thrUp - inp.thrDn) * dt * .7, 0, 1);
       const minT = s ? s.minThr : 0;
+      const light = () => {   // light the engine; the throttle starts at least at the lowest setting the engine can run at
+        if (ignite(c)) { r.thrSet = Math.max(r.thrSet, minT); return true; }
+        if (s && s.left > 0 && s.lit > s.relight) this.msg('No relights left', 'This engine can only be lit ' + (s.relight + 1) + ' times', 1.6);
+        return false; };
+      if (inp.full) r.thrSet = 1; if (inp.cut) { r.thrSet = 0; }
+      if (inp.set != null) { r.thrSet = Math.max(inp.set, minT); if (inp.set < minT - .02) this.msg('Throttle ' + Math.round(minT * 100) + '%', 'The lowest this engine can go. X turns it off', 1.4); }
+      r.thrSet = clamp(r.thrSet + (inp.thrUp - inp.thrDn) * dt * .7, 0, 1);
       if (c.on && r.thrSet < minT - .02) { if (!cutoff(c)) r.thrSet = 1; }
-      if (!c.on && r.thrSet > .02 && (inp.thrUp || inp.full) && s && s.left > 0 && r.wasOff) { ignite(c); }
-      r.wasOff = !c.on;
-      if (inp.stage) { if (!c.on && s && s.left > 0) ignite(c); else this.doStage(); }
+      if (!c.on && (inp.thrUp || inp.full || inp.set != null) && s && s.left > 0) { r.thrSet = Math.max(r.thrSet, .02); light(); }
+      if (inp.stage) { if (!c.on && s && s.left > 0) light(); else this.doStage(); }
       if (r.assist === 'steer') { rate = steerTo(c, ap.want); if (ap.stage && (!s || s.left <= 0)) this.doStage(); }
       if (inp.turn) rate = -inp.turn * c.R.rate * Math.PI / 180;
       thr = r.thrSet;
