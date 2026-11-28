@@ -150,7 +150,10 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
 }
 select { width: 100%; padding: 10px 12px; font: 600 14px var(--ui); color: var(--text); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px }
 select option { background: #11151c }
-#mList { max-height: min(330px, 40vh); overflow: auto; padding-right: 4px }
+#mList, #chList { max-height: min(330px, 40vh); overflow: auto; padding-right: 4px }
+/* challenges: race the clock for gold, silver and bronze */
+.medal { font: 700 13px var(--ui); letter-spacing: .04em } .medal.gold { color: #ffd36b } .medal.silver { color: #dfe6ec } .medal.bronze { color: #e8a56b } .medal.none { color: var(--dim) }
+.targets { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums }
 /* short screens (a phone on its side): everything smaller, the map under the clock, the throttle next to the turn buttons */
 @media (max-height: 520px) {
   #hMis { max-width: 240px; min-width: 0; padding: 6px 10px } #hMis .n { font-size: 16px; margin: 0 0 3px } #hMis .g { font-size: 11px }
@@ -189,10 +192,14 @@ select option { background: #11151c }
 <section id="menu">
   <div class="card">
     <div class="top"><h1>Erika <b>Rockets</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
-    <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="missions">Missions</button><button type="button" role="tab" data-tab="free">Free flight</button><button type="button" role="tab" data-tab="hangar">Hangar</button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="missions">Missions</button><button type="button" role="tab" data-tab="chal">Challenges</button><button type="button" role="tab" data-tab="free">Free flight</button><button type="button" role="tab" data-tab="hangar">Hangar</button></div>
     <div class="pane" id="pMissions">
       <div class="pane" id="mList" style="gap:8px"></div>
       <div class="box" id="mBrief"></div>
+    </div>
+    <div class="pane" id="pChal" hidden>
+      <div class="pane" id="chList" style="gap:8px"></div>
+      <div class="box" id="chBrief"></div>
     </div>
     <div class="pane" id="pFree" hidden>
       <div><div class="lbl">Rocket</div><div class="grid" id="fRockets"></div></div>
@@ -1256,6 +1263,29 @@ const Cr = {
   best(id) { return (store.get('best', {}) || {})[id] || null; }, setBest(id, v) { const b = store.get('best', {}) || {}; const o = b[id]; if (!o || v.stars > o.stars || (v.stars === o.stars && v.score > o.score)) { b[id] = v; store.set('best', b); return true; } return false; },
 };
 
+// ------------------------------------------------------------------ challenges: fly a mission as fast as you can. The clock starts at lift-off
+// (or at once for the falling booster) and stops when the goal is done. Gold, silver and bronze times; the best time is kept. No autopilot.
+// Gold is about what the autopilot manages (measured with it), silver 25% slower, bronze 60% slower.
+const CHALLENGES = [
+  { id: 'hopdash', name: 'Hop and back', base: 'hop', rocket: 'grasshopper', medals: [50, 63, 80], goal: 'Up to 250 m and back down on the pad, as fast as you can (still under 4 m/s at touchdown).' },
+  { id: 'spacerace', name: 'Race to space', base: 'v2', rocket: 'v2', medals: [127, 145, 175], goal: 'Get the V-2 past 100 km as fast as you can. Straight up is quickest!' },
+  { id: 'erikaorbit', name: 'Erika rocket to orbit', base: 'electron', rocket: 'erika', rank: 0, m: { peri: 150e3, apo: 400e3 }, medals: [390, 485, 620], goal: 'Get the Erika rocket into orbit (low point above 150 km) in the shortest time.' },
+  { id: 'quickorbit', name: 'Quickest orbit', base: 'electron', rocket: 'electron', medals: [415, 520, 660], goal: 'Rocket Lab Electron to orbit, low point above 150 km, against the clock.' },
+  { id: 'boosterrace', name: 'Booster speed landing', base: 'f9land', rocket: 'f9booster', medals: [135, 170, 215], goal: 'From 60 km up, land the Falcon 9 booster on the drone ship as fast as you can, under 6 m/s at touchdown. Light the landing burn late!' },
+  { id: 'moondash', name: 'Moon dash', base: 'apollo', rocket: 'saturnv', medals: [930, 1160, 1480], goal: 'Saturn V: orbit, then out to the Moon\'s distance. How fast can you send Apollo on its way?' },
+];
+const CHAL = Object.fromEntries(CHALLENGES.map((x) => [x.id, x]));
+const MEDALS = ['gold', 'silver', 'bronze'], MEDAL_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' }, MEDAL_PAY = { gold: 800, silver: 400, bronze: 200 };
+const fmtRace = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+const Ch = {
+  mission(x) { const B = MISSION[x.base]; return Object.assign({}, B, x.m || {}, { id: 'ch_' + x.id, name: x.name, rocket: x.rocket, ch: x, pay: 0, rank: x.rank != null ? x.rank : B.rank, brief: x.goal }); },
+  medalFor(x, t) { const m = x.medals; return t <= m[0] ? 'gold' : t <= m[1] ? 'silver' : t <= m[2] ? 'bronze' : null; },
+  best(id) { return (store.get('chbest', {}) || {})[id] || null; },
+  save(id, v) { const b = store.get('chbest', {}) || {}; b[id] = v; store.set('chbest', b); },
+  // the clock: from lift-off to the moment the goal is done
+  tick(r, c) { if (r.live && r.ch0 == null) r.ch0 = c.t; if (r.done && r.chT == null) r.chT = c.t - (r.ch0 || 0); },
+};
+
 // ------------------------------------------------------------------ the game: menus, the flight, the cameras, the HUD and the results
 const SITE_OF = { hop: 'desert', v2: 'desert', ns: 'desert', f9land: 'sea', marsland: 'mars', marsup: 'mars' };
 const WARPS = [1, 2, 4, 10, 50, 100, 1000];
@@ -1285,11 +1315,11 @@ function drawThumb(cv, id) {   // a side view of the rocket, drawn from its look
 }
 const Game = {
   mode: 'menu', tab: store.get('tab', 'missions'), cam: 0, paused: false,
-  cfg: Object.assign({ mission: 'hop', rocket: 'v2', site: 'cape', assist: 'steer' }, store.get('cfg', {})),
+  cfg: Object.assign({ mission: 'hop', chal: 'hopdash', rocket: 'v2', site: 'cape', assist: 'steer' }, store.get('cfg', {})),
   saveCfg() { store.set('cfg', this.cfg); },
   init() {
     initRenderer(); Input.init();
-    const c = this.cfg; if (!MISSION[c.mission]) c.mission = 'hop'; if (!Cr.owned(c.rocket)) c.rocket = Cr.w().owned[0]; this.hSel = c.rocket;
+    const c = this.cfg; if (!MISSION[c.mission]) c.mission = 'hop'; if (!CHAL[c.chal]) c.chal = 'hopdash'; if (!Cr.owned(c.rocket)) c.rocket = Cr.w().owned[0]; this.hSel = c.rocket;
     document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; store.set('tab', this.tab); this.menu(); }));
     $('mGo').addEventListener('click', () => { Snd.init(); this.start(); });
     $('bPause').addEventListener('click', () => this.pause(true)); $('bCam').addEventListener('click', () => this.nextCam()); $('bMap').addEventListener('click', () => $('hMap').classList.toggle('big'));
@@ -1320,7 +1350,7 @@ const Game = {
     const c = this.cfg, rk = Cr.rank();
     $('mWallet').textContent = fmtN(Cr.credits()) + ' credits'; $('mLic').innerHTML = '<b>' + rk.name + '</b>' + (rk.next ? ' &middot; ' + fmtN(rk.pts) + ' / ' + fmtN(rk.next[1]) + ' points' : '');
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === this.tab ? 'true' : 'false'));
-    $('pMissions').hidden = this.tab !== 'missions'; $('pFree').hidden = this.tab !== 'free'; $('pHangar').hidden = this.tab !== 'hangar';
+    $('pMissions').hidden = this.tab !== 'missions'; $('pChal').hidden = this.tab !== 'chal'; $('pFree').hidden = this.tab !== 'free'; $('pHangar').hidden = this.tab !== 'hangar';
     $('mAssistRow').hidden = this.tab === 'hangar'; $('mGo').hidden = this.tab === 'hangar';
     document.querySelectorAll('#mAssist button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === c.assist ? 'true' : 'false'); b.onclick = () => { c.assist = b.dataset.v; this.saveCfg(); this.menu(); }; });
     const stars = (n) => '<span class="stars">' + '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s></span>';
@@ -1334,6 +1364,16 @@ const Game = {
         '<div class="note">' + R.blurb + '.</div>';
       drawThumb($('mThumb'), M.rocket);
       $('mGo').disabled = rk.i < M.rank; $('mGo').textContent = 'Launch';
+    } else if (this.tab === 'chal') {
+      $('chList').innerHTML = CHALLENGES.map((x) => { const M = Ch.mission(x), R = ROCKETS[x.rocket], b = Ch.best(x.id), lock = rk.i < M.rank;
+        return '<button type="button" class="ev' + (lock ? ' locked' : '') + '" data-c="' + x.id + '" aria-pressed="' + (x.id === c.chal) + '"' + (lock ? ' disabled' : '') + '><div><b>' + x.name + '</b><small>' + R.name + (lock ? ' &middot; needs ' + RANKS[M.rank][0] : '') + '</small></div><div class="pr">' + (b ? '<span class="medal ' + (b.medal || 'none') + '">' + fmtRace(b.time) + '</span><br>' : '') + '<span class="targets">Gold ' + fmtRace(x.medals[0]) + '</span></div></button>'; }).join('');
+      $('chList').querySelectorAll('.ev').forEach((el) => el.addEventListener('click', () => { c.chal = el.dataset.c; this.saveCfg(); this.menu(); }));
+      const x = CHAL[c.chal], M = Ch.mission(x), R = ROCKETS[x.rocket], b = Ch.best(x.id); preview = x.rocket === 'f9booster' ? 'falcon9' : x.rocket; site = SITE_OF[x.base] || 'cape';
+      $('chBrief').innerHTML = '<div style="display:flex;gap:14px;align-items:center"><canvas id="chThumb" width="90" height="190" style="width:45px;height:95px;flex:none"></canvas><div><div class="lbl" style="margin:0">Race the clock &middot; ' + R.name + '</div><b style="font:700 22px var(--disp)">' + x.name + '</b><div class="note" style="color:#dfe6ec;font-size:13px;margin-top:4px">' + x.goal + '</div></div></div>' +
+        '<div class="targets"><b class="medal gold">Gold ' + fmtRace(x.medals[0]) + '</b> &middot; <b class="medal silver">Silver ' + fmtRace(x.medals[1]) + '</b> &middot; <b class="medal bronze">Bronze ' + fmtRace(x.medals[2]) + '</b>' + (b ? ' &middot; your best <b>' + fmtRace(b.time) + '</b>' : '') + '</div>' +
+        '<div class="note">The clock starts at lift-off. Autopilot runs don\'t win medals: fly it yourself on Manual or Steering help.</div>';
+      drawThumb($('chThumb'), x.rocket);
+      $('mGo').disabled = rk.i < M.rank; $('mGo').textContent = 'Race';
     } else if (this.tab === 'free') {
       const w = Cr.w();
       $('fRockets').innerHTML = ROCKET_ORDER.map((id) => { const R = ROCKETS[id], own = w.owned.indexOf(id) >= 0; return '<button type="button" class="pick" data-r="' + id + '" aria-pressed="' + (id === c.rocket) + '"' + (own ? '' : ' disabled') + '><canvas width="200" height="172"></canvas><b>' + R.name.replace(/^(SpaceX|Blue Origin|Rocket Lab) /, '') + '</b><small>' + (own ? R.cls : '<span class="pr">' + fmtN(R.price) + ' cr in the Hangar</span>') + '</small></button>'; }).join('');
@@ -1363,8 +1403,9 @@ const Game = {
   // ---------------------------------------------------------------- start a flight
   start(free) {
     const c = this.cfg; free = free != null ? free : this.tab === 'free';
-    const M = free ? { id: 'free', name: 'Free flight', rocket: c.rocket, type: 'free', pay: 0, back: !!BACK[c.rocket] && c.back !== false } : MISSION[c.mission];
-    const site = free ? c.site : (SITE_OF[M.id] || 'cape');
+    const ch = !free && this.tab === 'chal' ? CHAL[c.chal] : null;
+    const M = free ? { id: 'free', name: 'Free flight', rocket: c.rocket, type: 'free', pay: 0, back: !!BACK[c.rocket] && c.back !== false } : ch ? Ch.mission(ch) : MISSION[c.mission];
+    const site = free ? c.site : (SITE_OF[ch ? ch.base : M.id] || 'cape');
     const craft = startState(M, M.rocket);
     World.setSite(site, M.rocket === 'f9booster' ? 'falcon9' : M.rocket, M); World.setRocket(M.rocket); World.fx.list = [];
     this.run = { M, c: craft, mem: {}, free, site, assist: c.assist, warp: 0, thrSet: 1, count: M.type === 'land' ? 0 : 10, live: M.type === 'land', t: 0, msgs: [], said: {}, maxTilt: 0, maxV: 0,
@@ -1373,7 +1414,7 @@ const Game = {
     if (M.type === 'land') { craft.on = false; craft.thr = 0; this.run.thrSet = 0; }
     this.prevKey = null; this.mode = 'fly'; this.paused = false; this.cam = M.type === 'land' ? 0 : 1; this.view.zoom = 1; this.view.yaw = .35; this.view.pitch = .1;
     $('menu').hidden = true; $('hud').hidden = false; $('res').hidden = true; $('touchR').hidden = !this.touch; $('hMap').classList.remove('big');
-    $('hMisK').textContent = free ? 'Free flight' : 'Mission'; $('hMisN').textContent = free ? ROCKETS[M.rocket].name : M.name;
+    $('hMisK').textContent = free ? 'Free flight' : ch ? 'Challenge' : 'Mission'; $('hMisN').textContent = free ? ROCKETS[M.rocket].name : M.name;
     this.msg(M.type === 'land' ? (M.planet ? 'Falling towards Mars' : 'Booster falling') : ROCKETS[M.rocket].name, M.type === 'land' ? (M.planet ? 'Keep it engine-first, then light the engines to land' : 'Turn it engine-first and do an entry burn') : 'T-10 seconds: press Space to launch now', 3);
     if (M.type !== 'land') Snd.say('T minus 10');
   },
@@ -1420,6 +1461,7 @@ const Game = {
       if (sec !== r.lastSec && sec <= 10 && sec > 0) { r.lastSec = sec; if (sec <= 5) { Snd.beep(); Snd.say(String(sec)); } }
       if (r.count <= 0 || inp.stage || (r.assist === 'auto' && r.count <= 0)) { r.live = true; r.t = 0; ignite(c); c.thr = 1; r.thrSet = 1; Snd.say('Ignition'); this.msg('Ignition', '', 1.2); inp.stage = false; }
       else { this.stepPhys(c, dt, 0, 0); return; } }
+    if (M.ch) Ch.tick(r, c);
     if (r.done) { r.endT += dt; this.stepPhys(c, dt * WARPS[0], c.thr, 0); this.flyB(dt); World.update(this.focus(), dt); if (r.endT > (M.back && r.b && r.b.result ? 5 : 2.5) && !r.shown) { r.shown = true; this.results(); } return; }
     // controls (the autopilot answers first; the pilot's keys win)
     const ap = autopilot(c, M.type === 'free' ? { type: 'orbit', peri: 200e3, back: M.back } : M, r.mem); r.ap = ap;
@@ -1584,8 +1626,11 @@ const Game = {
     const r = this.run, c = r.c, M = r.M, h = alt(c), o = orbit(c), L = local(c), s = c.st[c.k];
     this.hudT = (this.hudT == null ? 5 : this.hudT) + 1; const slow = this.hudT % 6 === 0;
     $('hT').textContent = (r.live ? 'T+' : 'T-') + fmtT(Math.abs(r.live ? r.t : r.count));
+    if (M.ch && r.live) $('hT').textContent = fmtRace(r.chT != null ? r.chT : c.t - (r.ch0 || 0));   // a challenge shows the race clock
     if (slow) {
       $('hS').innerHTML = ASSIST_NAME[r.assist] + ' &middot; warp <b>' + WARPS[r.warp] + '×</b>';
+      if (M.ch) { const ct = r.chT != null ? r.chT : r.ch0 != null ? c.t - r.ch0 : 0, md = Ch.medalFor(M.ch, ct);
+        $('hS').innerHTML = (r.usedAssist === 'auto' ? '<span class="medal none">autopilot: no medal</span>' : md ? '<span class="medal ' + md + '">' + MEDAL_NAME[md] + ' by ' + fmtRace(M.ch.medals[MEDALS.indexOf(md)]) + '</span>' : '<span class="medal none">too slow for a medal</span>'); }
       const vs = Math.hypot(L.vr, L.ve), vo = Math.hypot(c.vx, c.vy), apo = o.apo === Infinity ? 'escape' : o.apo < -RE * .5 ? '-' : fmtAlt(o.apo), peri = o.peri < -RE * .5 ? '-' : fmtAlt(o.peri);
       const dPad = M.padD != null ? Math.abs(L.d - M.padD) : null;
       $('hFly').innerHTML = '<span>Altitude</span><b>' + fmtAlt(h) + '</b><span>' + (h < 60e3 ? 'Speed' : 'Orbit speed') + '</span><b>' + kmh(h < 60e3 ? vs : vo) + ' km/h</b><span>Climb</span><b>' + fmtN(L.vr) + ' m/s</b><hr>' +
@@ -1691,7 +1736,26 @@ const Game = {
     x.fillStyle = 'rgba(255,255,255,.6)'; x.font = '600 16px Inter, sans-serif'; x.textAlign = 'left'; x.fillText('Orbit map', 12, 24); x.textAlign = 'right'; x.fillText(fmtAlt(span * 2) + ' across', W - 12, W - 12); x.textAlign = 'left';
   },
   // ---------------------------------------------------------------- results
+  chResults() {
+    const r = this.run, c = r.c, M = r.M, x = M.ch, res = r.done, ok = !!res.done, auto = (r.usedAssist || r.assist) === 'auto', old = Ch.best(x.id);
+    const time = ok ? r.chT : null, medal = ok && !auto ? Ch.medalFor(x, time) : null, rankOf = (md) => md ? 3 - MEDALS.indexOf(md) : 0;
+    const counts = ok && !auto, pb = counts && (!old || time < old.time), top = rankOf(medal) > rankOf(old && old.medal) ? medal : old && old.medal;
+    const pay = counts ? Math.max(0, (MEDAL_PAY[medal] || 0) - (MEDAL_PAY[old && old.medal] || 0)) : 0;
+    if (pay) Cr.add(pay); if (counts && (pb || top !== (old && old.medal))) Ch.save(x.id, { time: pb ? time : old.time, medal: top || null });
+    $('res').hidden = false; $('touchR').hidden = true;
+    $('rH').textContent = !ok ? 'Challenge failed' : pb && old ? 'New best time!' : 'Challenge done';
+    $('rS').textContent = x.name + ' · ' + c.R.name;
+    $('rG').innerHTML = '<span class="medal ' + (medal || 'none') + '" style="font:700 34px var(--disp);letter-spacing:.06em">' + (!ok ? 'X' : medal ? MEDAL_NAME[medal] : 'No medal') + '</span>';
+    const rows = ok ? [['Your time', '<span class="medal ' + (medal || 'none') + '">' + fmtRace(time) + '</span>'], ['Best time', counts || old ? fmtRace(pb ? time : old ? old.time : time) + (pb ? ' (new!)' : '') : '-']] : [['Result', res.fail || 'Flight ended']];
+    rows.push(['<span class="medal gold">Gold</span>', fmtRace(x.medals[0])], ['<span class="medal silver">Silver</span>', fmtRace(x.medals[1])], ['<span class="medal bronze">Bronze</span>', fmtRace(x.medals[2])], ['Assist', ASSIST_NAME[r.usedAssist || r.assist]]);
+    $('rT').innerHTML = rows.map((q) => '<span>' + q[0] + '</span><b>' + q[1] + '</b>').join('');
+    const next = MEDALS[MEDALS.indexOf(medal || 'bronze') - (medal ? 1 : 0)];
+    $('rE').innerHTML = (pay ? '+' + fmtN(pay) + ' credits for your ' + MEDAL_NAME[medal] + ' medal' : '') + '<small>' + (!ok ? (res.fail || '') : auto ? 'The autopilot flew this one, so it does not win a medal. Fly it yourself!' : medal === 'gold' ? 'Gold! Can you beat your own time?' : fmtRace(time - x.medals[MEDALS.indexOf(next)]) + ' faster for ' + MEDAL_NAME[next]) + '</small>';
+    $('rB').innerHTML = '<button class="btn" type="button" id="rAgain">Try again</button><button class="btn ghost" type="button" id="rMenu">Challenges</button>';
+    $('rAgain').onclick = () => this.start(false); $('rMenu').onclick = () => { this.tab = 'chal'; this.toMenu(); };
+  },
   results() {
+    if (this.run.M.ch) { this.chResults(); return; }
     const r = this.run, c = r.c, M = r.M, res = r.done, ok = !!res.done, s = c.st[c.k], L = local(c);
     let fuelLeft = 0, fuelAll = 0; for (let i = c.k; i < c.st.length; i++) { fuelLeft += c.st[i].left; fuelAll += c.st[i].prop; }
     const assist = r.usedAssist || r.assist;
@@ -1724,7 +1788,7 @@ const Game = {
   },
 };
 (window.__gateReady || Promise.resolve()).then(() => Game.init());
-window.__rockets = { Game, World, R3, ROCKETS, MISSIONS, MISSION, autopilot, judge, orbit, alt, local, setPlanet, startState, step, steerTo, vinf, mass, Boost, BACK, stepBooster, stageSep, ignite };
+window.__rockets = { Game, World, R3, ROCKETS, MISSIONS, MISSION, CHALLENGES, Ch, autopilot, judge, orbit, alt, local, setPlanet, startState, step, steerTo, vinf, mass, Boost, BACK, stepBooster, stageSep, ignite };
 })();
 </script>
 </body>
