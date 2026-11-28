@@ -102,6 +102,8 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight: 700 }
 .earn { font: 600 15px var(--ui); color: #ffd36b } .earn small { display: block; color: var(--dim); font-weight: 500; font-size: 12.5px }
 .btns { display: flex; gap: 8px; flex-wrap: wrap } .btns .btn { flex: 1 }
+/* phones turned sideways: a smaller map up top, so it doesn't cover BRAKE and GAS */
+@media (max-height: 520px) { #hMap { width: 120px; height: 120px; top: calc(max(14px, env(safe-area-inset-top)) + 100px); bottom: auto } }
 @media (max-width: 700px) { #hMap { width: 132px; height: 132px; top: calc(max(14px, env(safe-area-inset-top)) + 92px); bottom: auto } #hSpd { bottom: 104px } #hPos .p { font-size: 38px } h1 { font-size: 34px } .stats { grid-template-columns: repeat(2, 1fr) } }
 </style>
 <link rel="stylesheet" href="neo.css">
