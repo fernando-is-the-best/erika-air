@@ -520,8 +520,9 @@ function collide(a, b) {
 }
 // the racing speed for a kart class at each point of a track: cornering on most of its grip, braking with the brakes it has
 function profileFor(Tk, T) {
-  const key = Tk.key + ':' + T.id + ':' + T.mu.toFixed(3) + ':' + T.top.toFixed(2); Tk.prof = Tk.prof || {}; if (Tk.prof[key]) return Tk.prof[key];
-  const N = Tk.N, lat = .82 * T.mu * G0, dec = (T.frontBrakes ? .78 : .52) * T.mu * G0;
+  const key = Tk.key + ':' + T.id + ':' + T.mu.toFixed(3) + ':' + T.top.toFixed(2) + (T.wet ? ':w' : ''); Tk.prof = Tk.prof || {}; if (Tk.prof[key]) return Tk.prof[key];
+  const N = Tk.N, lat = (T.wet ? .74 : .82) * T.mu * G0,   // in the rain the rivals leave a bigger margin: a slide on a wet track is hard to catch
+    dec = (T.frontBrakes ? .78 : .52) * T.mu * G0;
   const v = Tk.P.map((p) => { const R = 1 / Math.max(1e-4, Math.abs(p.k)); let s = Math.sqrt(lat * R); if (T.cla) s = Math.sqrt(lat * R / Math.max(.3, 1 - .6 * T.cla * lat * R / (T.m * G0) * .86 * T.mu / lat)); return Math.min(T.top * 1.02, s); });
   for (let pass = 0; pass < 2; pass++) for (let n = 0; n < N * 2; n++) { const i = (N * 2 - n) % N, j = (i + 1) % N; v[i] = Math.min(v[i], Math.sqrt(v[j] * v[j] + 2 * dec * DS)); }
   return Tk.prof[key] = v;
@@ -813,7 +814,7 @@ const Game = {
     const rl = ev ? Math.min(3, Math.round(ev.rank * .6)) : 0, rup = { eng: rl, tyre: rl, chas: rl };
     for (let s = 0; s < n; s++) {
       const me = s === myslot, k = newKart(kid, !me, me ? 'You' : names[s < myslot ? s : s - 1], me ? Cr.up(kid) : rup);
-      if (run.wet) k.T.mu *= WET_GRIP;   // slicks on a wet track: everyone slides more and brakes earlier
+      if (run.wet) { k.T.mu *= WET_GRIP; k.T.wet = true; }   // slicks on a wet track: everyone slides more and brakes earlier
       if (!me) { const ci = RIVALS.indexOf(k.name); k.T.col = RIVAL_COLS[ci % RIVAL_COLS.length]; if (KARTS[kid].fun) k.T.col = [KARTS[kid].col[0], RIVAL_COLS[ci % RIVAL_COLS.length][0]]; k.T.music = false;
         k.skill = run.diff * (.965 + r() * .05); k.laneBase = (r() - .5) * 3;
         const f = 1 + (k.skill / run.diff - .99) * .9; k.T.P *= f; k.T.top *= Math.cbrt(f); }   // no two engines are quite the same
