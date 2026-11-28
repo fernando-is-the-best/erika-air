@@ -198,7 +198,7 @@ select option { background: #11151c }
     </div>
   </div>
 </section>
-<div class="ov" id="pause" hidden><div class="card"><h1 style="font-size:36px">Paused</h1><div class="sched" id="pSched"></div><div class="btns"><button class="btn" id="pRes" type="button">Resume</button><button class="btn ghost" id="pRe" type="button">Restart</button><button class="btn ghost" id="pQuit" type="button">Menu</button></div></div></div>
+<div class="ov" id="pause" hidden><div class="card"><h1 style="font-size:36px">Paused</h1><div class="sched" id="pSched"></div><div class="btns"><button class="btn" id="pRes" type="button">Resume</button><button class="btn ghost" id="pRp" type="button">Replay</button><button class="btn ghost" id="pRe" type="button">Restart</button><button class="btn ghost" id="pQuit" type="button">Menu</button></div></div></div>
 <div class="ov" id="res" hidden><div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:14px"><div><h1 style="font-size:34px" id="rH">Service complete</h1><div class="sub" id="rS"></div></div><div class="grade" id="rG">A</div></div><div class="sched" id="rT"></div><div class="earn" id="rE"></div><div class="btns" id="rB"></div></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -206,6 +206,7 @@ select option { background: #11151c }
 <script src="firebase-config.js"></script>
 <script>window.ERIKA_GAME = 'train';   // Erika Trains needs a trains code</script>
 <script src="gate.js"></script>
+<script src="replay.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 'use strict';
@@ -914,6 +915,7 @@ const Game = {
     $('bPause').addEventListener('click', () => this.pause(true)); $('bCam').addEventListener('click', () => { this.camMode = (this.camMode + 1) % 4; });
     $('bHorn').addEventListener('pointerdown', () => { Snd.init(); Snd.horn(true, this.run && this.run.T); }); $('bHorn').addEventListener('pointerup', () => Snd.horn(false)); $('bHorn').addEventListener('pointerleave', () => Snd.horn(false));
     $('bDoors').addEventListener('click', () => { this._doorsClick = true; });
+    $('pRp').addEventListener('click', () => this.watch('pause'));
     $('pRes').addEventListener('click', () => this.pause(false)); $('pRe').addEventListener('click', () => { this.pause(false); this.start(this.run && this.run.sv); }); $('pQuit').addEventListener('click', () => { this.pause(false); this.toMenu(); });
     document.querySelectorAll('.msgF').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (window.ErikaAccess && ErikaAccess.message) ErikaAccess.message(); }));
     $('mFrom').addEventListener('change', () => { c.from = +$('mFrom').value; if (c.to <= c.from) c.to = Math.min(c.from + 1, LINES[c.line].stations.length - 1); this.saveCfg(); this.menu(); });
@@ -1020,7 +1022,7 @@ const Game = {
     this.smoke.list = [];   // no smoke left over from the last run
     this.cars = makeTrain(T); this.cars.forEach((m) => R3.world.add(m)); this.ai = []; this.nextAI = st0.s + 1200 + r() * 2500; this.rng = r;
     this.fillWorld(st0.s); placeTrain(this.cars, Ln, st0.s, TRACK_OFF, 1);
-    this.mode = 'run'; this.paused = false; this.tok++; this.camMode = 0; this.cp = null;
+    this.mode = 'run'; this.paused = false; this.tok++; this.camMode = 0; this.cp = null; this.rpMake().reset();
     $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touchT').hidden = !this.touch;
     this.buildLever(); this.msg(st0.name, (free ? 'Free drive on the ' + Ln.D.name : 'Service to ' + Ln.stations[b].name) + ' · ' + T.name, 3);
     Snd.say('This is ' + st0.name + '. This train is for ' + Ln.stations[b].name + '.');
@@ -1036,6 +1038,7 @@ const Game = {
     const S = this.sig[i]; return S.held && !S.cleared; },
   aspect(i) { if (this.sigRed(i)) return 'r'; if (i + 1 < this.Ln.sigs.length && this.sigRed(i + 1)) return 'y'; return 'g'; },
   frame(dt) {
+    if (this.rp && this.rp.on) { this.rp.step(dt); this.render(dt, false); return; }   // watching a replay
     const inp = this._testInp ? Object.assign({ up: 0, down: 0, eb: false, doors: false, horn: false, cam: false, pause: false, mute: false }, this._testInp) : Input.read(dt);
     if (this._testInp) this._testInp = Object.assign({}, this._testInp, { up: 0, down: 0, eb: false, doors: false });   // test presses count once
     if (inp.mute) Snd.toggle(); if (inp.cam && this.mode === 'run') this.camMode = (this.camMode + 1) % 4;
@@ -1053,6 +1056,7 @@ const Game = {
       if (R.state === 'ready') { R.readyT -= dt; if (R.readyT <= 0) { R.state = 'run'; R.departOK[R.a] = true; this.msg('Right away', 'The signal is clear: release the brake and give it power', 3); Snd.tone(1320, .25, .2); } }
       const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / sub; for (let q = 0; q < sub && this.mode === 'run'; q++) this.step(h);
       if (this.mode === 'run') this.rules(dt);
+      if (this.rp) this.rp.record(dt);
       // other trains on the other track, coming towards you
       if (P.s > this.nextAI && this.ai.length < 2) this.spawnAI();
       for (const a of this.ai) a.s -= a.v * dt; this.ai = this.ai.filter((a) => { if (a.s < P.s - 900 || a.s < 30) { a.cars.forEach((m) => m.parent && m.parent.remove(m)); return false; } return true; });
@@ -1138,10 +1142,32 @@ const Game = {
     if (rk1.i > rk0) html += '<small style="color:#46d98a">Promoted: ' + rk1.name + '! New trains and services are open.</small>';
     html += '<small>You have ' + fmtN(Cr.credits()) + ' credits</small>'; $('rE').innerHTML = html;
     const B = $('rB'); B.innerHTML = ''; const btn = (t, f, ghost) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; B.appendChild(b); };
-    btn('Drive again', () => this.start(sv)); if (sv) btn('Career', () => { this.tab = 'career'; this.toMenu(); }, true); btn('Depot', () => { this.tab = 'depot'; this.toMenu(); }, true); if (!sv) btn('Menu', () => this.toMenu(), true);
+    btn('Drive again', () => this.start(sv)); if (this.rp && this.rp.can()) btn('▶ Watch replay', () => this.watch('res'), true); if (sv) btn('Career', () => { this.tab = 'career'; this.toMenu(); }, true); btn('Depot', () => { this.tab = 'depot'; this.toMenu(); }, true); if (!sv) btn('Menu', () => this.toMenu(), true);
     $('tDoors').hidden = true; $('res').hidden = false; Snd.horn(false);
     if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Trains: ' + (sv ? sv.name : Ln.D.name) + ' grade ' + grade);
   },
+  // ---------------------------------------------------------------- replays (replay.js): your train 30 times a second, watched with the game's own cameras
+  rpMake() {
+    if (this.rp || !window.ErikaReplay) return this.rp || { reset() {}, record() {}, can: () => false };
+    const VIEW = { Cinematic: null, Outside: 1, Trackside: 2, 'From above': 3, Cab: 0 };
+    this.rp = ErikaReplay.create({
+      cams: Object.keys(VIEW), accent: '#a78bfa', maxSec: 2400,
+      capture: () => { const P = this.tr; return [P.s, P.v, P.trac, P.doors ? 1 : 0]; },
+      apply: (f, r) => { const P = this.tr; if (Math.abs(f[0] - P.s) > 300) this.tsS = null; P.s = f[0]; P.v = f[1]; P.trac = f[2]; P.doors = f[3] > .5; this.camMode = VIEW[this.rpView(r)];
+        if (this.camMode === 2 && this.tsS && this.tsS - P.s > 140 + P.v * 8) this.tsS = P.s + 70 + P.v * 6; },   // trackside: a pole close enough to see a slow train
+      camName: (r) => (r.cam === 0 ? 'Cinematic · ' + this.rpView(r) : null),
+      onStart: () => { $('hud').hidden = true; $('touchT').hidden = true; $('res').hidden = true; $('pause').hidden = true; this.cp = null; this.tsS = null; for (const a of this.ai) a.cars.forEach((m) => { m.visible = false; }); },
+      onExit: () => { Object.assign(this.tr, this.rpSaved.tr); this.camMode = this.rpSaved.cam; this.cp = null; this.tsS = null; for (const a of this.ai) a.cars.forEach((m) => { m.visible = true; });
+        if (this.rpCtx === 'res') $('res').hidden = false; else { $('hud').hidden = false; $('touchT').hidden = !this.touch; $('pause').hidden = false; } },
+    });
+    return this.rp;
+  },
+  watch(ctx) {
+    const rp = this.rp; if (!rp || !rp.can()) return;
+    this.rpCtx = ctx; this.rpSaved = { tr: Object.assign({}, this.tr), cam: this.camMode };
+    rp.play(ctx === 'res' ? 90 : 30);   // results: the last minute and a half (the arrival); pause: the last 30 s
+  },
+  rpView(r) { if (r.cam) return r.cams[r.cam]; const seq = [['Trackside', 9], ['Outside', 7], ['From above', 6], ['Trackside', 9], ['Cab', 6]]; let t = r.camT % 37; for (const [v, d] of seq) { if (t < d) return v; t -= d; } return 'Trackside'; },
   // ---------------------------------------------------------------- drawing
   emitSmoke(x, y, z, vx, vy, vz, life) { const S = this.smoke, i = S.k++ % S.n; S.list[i] = { x, y, z, vx, vy, vz, life, t: life }; },
   render(dt, live) {
