@@ -12055,17 +12055,17 @@ SIM.Challenges = (function () {
   defs.push(stunt({
     id: 'stunt-coast', title: 'Coast Stunt Course', diff: 2, airport: 'PHNL', rwy: 0, end: 0, aircraft: STUNT_PROPS.concat(['f16']), tod: 10,
     speed: { any: 75, f16: 145, a10: 110, t38: 135 },
-    steps: [{ t: 'ring', a: -2200, h: 140 }, { t: 'roll' }, { t: 'ring', a: -1200, h: 100 }, { t: 'ring', a: -500, h: 45, l: 40 }, { t: 'low' }, { t: 'ring', ae: 800, h: 160 }, { t: 'loop' }, { t: 'ring', ae: 1900, h: 180 }, { t: 'inverted' }, { t: 'ring', ae: 3000, h: 160 }],
-    blurb: 'Rings over the Pacific, a roll, a loop, flying upside down and a fast low pass down the runway at Honolulu.',
+    steps: [{ t: 'ring', a: -3400, h: 200 }, { t: 'roll' }, { t: 'ring', a: -2600, h: 200 }, { t: 'loop' }, { t: 'ring', a: -1500, h: 140 }, { t: 'ring', a: -600, h: 50, l: 40 }, { t: 'low' }, { t: 'ring', ae: 900, h: 160 }, { t: 'inverted' }, { t: 'ring', ae: 2100, h: 170 }],
+    blurb: 'Rings over the Pacific, a roll, a loop, a fast low pass down the runway at Honolulu, then flying upside down.',
     weather: W0(0, 4, 0.1, 0.15), brief: 'Dive a little before the loop to get some speed, then pull back smoothly. To fly upside down, roll half way and push the stick forward a bit to keep the nose up.',
   }));
   defs.push(stunt({
     id: 'stunt-desert', title: 'Desert Stunt Run', diff: 3, airport: 'OMDB', rwy: 0, end: 0, aircraft: ['f16'].concat(STUNT_PROPS), tod: 17,
     speed: { any: 80, f16: 150, a10: 115, t38: 140 },
-    steps: [{ t: 'ring', a: -2600, h: 160 }, { t: 'roll' }, { t: 'ring', a: -1800, h: 120, l: -60 }, { t: 'roll' }, { t: 'ring', a: -1000, h: 80, l: 40 }, { t: 'ring', a: -450, h: 40 }, { t: 'low' },
-      { t: 'ring', ae: 800, h: 150 }, { t: 'loop' }, { t: 'ring', ae: 1800, h: 200 }, { t: 'inverted' }, { t: 'ring', ae: 2900, h: 180, l: 80 }, { t: 'loop' }, { t: 'ring', ae: 4000, h: 200 }],
+    steps: [{ t: 'ring', a: -4400, h: 220 }, { t: 'roll' }, { t: 'ring', a: -3600, h: 220, l: -60 }, { t: 'loop' }, { t: 'ring', a: -2500, h: 160, l: 40 }, { t: 'roll' }, { t: 'ring', a: -1500, h: 100 }, { t: 'ring', a: -600, h: 45 }, { t: 'low' },
+      { t: 'ring', ae: 900, h: 160 }, { t: 'inverted' }, { t: 'ring', ae: 2100, h: 220, l: 80 }, { t: 'loop' }, { t: 'ring', ae: 3300, h: 200 }],
     blurb: 'The long one: two rolls, two loops, upside down flying and a low pass at sunset over the desert.',
-    weather: W0(0, 3, 0.1, 0.2), invSecs: 4, brief: 'Plan ahead: after every loop, look for the next yellow ring. Upside down for 4 seconds this time.',
+    weather: W0(0, 3, 0.1, 0.2), invSecs: 4, brief: 'Plan ahead: after every loop, look for the next yellow ring. After the low pass, climb fast to get speed back before the last loop. Upside down for 4 seconds this time.',
   }));
   defs.push(stunt({
     id: 'stunt-show', title: 'Free Stunt Show', diff: 2, airport: 'KHAF', rwy: 0, end: 0, aircraft: STUNT_PROPS.concat(['f16']), tod: 15, free: 120, target: 1800, seed: 4,
