@@ -88,6 +88,37 @@ a.card:hover::after, a.card:focus-visible::after { background-position: -20% 0; 
 .card.soon em { background: transparent; color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
 .fly { --c: #ffb52e; } .race { --c: #3cc4ff; } .boat { --c: #2fd4c4; } .moto { --c: #ff3355; } .kart { --c: #ff6b3d; } .train { --c: #a78bfa; } .rocket { --c: #c6f24e; }
 
+/* trophy room: a shelf under the game cards. Reads the saves each game keeps in this browser (same site, so same storage). */
+.trophies { display: grid; gap: 18px; }
+.trophies .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
+.trophies h2 { margin: 0; font: 800 clamp(30px, 4vw, 44px)/1 var(--wide); font-stretch: 118%; font-variation-settings: "wdth" 118; text-transform: uppercase; letter-spacing: .02em; }
+.trophies h2 span { color: #ffd34d; }
+.trophies .note { margin: 6px 0 0; color: var(--dim); font-size: 13.5px; }
+.tally { display: flex; flex-wrap: wrap; gap: 8px 18px; font: 700 15px var(--body); }
+.tally span { display: inline-flex; align-items: center; gap: 7px; }
+.tally b { font: 800 22px var(--wide); }
+.medal { --m: #ffd34d; width: 20px; height: 20px; border-radius: 50%; display: inline-block; flex: none;
+  background: radial-gradient(circle at 35% 30%, #fff8, transparent 45%), var(--m); box-shadow: 0 0 0 2px color-mix(in srgb, var(--m) 55%, #000), 0 0 14px color-mix(in srgb, var(--m) 50%, transparent); }
+.medal.s { --m: #cfd8e3; } .medal.b { --m: #d08a4e; }
+.cup { color: #ffd34d; width: 22px; height: 22px; flex: none; filter: drop-shadow(0 0 8px rgba(255, 211, 77, .45)); }
+.shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.spot { --c: #fff; position: relative; display: grid; gap: 10px; align-content: start; padding: 18px 18px 16px; border-radius: 20px; text-decoration: none; color: var(--text);
+  border: 1px solid var(--line); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 16%, transparent), transparent 60%), rgba(10, 14, 20, .78);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: border-color .2s, transform .2s; }
+.spot:hover, .spot:focus-visible { border-color: color-mix(in srgb, var(--c) 60%, transparent); transform: translateY(-3px); outline: none; }
+.spot .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.spot .name { font: 800 20px/1 var(--wide); font-stretch: 112%; font-variation-settings: "wdth" 112; text-transform: uppercase; }
+.spot .name i { font-style: normal; color: var(--c); }
+.spot .rank { font: 600 11px var(--body); letter-spacing: .14em; text-transform: uppercase; color: var(--c); text-align: right; }
+.spot .meds { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 700 14px var(--body); }
+.spot .meds span { display: inline-flex; align-items: center; gap: 6px; }
+.spot ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 13.5px; color: #c4ceda; }
+.spot li { display: flex; justify-content: space-between; gap: 12px; }
+.spot li b { color: var(--text); font-weight: 700; white-space: nowrap; }
+.spot .empty { color: var(--dim); font-size: 13.5px; margin: 0; }
+.spot.none { opacity: .62; }
+@media (max-width: 560px) { .shelf { grid-template-columns: 1fr; } }
+
 /* bottom */
 footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; color: var(--dim); font-size: 13px; text-align: center; }
 footer a { color: #c9d2dc; text-decoration: none; border-bottom: 1px solid rgba(255, 255, 255, .2); }
@@ -132,10 +163,88 @@ footer a:hover { color: #fff; border-color: #fff; }
       <span class="kick">Spaceflight</span><b>Erika <i>Rockets</i></b><span class="desc">Real rockets: the V-2, Falcon 9, Soyuz, the Space Shuttle, Saturn V and Starship. Fly to orbit and to the Moon, and land the booster on a drone ship.</span><span class="meta">13 rockets &middot; 13 missions</span><em>Launch &rsaquo;</em></a>
   </main>
 
+  <section class="trophies" id="trophies" aria-labelledby="trophyTitle">
+    <div class="head">
+      <div>
+        <h2 id="trophyTitle">Trophy <span>room</span></h2>
+        <p class="note">Your wins, medals and best laps from every game. They are saved on this device.</p>
+      </div>
+      <div class="tally" id="tally"></div>
+    </div>
+    <div class="shelf" id="shelf"></div>
+  </section>
+
   <footer>
     <span>Made by Fernando</span>
     <a href="admin.html">Fernando's desk</a>
   </footer>
 </div>
+<script>
+// Trophy room: reads each game's own saves from this browser and puts wins, medals and best laps on one shelf.
+(() => {
+  const get = (k) => { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } };
+  const keys = (pre) => { const o = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(pre)) o.push(k); } } catch (e) { /* storage blocked */ } return o; };
+  const nice = (id) => String(id).replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const lap = (t) => { if (!isFinite(t)) return '--'; const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(3); };
+  const rankOf = (R, pts) => { let r = R[0][0]; for (const [n, p] of R) if ((pts || 0) >= p) r = n; return r; };
+  // one medal from whatever a game saved: a medal name, stars, a driving grade or a finishing place
+  const medal = (v) => {
+    if (v == null) return null;
+    const m = typeof v === 'object' ? v.medal : null;
+    if (m) return /^g/i.test(m) ? 'g' : /^s/i.test(m) ? 's' : /^b/i.test(m) ? 'b' : null;
+    if (typeof v === 'object' && v.stars != null) return v.stars >= 3 ? 'g' : v.stars === 2 ? 's' : v.stars === 1 ? 'b' : null;
+    if (typeof v === 'object' && v.grade) return v.grade === 'S' ? 'g' : v.grade === 'A' ? 's' : v.grade === 'B' ? 'b' : null;
+    if (typeof v === 'number') return v === 1 ? 'g' : v === 2 ? 's' : v === 3 ? 'b' : null;
+    return null;
+  };
+  const count = (list) => { const c = { g: 0, s: 0, b: 0 }; list.forEach((v) => { const m = medal(v); if (m) c[m]++; }); return c; };
+  // best laps: keys like <pre><track>.<car> holding a time (or {time}); keeps the fastest per track
+  const laps = (pre) => { const t = {}; keys(pre).forEach((k) => { const v = get(k), s = typeof v === 'number' ? v : v && v.time; const tr = k.slice(pre.length).split('.')[0]; if (isFinite(s) && s > 0 && (!t[tr] || s < t[tr])) t[tr] = s; }); return t; };
+  const lapLines = (t) => Object.entries(t).sort((a, b) => a[1] - b[1]).slice(0, 3).map(([k, s]) => [nice(k), lap(s)]);
+
+  const games = [];
+  // Air: challenges and flight plans give 1 to 3 stars
+  { const ch = keys('aerosim.best.').map(get), tr = keys('aerosim.tbest.').map(get), all = ch.concat(tr).filter(Boolean);
+    const top = all.reduce((m, v) => Math.max(m, v.score || 0), 0);
+    games.push({ cls: 'fly', name: 'Air', href: 'air.html', med: count(all), lines: all.length ? [['Challenges flown', all.length], ['Best score', top + ' / 100']] : [] }); }
+  // Racing and Moto share the same career save: wins, championships (best place) and best laps
+  [['race', 'Racing', 'gp.html', 'cargame.v2.'], ['moto', 'Moto', 'moto.html', 'erikamoto.v1.']].forEach(([cls, name, href, pre]) => {
+    const p = get(pre + 'career') || {}, t = laps(pre + 'best.'), med = count(Object.values(p.best || {}));
+    const lines = []; if (p.races) lines.push(['Races won', (p.wins || 0) + ' of ' + p.races]); lapLines(t).forEach((l) => lines.push(l));
+    const lic = (p.lic || []).length; games.push({ cls, name, href, wins: p.wins || 0, rank: lic ? ['', 'National B licence', 'National A licence', 'Super licence'][Math.min(3, lic)] : '', med, lines, laps: Object.keys(t).length });
+  });
+  // Boats: licence points, wins and best laps
+  { const d = get('erikaboats.licence') || {}, t = laps('erikaboats.best.'), lines = [];
+    if (d.races) lines.push(['Races won', (d.wins || 0) + ' of ' + d.races]); lapLines(t).forEach((l) => lines.push(l));
+    games.push({ cls: 'boat', name: 'Boats', href: 'boat.html', wins: d.wins || 0, rank: d.pts ? rankOf([['Novice', 0], ['Club', 150], ['Regional', 400], ['National', 850], ['International', 1500], ['Pro', 2400], ['World Series', 3600], ['Champion', 5200]], d.pts) : '', med: count(Object.values(get('erikaboats.medals') || {})), lines, laps: Object.keys(t).length }); }
+  // Karts: events and championships won, best laps
+  { const won = get('erika.kart.won') || {}, w = Object.values(won).reduce((a, n) => a + (n || 0), 0), t = laps('erika.kart.best.'), lic = get('erika.kart.lic'), lines = [];
+    if (w) lines.push(['Events won', w]); lapLines(t).forEach((l) => lines.push(l));
+    games.push({ cls: 'kart', name: 'Karts', href: 'kart.html', wins: w, rank: lic && lic.pts ? rankOf([['Rookie', 0], ['Club', 100], ['Regional', 260], ['National', 520], ['International', 900], ['World', 1400]], lic.pts) : '', med: count(Object.values(get('erika.kart.medals') || {})), lines, laps: Object.keys(t).length }); }
+  // Trains: each service keeps its best grade (S gold, A silver, B bronze) or a medal
+  { const b = Object.entries(get('erika.train.best') || {}), lic = get('erika.train.lic'), top = b.sort((x, y) => (y[1].points || 0) - (x[1].points || 0))[0], lines = [];
+    if (b.length) lines.push(['Services driven', b.length]); if (top) lines.push(['Best run', nice(top[0]) + ' · ' + (top[1].points || 0) + ' pts']);
+    const cb = Object.values(get('erika.train.chbest') || {}); if (cb.length) lines.push(['Challenges raced', cb.length]);   // timed challenges: best time and medal
+    games.push({ cls: 'train', name: 'Trains', href: 'train.html', rank: lic && lic.pts ? rankOf([['Trainee', 0], ['Driver', 300], ['Senior Driver', 900], ['InterCity Driver', 2000], ['High-Speed Driver', 4000], ['Master Driver', 7000]], lic.pts) : '', med: count(b.map((e) => e[1]).concat(cb)), lines }); }
+  // Rockets: each mission keeps its best stars (or a medal)
+  { const b = Object.entries(get('erika.rocket.best') || {}), r = get('erika.rocket.rank'), lines = [];
+    if (b.length) lines.push(['Missions flown', b.length]); const top = b.slice().sort((x, y) => (y[1].score || 0) - (x[1].score || 0))[0]; if (top) lines.push(['Best mission', nice(top[0]) + ' · ' + (top[1].score || 0)]);
+    const cb = Object.values(get('erika.rocket.chbest') || {}); if (cb.length) lines.push(['Challenges raced', cb.length]);   // timed challenges: best time and medal
+    games.push({ cls: 'rocket', name: 'Rockets', href: 'rocket.html', rank: r && r.pts ? rankOf([['Cadet', 0], ['Flight Engineer', 900], ['Mission Specialist', 2600], ['Pilot', 5400], ['Commander', 9500], ['Flight Director', 16000]], r.pts) : '', med: count(b.map((e) => e[1]).concat(cb)), lines }); }
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const cup = '<svg class="cup" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
+  const meds = (m, w) => [w ? '<span title="Wins">' + cup + w + '</span>' : '', m.g ? '<span title="Gold"><i class="medal"></i>' + m.g + '</span>' : '', m.s ? '<span title="Silver"><i class="medal s"></i>' + m.s + '</span>' : '', m.b ? '<span title="Bronze"><i class="medal b"></i>' + m.b + '</span>' : ''].join('');
+  const shelf = document.getElementById('shelf'), T = { w: 0, g: 0, s: 0, b: 0, l: 0 };
+  shelf.innerHTML = games.map((g) => {
+    T.w += g.wins || 0; T.g += g.med.g; T.s += g.med.s; T.b += g.med.b; T.l += g.laps || 0;
+    const m = meds(g.med, g.wins), has = m || g.lines.length;
+    return '<a class="spot ' + g.cls + (has ? '' : ' none') + '" href="' + g.href + '"><div class="top"><span class="name">Erika <i>' + g.name + '</i></span>' + (g.rank ? '<span class="rank">' + esc(g.rank) + '</span>' : '') + '</div>' +
+      (m ? '<div class="meds">' + m + '</div>' : '') +
+      (g.lines.length ? '<ul>' + g.lines.map(([a, b]) => '<li><span>' + esc(a) + '</span><b>' + esc(b) + '</b></li>').join('') + '</ul>' : '<p class="empty">No trophies yet. Play to win your first one!</p>') + '</a>';
+  }).join('');
+  document.getElementById('tally').innerHTML = '<span>' + cup + '<b>' + T.w + '</b> wins</span><span><i class="medal"></i><b>' + T.g + '</b></span><span><i class="medal s"></i><b>' + T.s + '</b></span><span><i class="medal b"></i><b>' + T.b + '</b></span><span><b>' + T.l + '</b> track records</span>';
+})();
+</script>
 </body>
 </html>

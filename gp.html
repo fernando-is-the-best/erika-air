@@ -425,6 +425,30 @@ table.records{width:100%;border-collapse:collapse;font-size:13px}table.records t
   body.moto .panel{border-left-color:#ff3355} body.moto #info .title,body.moto #gear{color:#ff3355} body.moto #tachFill{background:#ff3355}
 </style>
 <link rel="stylesheet" href="neo.css">
+<style>
+  /* phones and tablets: on-screen buttons (shown only on a touch screen, only while driving) */
+  #touch{display:none}
+  body.touch #hud:not(.hidden) ~ #touch{display:block}
+  /* smaller info and speed panels so the buttons fit on a phone */
+  @media (max-height:600px){body.touch #info{transform:scale(.62);transform-origin:top left}body.touch #speed{transform:scale(.7);transform-origin:top right}}
+  body.touch #keys,body.touch #tele{display:none!important}
+  #touch .t{position:fixed;z-index:6;width:84px;height:84px;border-radius:50%;background:rgba(8,11,15,.55);border:1px solid rgba(255,255,255,.22);
+    display:grid;place-items:center;font:700 15px 'Saira Condensed','Arial Narrow',sans-serif;letter-spacing:.08em;color:#e8eef3;
+    touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+  #touch .t.on{background:rgba(60,196,255,.45);border-color:rgba(60,196,255,.9)}
+  body.moto #touch .t.on{background:rgba(255,51,85,.45);border-color:rgba(255,51,85,.9)}
+  #touch .big{bottom:max(18px,env(safe-area-inset-bottom));font-size:28px}
+  #touch #tcL{left:max(16px,env(safe-area-inset-left))}
+  #touch #tcR{left:calc(max(16px,env(safe-area-inset-left)) + 96px)}
+  #touch #tcG{right:max(16px,env(safe-area-inset-right));width:96px;height:96px;font-size:17px}
+  #touch #tcB{right:calc(max(16px,env(safe-area-inset-right)) + 108px);font-size:15px}
+  #touch .sm{width:46px;height:46px;font-size:18px;top:max(12px,env(safe-area-inset-top))}
+  #touch #tcP{left:calc(50% + 4px)}
+  #touch #tcC{left:calc(50% - 50px)}
+  body.touch #speed{bottom:auto!important;top:16px}
+  /* tablets: bigger buttons */
+  @media (min-height:700px){#touch .big{width:108px;height:108px;font-size:34px}#touch #tcR{left:calc(max(16px,env(safe-area-inset-left)) + 122px)}#touch #tcG{width:124px;height:124px;font-size:20px}#touch #tcB{right:calc(max(16px,env(safe-area-inset-right)) + 138px);font-size:17px}}
+</style>
 </head>
 <body class="neo neo-race">
 <div id="fade"></div>
@@ -447,6 +471,14 @@ table.records{width:100%;border-collapse:collapse;font-size:13px}table.records t
     <canvas id="tG" width="120" height="120"></canvas></div>
 </div>
 <div id="perf" class="hidden"></div>
+<div id="touch" aria-hidden="true">
+  <div class="t big" id="tcL" data-code="ArrowLeft">&#9664;</div>
+  <div class="t big" id="tcR" data-code="ArrowRight">&#9654;</div>
+  <div class="t big" id="tcB" data-code="ArrowDown">BRAKE</div>
+  <div class="t big" id="tcG" data-code="ArrowUp">GAS</div>
+  <div class="t sm" id="tcC" data-code="KeyC" title="Camera">&#128247;</div>
+  <div class="t sm" id="tcP" data-code="Escape" title="Pause">II</div>
+</div>
 
 <div id="menu" data-screen="home">
   <div id="topbar"></div>
@@ -765,6 +797,26 @@ addEventListener('keydown', (e) => {
 });
 setTimeout(() => { try { if (localStorage.getItem('erikaracing.tele') === '0') document.getElementById('tele').classList.add('off'); } catch (e) { /* ignore */ } }, 0);
 addEventListener('blur', () => Input.down.clear());
+/* Phones and tablets: on-screen buttons that press the same keys as the keyboard (several fingers at once).
+   On a touch screen the gearbox is automatic (hold BRAKE when stopped to back up). */
+const TOUCH = {
+  on: false,
+  set(v) { this.on = v; document.body.classList.toggle('touch', v); try { if (v && game.car) game.car.auto = true; } catch (e) { /* game not set up yet */ } },
+  init() {
+    if ((window.matchMedia && matchMedia('(pointer: coarse)').matches) || navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches) this.set(true);
+    addEventListener('touchstart', () => { if (!this.on) this.set(true); }, { passive: true, capture: true });
+    // a real keyboard (say, on a tablet) hides the buttons again
+    addEventListener('keydown', (e) => { if (this.on && !/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) this.set(false); });
+    document.querySelectorAll('#touch [data-code]').forEach((el) => {
+      const code = el.dataset.code, fingers = new Set();
+      const down = (e) => { e.preventDefault(); fingers.add(e.pointerId); if (!Input.down.has(code)) Input.pressed.add(code); Input.down.add(code); el.classList.add('on'); Sound.init(); };
+      const up = (e) => { fingers.delete(e.pointerId); if (!fingers.size) { Input.down.delete(code); el.classList.remove('on'); } };
+      el.addEventListener('pointerdown', down); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+  },
+};
+TOUCH.init();
 document.addEventListener('visibilitychange', () => Input.down.clear());
 // Fullscreen + keyboard lock (Chrome/Edge) also captures browser shortcuts a page normally can't block
 async function toggleFullscreen() {
@@ -7578,7 +7630,7 @@ function startSession(cfg) {
   GFX.worldRoot.add(root);
   GFX.skids.clear(); GFX.sparks.clear(); GFX.puffs.clear(); HIT.sparks.length = 0;
   const prevAuto = game.car ? game.car.auto : false;
-  game.car = new Car(cfg.car); game.car.auto = prevAuto;
+  game.car = new Car(cfg.car); game.car.auto = prevAuto || TOUCH.on;
   game.car.spec = tunedSpec(cfg.car, undefined, cfg.variant || cfg.car);   // your car model + garage setup (AI cars use the standard one)
   game.car.length = game.car.spec.length; game.car.width = game.car.spec.width; game.car.wheelbase = game.car.spec.wheelbase;
   const model = modelOf(cfg.car, cfg.variant);
