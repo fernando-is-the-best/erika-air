@@ -91,6 +91,38 @@ service cloud.firestore {
         && request.resource.data.seen == false;
     }
 
+    // Erika Karts online rooms. The host makes kartRooms/{code}; a friend who knows the code leaves one connection offer in
+    // kartRooms/{code}/joins/{their id} and the host writes back an answer. After that the two computers talk directly, not through here.
+    match /kartRooms/{room} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && room.size() >= 4 && room.size() <= 8
+        && request.resource.data.keys().hasOnly(['host', 'at', 'open'])
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.at == request.time
+        && request.resource.data.open == true;
+      allow update: if request.auth != null && resource.data.host == request.auth.uid
+        && request.resource.data.keys().hasOnly(['host', 'at', 'open'])
+        && request.resource.data.host == request.auth.uid
+        && request.resource.data.at == request.time;
+      allow delete: if request.auth != null && resource.data.host == request.auth.uid;
+
+      function roomHost() { return get(/databases/$(database)/documents/kartRooms/$(room)).data.host; }
+      match /joins/{uid} {
+        allow get: if request.auth != null && (request.auth.uid == uid || roomHost() == request.auth.uid);
+        allow list: if request.auth != null && roomHost() == request.auth.uid;
+        allow create: if request.auth != null && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/kartRooms/$(room))
+          && request.resource.data.keys().hasOnly(['offer', 'at'])
+          && request.resource.data.offer is string && request.resource.data.offer.size() <= 20000
+          && request.resource.data.at == request.time;
+        allow update: if request.auth != null && roomHost() == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['answer'])
+          && request.resource.data.answer is string && request.resource.data.answer.size() <= 20000;
+        allow delete: if request.auth != null && (request.auth.uid == uid || roomHost() == request.auth.uid);
+      }
+    }
+
     // Code-sharing alerts: a player may only report a real code that is already claimed by someone else.
     // Only the admin can read, mark as seen, or delete them.
     match /alerts/{alertId} {

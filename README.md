@@ -16,7 +16,7 @@ The home page (`index.html`) shows every game as a big card. Tap one to play.
 | **Erika Racing** | `gp.html` | Race cars on a track |
 | **Erika Moto** | `moto.html` | Race Grand Prix bikes |
 | **Erika Boats** | `boat.html` | Race boats on the water |
-| **Erika Karts** | `kart.html` | Race go-karts |
+| **Erika Karts** | `kart.html` | Race go-karts, alone, two on one screen, or online with friends |
 | **Erika Trains** | `train.html` | Drive real trains |
 | **Erika Rockets** | `rocket.html` | Launch real rockets to space, orbit and the Moon, and land the booster |
 

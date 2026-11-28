@@ -121,6 +121,13 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
 #hLine { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1px; background: #06080c }
 #hPos .tag, #hPos2 .tag { font: 700 12px var(--ui); letter-spacing: .1em; color: var(--accent); margin-bottom: 2px } #hPos2 .tag { color: #3da5ff }
 tr.me2 td { color: #3da5ff; font-weight: 700 }
+/* online rooms */
+.net-code { font: 700 46px/1 var(--disp); letter-spacing: .18em; color: var(--accent) }
+.net-in { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.net-in input { font: 600 15px var(--ui); color: var(--text); background: rgba(255, 255, 255, .05); border: 1px solid var(--line2); border-radius: 9px; padding: 9px 11px; min-width: 0; flex: 1 1 140px; -webkit-user-select: text; user-select: text }
+.net-in input.code { text-transform: uppercase; letter-spacing: .2em; flex: 0 1 120px }
+.net-ppl { display: grid; gap: 4px } .net-ppl div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 5px 0; border-bottom: 1px solid var(--line) } .net-ppl small { color: var(--dim) }
+.net-msg { color: #ffd36b; font-size: 13px }
 @media (max-width: 700px) { #hMap { width: 132px; height: 132px; top: calc(max(14px, env(safe-area-inset-top)) + 92px); bottom: auto } #hSpd { bottom: 104px } #hPos .p { font-size: 38px } h1 { font-size: 34px } .stats { grid-template-columns: repeat(2, 1fr) } }
 </style>
 <link rel="stylesheet" href="neo.css">
@@ -154,14 +161,16 @@ tr.me2 td { color: #3da5ff; font-weight: 700 }
     <div class="top"><h1>Erika <b>Karts</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="race">Race</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="garage">Garage</button></div>
     <div class="pane" id="pRace">
-      <div><div class="lbl">Track</div><div class="grid" id="mTracks"></div></div>
-      <div id="mWho"><div class="lbl">Players</div><div class="seg" id="mPl"><button type="button" data-v="1">Just me</button><button type="button" data-v="2">2 on this screen</button></div></div>
+      <div id="mWho"><div class="lbl">Players</div><div class="seg" id="mPl"><button type="button" data-v="1">Just me</button><button type="button" data-v="2">2 on this screen</button><button type="button" data-v="3">Online with friends</button></div></div>
+      <div class="box" id="mNet" hidden></div>
+      <div id="mTrW"><div class="lbl">Track</div><div class="grid" id="mTracks"></div></div>
       <div><div class="lbl"><span id="mKl">Kart</span> <span style="text-transform:none;letter-spacing:0;font-weight:500">(rivals drive the same class)</span></div><div class="grid" id="mKarts"></div></div>
       <div id="mK2w" hidden><div class="lbl">Player 2 kart</div><div class="grid" id="mKarts2"></div></div>
-      <div class="row">
-        <div><div class="lbl">Mode</div><div class="seg" id="mMode"><button type="button" data-v="race">Race</button><button type="button" data-v="trial">Time trial</button></div></div>
+      <div class="row" id="mOpts">
+        <div id="mModeW"><div class="lbl">Mode</div><div class="seg" id="mMode"><button type="button" data-v="race">Race</button><button type="button" data-v="trial">Time trial</button></div></div>
         <div><div class="lbl">Laps</div><div class="seg" id="mLaps"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="8">8</button></div></div>
-        <div><div class="lbl">Rivals</div><div class="seg" id="mDiff"><button type="button" data-v="0.93">Easy</button><button type="button" data-v="0.98">Medium</button><button type="button" data-v="1.02">Hard</button></div></div>
+        <div id="mAIW" hidden><div class="lbl">Computer karts</div><div class="seg" id="mAI"><button type="button" data-v="1">On</button><button type="button" data-v="0">Off</button></div></div>
+        <div id="mDiffW"><div class="lbl">Rivals</div><div class="seg" id="mDiff"><button type="button" data-v="0.93">Easy</button><button type="button" data-v="0.98">Medium</button><button type="button" data-v="1.02">Hard</button></div></div>
       </div>
       <div class="note" id="mPay"></div>
       <div class="keys" id="mKeys2" hidden><b style="color:var(--accent)">Player 1</b><span><b>W A S D</b> to drive &middot; <b>Q / E</b> gears &middot; or the first gamepad</span><b style="color:#3da5ff">Player 2</b><span><b>Arrow keys</b> to drive &middot; <b>Right Ctrl / Right Shift</b> gears &middot; or the second gamepad</span><b>C &middot; M &middot; R &middot; Esc</b><span>Camera &middot; sound &middot; restart &middot; pause</span></div>
@@ -687,6 +696,160 @@ const Cr = {
 };
 
 
+// ------------------------------------------------------------------ online: race friends on their own computers. A room has a short code.
+// Its maker (the host) runs the room: the track, the laps, the computer rivals (if the host wants them) and the start. Everyone drives
+// their own kart on their own computer and sends where it is 15 times a second. The computers talk to each other directly (WebRTC data
+// channels); Firebase is only used to find each other (the room code, then one offer and one answer per friend). Every friend talks to
+// the host, and the host passes everyone's karts on to everyone else.
+const FireSig = {   // finding each other through Firestore: kartRooms/{code} (made by the host) and kartRooms/{code}/joins/{friend}
+  db() { return firebase.firestore(); },
+  room(code) { return this.db().collection('kartRooms').doc(code); },
+  async uid() { const a = firebase.auth(); return (a.currentUser || (await a.signInAnonymously()).user).uid; },
+  async makeRoom(code, uid) { const r = this.room(code), d = await r.get(); if (d.exists && d.data().host !== uid) return false; await r.set({ host: uid, at: firebase.firestore.FieldValue.serverTimestamp(), open: true }); return true; },
+  async hostOf(code) { const d = await this.room(code).get(); return d.exists && d.data().open ? d.data().host : null; },
+  onJoins(code, fn) { return this.room(code).collection('joins').onSnapshot((qs) => qs.docChanges().forEach((c) => { if (c.type !== 'removed') fn(c.doc.id, c.doc.data()); }), () => {}); },
+  async sendOffer(code, uid, sdp) { const r = this.room(code).collection('joins').doc(uid); await r.delete().catch(() => {}); await r.set({ offer: sdp, at: firebase.firestore.FieldValue.serverTimestamp() }); },
+  onAnswer(code, uid, fn) { return this.room(code).collection('joins').doc(uid).onSnapshot((d) => { const a = d.exists && d.data().answer; if (a) fn(a); }, () => {}); },
+  async sendAnswer(code, uid, sdp) { await this.room(code).collection('joins').doc(uid).update({ answer: sdp }); },
+  async done(code, uid) { await this.room(code).collection('joins').doc(uid).delete().catch(() => {}); },
+  async closeRoom(code) { await this.room(code).delete().catch(() => {}); },
+};
+// a friend's name floating over their kart
+function nameTag(name, col) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.font = '700 34px Inter, system-ui, sans-serif'; const w = Math.min(244, x.measureText(name).width + 34);
+  x.fillStyle = 'rgba(8,11,15,.78)'; x.beginPath(); x.roundRect ? x.roundRect(128 - w / 2, 8, w, 48, 12) : x.rect(128 - w / 2, 8, w, 48); x.fill();
+  x.fillStyle = col; x.fillRect(128 - w / 2 + 10, 20, 6, 24); x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(name, 128 + 6, 33);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true })); sp.scale.set(2.4, .6, 1); sp.position.set(0, 1.9, 0); sp.renderOrder = 5; return sp;
+}
+const NET_COLS = [['#3da5ff', '#0b2236'], ['#ff4fa3', '#2a0a1c'], ['#46d98a', '#082414'], ['#ffd36b', '#2a1e04'], ['#b36bff', '#1a0b2e'], ['#ff6b3d', '#1f0a03'], ['#2fd4c4', '#06221f'], ['#f4f4f2', '#d8262e']];
+const Net = {
+  sig: null, in: false, host: false, code: '', me: '', hostId: '', peers: {}, list: [], room: null, msg: '', busy: false, unsub: [], sendT: 0,
+  ICE: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }],
+  name() { let n = store.get('netName', null); if (!n) { n = 'Racer ' + (10 + Math.floor(Math.random() * 90)); store.set('netName', n); } return n; },
+  setName(n) { n = String(n || '').replace(/[<>&"]/g, '').trim().slice(0, 16); if (n) { store.set('netName', n); this.hello(); } },
+  ready() { if (!this.sig) this.sig = window.__kartSig || (window.firebase && firebase.apps && firebase.apps.length ? FireSig : null); return !!this.sig; },
+  say(t) { this.msg = t; if (Game.mode === 'menu') Game.menu(); },
+  mine() { return { id: this.me, name: this.name(), kart: Game.cfg.kart, up: Cr.up(Game.cfg.kart) }; },
+  iceDone(pc) { return new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 4000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); },
+  // the host makes a room
+  async make() {
+    if (this.busy || this.in) return; if (!this.ready()) { this.say('Online races need the internet. Check your connection and try again.'); return; }
+    this.busy = true; this.say('Making a room...');
+    try {
+      this.me = await this.sig.uid(); const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let code = '';
+      for (let tries = 0; tries < 6 && !code; tries++) { let c = ''; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; if (await this.sig.makeRoom(c, this.me)) code = c; }
+      if (!code) throw new Error('no free code');
+      Object.assign(this, { in: true, host: true, code, hostId: this.me, peers: {}, msg: '' }); this.list = [this.mine()];
+      this.unsub.push(this.sig.onJoins(code, (id, d) => this.onJoin(id, d)));
+    } catch (e) { console.error(e); this.say('Could not make a room. Check your connection and try again.'); }
+    this.busy = false; Game.menu();
+  },
+  async onJoin(id, d) {
+    if (!this.host || this.peers[id] || !d.offer || d.answer) return;
+    if (Object.keys(this.peers).length >= 7) return;   // the room is full (8 people)
+    const pc = new RTCPeerConnection({ iceServers: this.ICE }), peer = this.peers[id] = { id, pc, name: '...', kart: 'rental', up: {} };
+    pc.ondatachannel = (e) => { peer[e.channel.label] = e.channel; this.wire(peer, e.channel); };
+    pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') this.drop(id); };
+    try { await pc.setRemoteDescription({ type: 'offer', sdp: d.offer }); await pc.setLocalDescription(await pc.createAnswer()); await this.iceDone(pc); await this.sig.sendAnswer(this.code, id, pc.localDescription.sdp); }
+    catch (e) { console.error(e); this.drop(id); }
+    setTimeout(() => { if (this.peers[id] === peer && !peer.open) this.drop(id); }, 20000);
+  },
+  // a friend joins with the code
+  async join(code) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (this.busy || this.in) return; if (code.length < 4) { this.say('Type the 4-letter room code your friend gave you.'); return; }
+    if (!this.ready()) { this.say('Online races need the internet. Check your connection and try again.'); return; }
+    this.busy = true; this.say('Looking for room ' + code + '...');
+    try {
+      this.me = await this.sig.uid(); const host = await this.sig.hostOf(code);
+      if (!host) { this.busy = false; this.say('There is no room ' + code + '. Check the code with your friend.'); return; }
+      if (host === this.me) { this.busy = false; this.say('That is your own room.'); return; }
+      const pc = new RTCPeerConnection({ iceServers: this.ICE }), peer = { id: host, pc };
+      Object.assign(this, { in: true, host: false, code, hostId: host, peers: { [host]: peer }, list: [] });
+      peer.c = pc.createDataChannel('c', { ordered: true }); peer.s = pc.createDataChannel('s', { ordered: false, maxRetransmits: 0 });
+      this.wire(peer, peer.c); this.wire(peer, peer.s);
+      pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') this.lost(); };
+      await pc.setLocalDescription(await pc.createOffer()); await this.iceDone(pc);
+      await this.sig.sendOffer(code, this.me, pc.localDescription.sdp);
+      this.unsub.push(this.sig.onAnswer(code, this.me, (a) => { if (!pc.remoteDescription) pc.setRemoteDescription({ type: 'answer', sdp: a }).catch((e) => console.error(e)); }));
+      this.say('Joining room ' + code + '...');
+      setTimeout(() => { if (this.in && !this.host && this.code === code && !peer.open) this.leave('Could not reach room ' + code + '. Your friend\'s internet may block it: try again, or try another network.'); }, 20000);
+    } catch (e) { console.error(e); this.leave('Could not join. Check your connection and try again.'); }
+    this.busy = false;
+  },
+  wire(peer, ch) {
+    ch.onopen = () => { if (peer.c && peer.c.readyState === 'open' && !peer.open) { peer.open = true; if (!this.host) { this.send(peer, { t: 'hi', p: this.mine() }); this.msg = ''; } else this.sig.done(this.code, peer.id); } };
+    ch.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } this.recv(peer, m); };
+    ch.onclose = () => { if (ch.label === 'c') { if (this.host) this.drop(peer.id); else this.lost(); } };
+  },
+  send(peer, m, fast) { const ch = fast ? peer.s : peer.c; if (ch && ch.readyState === 'open') try { ch.send(JSON.stringify(m)); } catch (e) { /* closed */ } },
+  all(m, fast, but) { for (const id in this.peers) if (id !== but && this.peers[id].open) this.send(this.peers[id], m, fast); },
+  recv(peer, m) {
+    if (this.host) {
+      if (m.t === 'hi' || m.t === 'pick') { const p = m.p || {}; peer.name = String(p.name || 'Racer').replace(/[<>&"]/g, '').slice(0, 16); peer.kart = KARTS[p.kart] ? p.kart : 'rental'; peer.up = p.up || {}; this.lobby(); }
+      else if (m.t === 's') { if (Game.run && Game.run.net) { this.apply(peer.id, m.k); } }
+      else if (m.t === 'bye') this.drop(peer.id);
+      else if (m.t === 'quit') { this.gone(peer.id); this.all({ t: 'gone', id: peer.id }, false, peer.id); }
+    } else {
+      if (m.t === 'lobby') { this.list = m.list; this.room = m.room; if (Game.mode === 'menu') Game.menu(); }
+      else if (m.t === 'go') Game.startNet(m);
+      else if (m.t === 'S') { if (Game.run && Game.run.net) for (const k of m.k) if (k[0] !== this.me) this.apply(k[0], k); }
+      else if (m.t === 'gone') this.gone(m.id);
+      else if (m.t === 'bye') this.leave('The host closed the room.');
+    }
+  },
+  // the host tells everyone who is in the room and what the race will be
+  lobby() {
+    if (!this.host) return; const c = Game.cfg;
+    this.list = [this.mine()].concat(Object.values(this.peers).filter((p) => p.open).map((p) => ({ id: p.id, name: p.name, kart: p.kart })));
+    this.room = { track: c.track, laps: c.laps, diff: c.diff, ai: !!c.netAI };
+    this.all({ t: 'lobby', list: this.list, room: this.room }); if (Game.mode === 'menu') Game.menu();
+  },
+  hello() { if (!this.in) return; if (this.host) this.lobby(); else this.send(this.peers[this.hostId] || {}, { t: 'pick', p: this.mine() }); },
+  // the host starts the race: the grid in a random order, then computer rivals at the back if the host wants them
+  go() {
+    if (!this.host) return; this.lobby(); const c = Game.cfg, ppl = this.list.slice();
+    for (let i = ppl.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ppl[i], ppl[j]] = [ppl[j], ppl[i]]; }
+    const grid = ppl.map((p, i) => ({ id: p.id, name: p.name, kart: p.kart, up: p.id === this.me ? Cr.up(c.kart) : (this.peers[p.id] || {}).up || {}, c: i }));
+    if (c.netAI) { const names = RIVALS.slice().sort(() => Math.random() - .5); for (let i = 0; grid.length < 8; i++) grid.push({ id: 'ai' + i, name: names[i], kart: c.kart, up: {}, ai: true }); }
+    const m = { t: 'go', grid, track: c.track, laps: c.laps, diff: c.diff, seed: Math.floor(Math.random() * 1e9) };
+    this.all(m); Game.startNet(m);
+  },
+  // where a kart is: [id, x, z, h, u, v, r, delta, slip, lap, prog, done, idx, gear, rpm, thr]
+  pack(k) { const r2 = (v) => Math.round(v * 100) / 100; return [k.pid, r2(k.x), r2(k.z), Math.round(k.h * 1e4) / 1e4, r2(k.u), r2(k.v), r2(k.r), Math.round(k.delta * 1e3) / 1e3, r2(k.slip || 0), k.lap, k.prog, k.done == null ? null : Math.round(k.done * 1e3) / 1e3, k.idx, k.gear, Math.round(k.rpm || 0), r2(k.thr || 0)]; },
+  apply(id, a) {
+    const k = Game.karts.find((q) => q.pid === id); if (!k || !k.net || !a) return;
+    const n = k.net; n.x = a[1]; n.z = a[2]; n.h = a[3]; k.u = a[4]; k.v = a[5]; k.r = a[6]; k.delta = a[7]; k.slip = a[8]; k.lap = a[9]; k.prog = a[10]; k.done = a[11]; k.idx = a[12]; k.gear = a[13]; k.rpm = a[14]; k.thr = a[15];
+    if (!n.seen) { k.x = n.x; k.z = n.z; k.h = n.h; n.seen = true; }
+  },
+  gone(id) { const i = Game.karts.findIndex((q) => q.pid === id); if (i < 0) return; const k = Game.karts[i]; if (k.mesh) R3.world.remove(k.mesh); Game.karts.splice(i, 1); },
+  // every frame in an online race: move the other people's karts smoothly towards where they said they are, and send yours
+  tick(dt) {
+    if (!this.in || !Game.run || !Game.run.net) return;
+    for (const k of Game.karts) { const n = k.net; if (!n || n.x == null) continue;
+      const vx = k.u * Math.cos(n.h) - k.v * Math.sin(n.h), vz = k.u * Math.sin(n.h) + k.v * Math.cos(n.h); n.x += vx * dt; n.z += vz * dt;   // keep going between messages
+      const a = Math.min(1, dt * 12); k.x += (n.x - k.x) * a; k.z += (n.z - k.z) * a; k.h += wrapA(n.h - k.h) * a; }
+    this.sendT -= dt; if (this.sendT > 0) return; this.sendT = 1 / 15;
+    if (this.host) this.all({ t: 'S', k: Game.karts.filter((k) => !k.net || k.net.x != null).map((k) => this.pack(k)) }, true);
+    else if (Game.player) this.send(this.peers[this.hostId] || {}, { t: 's', k: this.pack(Game.player) }, true);
+  },
+  quitRace() { if (!this.in) return; if (this.host) this.all({ t: 'gone', id: this.me }); else this.send(this.peers[this.hostId] || {}, { t: 'quit' }); },
+  drop(id) { const p = this.peers[id]; if (!p) return; delete this.peers[id]; try { p.pc.close(); } catch (e) { /* gone */ } this.gone(id); if (this.host) { this.all({ t: 'gone', id }); this.lobby(); } },
+  lost() { if (this.in && !this.host) this.leave('Lost the connection to the room.'); },
+  leave(why) {
+    if (!this.in) { if (why) this.say(why); return; }
+    if (this.host) { this.all({ t: 'bye' }); this.sig.closeRoom(this.code); } else { const h = this.peers[this.hostId]; if (h) this.send(h, { t: 'bye' }); this.sig.done(this.code, this.me); }
+    for (const f of this.unsub) try { f(); } catch (e) { /* done */ } this.unsub = [];
+    const ps = this.peers; this.peers = {}; setTimeout(() => { for (const id in ps) try { ps[id].pc.close(); } catch (e) { /* gone */ } }, 300);
+    Object.assign(this, { in: false, host: false, code: '', hostId: '', list: [], room: null, msg: why || '' });
+    if (Game.run && Game.run.net && Game.mode !== 'menu') Game.toMenu(); else Game.menu();
+  },
+};
+window.addEventListener('pagehide', () => { if (Net.in) Net.leave(); });
+
+
 // ------------------------------------------------------------------ the game: menus (race, career, garage), the race itself, HUD and results
 const hp = (T) => Math.round(T.P / 745.7 / .97);   // engine horsepower (P is what reaches the tyres)
 const quickPurse = (id, laps, diff) => KARTS[id].fun ? 0 : Math.round((150 + KARTS[id].price * .05) * laps / 5 * (diff < .95 ? .7 : diff > 1 ? 1.35 : 1) / 10) * 10;
@@ -694,9 +857,9 @@ function ordinal(n) { return n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10
 function hashS(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const Game = {
   mode: 'menu', tab: store.get('tab', 'race'),
-  cfg: Object.assign({ track: 'park', kart: 'rental', kart2: 'rental', modeR: 'race', laps: 5, diff: .98, players: 1 }, store.get('cfg', {})),
+  cfg: Object.assign({ track: 'park', kart: 'rental', kart2: 'rental', modeR: 'race', laps: 5, diff: .98, players: 1, netAI: true }, store.get('cfg', {})),
   karts: [], player: null, T: null, clock: 0, camMode: 0, previewA: 0, run: null, tok: 0,
-  saveCfg() { store.set('cfg', this.cfg); },
+  saveCfg() { store.set('cfg', this.cfg); if (Net.in) Net.hello(); },
   init() {
     initRenderer(); Input.init();
     if (!TRACKS[this.cfg.track]) this.cfg.track = 'park';
@@ -706,7 +869,7 @@ const Game = {
     if (['race', 'career', 'garage'].indexOf(this.tab) < 0) this.tab = 'race';
     this.gSel = this.cfg.kart;
     document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; store.set('tab', this.tab); this.menu(); }));
-    $('mGo').addEventListener('click', () => { Snd.init(); this.ev = null; this.start(); });
+    $('mGo').addEventListener('click', () => { Snd.init(); this.ev = null; if (this.cfg.players === 3) { if (Net.host) Net.go(); return; } this.start(); });
     $('bPause').addEventListener('click', () => this.pause(true)); $('bCam').addEventListener('click', () => this.nextCam());
     $('pRes').addEventListener('click', () => this.pause(false)); $('pRe').addEventListener('click', () => { this.pause(false); this.start(); }); $('pQuit').addEventListener('click', () => { this.pause(false); this.toMenu(); });
     document.querySelectorAll('.msgF').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (window.ErikaAccess && ErikaAccess.message) ErikaAccess.message(); }));
@@ -754,18 +917,72 @@ const Game = {
     if (Cr.w().owned.length < 3) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.innerHTML = '<b>+ More karts</b><small>Buy race karts in the Garage with the credits you win</small>'; b.addEventListener('click', () => { this.tab = 'garage'; this.menu(); }); kr.appendChild(b); }
     const two = c.players === 2;
     $('mKl').textContent = two ? 'Player 1 kart' : 'Kart'; $('mK2w').hidden = !two; $('mKeys1').hidden = two; $('mKeys2').hidden = !two;
-    $('mWho').hidden = this.touch && !matchMedia('(any-pointer: fine)').matches;
+    const net = c.players === 3, guest = net && Net.in && !Net.host;
+    $('mPl').querySelector('[data-v="2"]').hidden = this.touch && !matchMedia('(any-pointer: fine)').matches;
+    $('mNet').hidden = !net; $('mTrW').hidden = guest; $('mOpts').hidden = guest; $('mModeW').hidden = net; $('mAIW').hidden = !net; $('mDiffW').hidden = net && !c.netAI;
+    if (net) { this.paintNet(); $('mKl').textContent = 'Your kart'; }
     if (two) { const k2 = $('mKarts2'); k2.innerHTML = '';
       for (const id of KART_ORDER) { if (!Cr.owned(id)) continue; const T = KARTS[id], b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', String(id === c.kart2));
         b.innerHTML = '<b><span class="sw" style="background:' + T.col[0] + '"></span>' + T.name + '</b><small>' + T.cls + '</small><small>' + this.kartLine(id) + '</small>';
         b.addEventListener('click', () => { c.kart2 = id; this.saveCfg(); this.menu(); }); k2.appendChild(b); } }
     const seg = (id, key, conv) => { $(id).querySelectorAll('button').forEach((b) => { const v = conv(b.dataset.v); b.setAttribute('aria-pressed', String(v === c[key])); b.onclick = () => { c[key] = v; this.saveCfg(); this.menu(); }; }); };
-    seg('mMode', 'modeR', (v) => v); seg('mLaps', 'laps', (v) => +v); seg('mDiff', 'diff', (v) => +v); seg('mPl', 'players', (v) => +v);
+    seg('mMode', 'modeR', (v) => v); seg('mLaps', 'laps', (v) => +v); seg('mDiff', 'diff', (v) => +v); seg('mPl', 'players', (v) => +v); seg('mAI', 'netAI', (v) => v === '1');
+    if (net) { $('mGo').textContent = Net.in ? (Net.host ? 'Start race' : 'Waiting for the host') : 'Make or join a room'; $('mGo').disabled = !Net.host || Net.list.length < 2;
+      $('mPay').innerHTML = Net.host && Net.list.length < 2 ? 'Waiting for a friend to join...' : 'Online races pay credits like a quick race: the higher you finish, the more you win.'; return; }
+    $('mGo').disabled = false;
     $('mGo').textContent = c.modeR === 'trial' ? 'Time trial' : 'Race';
     const pay = quickPurse(c.kart, c.laps, c.diff);
     $('mPay').innerHTML = c.modeR === 'trial' ? 'Time trials pay no credits: they are for setting records.' : KARTS[c.kart].fun ? 'The Erika Gold kart races for fun: no prize money.'
       : 'A win pays <b style="color:#ffd36b">' + fmtN(pay) + ' credits</b> (harder rivals and more laps pay more). Career events pay much more and earn licence points.';
     if (two) $('mPay').innerHTML += c.modeR === 'trial' ? ' Two players race each other with no rivals.' : ' With two players, the prize is for whoever of you finishes higher. Career events are for one player.';
+  },
+  paintNet() {
+    const N = $('mNet'), esc = (t) => String(t).replace(/[<>&"]/g, ''); let h = '';
+    if (!Net.in) {
+      h = '<div class="lbl" style="margin:0">Race friends online</div><span class="note">One of you makes a room and tells the others its 4-letter code. Everyone plays Erika Karts on their own computer, phone or tablet.</span>'
+        + '<div class="net-in"><span class="note" style="min-width:74px">Your name</span><input id="nName" maxlength="16" autocomplete="off" value="' + esc(Net.name()) + '"></div>'
+        + '<div class="net-in"><button class="btn sm" id="nMake" type="button"' + (Net.busy ? ' disabled' : '') + '>Make a room</button><span class="note">or join one:</span><input id="nCode" class="code" maxlength="4" placeholder="CODE" autocomplete="off"><button class="btn sm ghost" id="nJoin" type="button"' + (Net.busy ? ' disabled' : '') + '>Join</button></div>';
+    } else {
+      const rm = Net.room;
+      h = '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><div class="lbl" style="margin:0 0 4px">Room code</div><div class="net-code">' + Net.code + '</div></div><button class="btn sm ghost" id="nLeave" type="button">Leave room</button></div>'
+        + '<span class="note">' + (Net.host ? 'Tell your friends this code: they pick <b>Online with friends</b> and type it in. You pick the track, laps and computer karts, then press Start race.'
+          : rm ? 'The host picked <b>' + TRACKS[rm.track].name + '</b>, ' + rm.laps + ' laps, ' + (rm.ai ? 'with computer karts' : 'just friends') + '. Pick your kart and wait for the host to start.' : 'Joining the room...') + '</span>'
+        + '<div class="net-ppl">' + Net.list.map((p) => '<div><span>' + esc(p.name) + (p.id === Net.me ? ' <small>(you)</small>' : '') + (p.id === Net.hostId ? ' <small>&middot; host</small>' : '') + '</span><small>' + (KARTS[p.kart] ? KARTS[p.kart].name : '') + '</small></div>').join('') + '</div>';
+    }
+    if (Net.msg) h += '<div class="net-msg">' + esc(Net.msg) + '</div>';
+    N.innerHTML = h;
+    const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+    on('nMake', () => { Net.setName($('nName').value); Net.make(); }); on('nJoin', () => { Net.setName($('nName').value); Net.join($('nCode').value); }); on('nLeave', () => Net.leave());
+    if ($('nName')) $('nName').onchange = () => Net.setName($('nName').value);
+    if ($('nCode')) $('nCode').onkeydown = (e) => { if (e.key === 'Enter') $('nJoin').click(); };
+  },
+  // an online race: the grid comes from the host. Your kart you drive; the host also drives the computer karts; everyone else's karts
+  // move where their computers say they are (k.net)
+  startNet(m) {
+    const kid = Cr.owned(this.cfg.kart) ? this.cfg.kart : 'rental', run = this.run = { ev: null, kid, kid2: null, two: false, net: true, round: 0, track: m.track, laps: m.laps, diff: m.diff, trial: false };
+    this.ev = null; this.loadTrack(run.track); const T = this.T, P = T.P, N = T.N, r = rng(m.seed + 1);
+    for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh);
+    this.karts = []; this.humans = []; this.player = null;
+    m.grid.forEach((g, s) => {
+      const mine = g.id === Net.me, runAI = g.ai && Net.host, k = newKart(mine ? kid : KARTS[g.kart] ? g.kart : 'rental', !!runAI, mine ? 'You' : String(g.name).slice(0, 16), mine ? Cr.up(kid) : g.up || {});
+      k.pid = g.id; k.T.music = mine && k.T.music;
+      if (g.ai) { const ci = Math.max(0, RIVALS.indexOf(k.name)); k.T.col = RIVAL_COLS[ci % RIVAL_COLS.length];
+        if (runAI) { k.skill = run.diff * (.965 + r() * .05); k.laneBase = (r() - .5) * 3; const f = 1 + (k.skill / run.diff - .99) * .9; k.T.P *= f; k.T.top *= Math.cbrt(f); } }
+      else if (!mine) k.T.col = NET_COLS[(g.c || 0) % NET_COLS.length];
+      const tagged = !mine && !g.ai;
+      if (!mine && !runAI) k.net = {};
+      const back = 6 + Math.floor(s / 2) * 6, i0 = (N - Math.round(back / DS)) % N, p = P[i0], off = (s % 2 ? 1 : -1) * 2.3;
+      k.x = p.x + p.rx * off; k.z = p.z + p.rz * off; k.h = p.h; k.idx = i0; k.lane = off; k.lap = 0; k.half = true; k.lapStart = 0; k.num = s + 1;
+      k.mesh = makeKart(k.T, 2 + s * 11 % 97); if (tagged) k.mesh.add(nameTag(k.name, k.T.col[0])); R3.world.add(k.mesh); this.karts.push(k); if (mine) { this.player = k; k.hum = 0; }
+    });
+    if (!this.player) { this.toMenu(); return; }
+    this.humans = [this.player]; this.cps = [null, null];
+    $('hud').classList.remove('split'); $('hP2').hidden = true; this.msg('', '', 0, 1);
+    clearSkids(); if (this.cock) R3.world.remove(this.cock); this.cock = makeCockpit(this.player.T); this.cock.visible = false; R3.world.add(this.cock);
+    this.tok++; this.clock = 0; this.countT = 3.6; this.mode = 'count'; this.paused = false;
+    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('pRe').hidden = true; $('hud').hidden = false; $('touch').hidden = !this.touch; this.msg('Room ' + Net.code, TRACKS[run.track].name, 2.4);
+    R3.lights.forEach((mm) => mm.color.setHex(0x331010)); Snd.init();
+    if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Karts: online race, ' + KARTS[kid].name);
   },
   evKart(ev) { if (ev.karts.indexOf(this.cfg.kart) >= 0 && Cr.owned(this.cfg.kart)) return this.cfg.kart; return ev.karts.find((id) => Cr.owned(id)) || null; },
   standings(ev, st) { return Object.keys(st.pts).map((n) => [n, st.pts[n]]).sort((a, b) => b[1] - a[1]); },
@@ -845,11 +1062,11 @@ const Game = {
     if (two && this.camMode === 2) this.camMode = 0;
     clearSkids(); if (this.cock) R3.world.remove(this.cock); this.cock = makeCockpit(this.player.T); this.cock.visible = false; R3.world.add(this.cock);
     this.tok++; this.clock = 0; this.countT = 3.6; this.mode = 'count'; this.cp = null; this.paused = false;
-    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touch').hidden = !this.touch || two; this.msg(ev ? ev.name : '', ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name, 2.4);
+    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('pRe').hidden = false; $('hud').hidden = false; $('touch').hidden = !this.touch || two; this.msg(ev ? ev.name : '', ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name, 2.4);
     R3.lights.forEach((m) => m.color.setHex(0x331010));
     if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Karts: ' + KARTS[kid].name + (ev ? ' (' + ev.name + ')' : ''));
   },
-  toMenu() { this.tok++; this.mode = 'menu'; this.humans = []; $('hud').classList.remove('split'); $('hP2').hidden = true; R3.cam.aspect = window.innerWidth / window.innerHeight; for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh); if (this.cock) { R3.world.remove(this.cock); this.cock = null; } this.karts = []; this.player = null; this.paused = false;
+  toMenu() { if (this.run && this.run.net && (this.mode === 'run' || this.mode === 'count')) Net.quitRace(); this.tok++; this.mode = 'menu'; this.humans = []; $('hud').classList.remove('split'); $('hP2').hidden = true; R3.cam.aspect = window.innerWidth / window.innerHeight; for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh); if (this.cock) { R3.world.remove(this.cock); this.cock = null; } this.karts = []; this.player = null; this.paused = false;
     $('hud').hidden = true; $('touch').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('menu').hidden = false; this.loadTrack(this.cfg.track); this.menu(); if (Snd.ac) Snd.engine(KARTS.rental, 0, 0, 0, false); },
   pause(on) { if (on && (this.mode === 'run' || this.mode === 'count')) { this.paused = true; $('pause').hidden = false; } else if (!on) { this.paused = false; $('pause').hidden = true; } },
   msg(t, sub, dur, who) { $(who ? 'hMsg2' : 'hMsg').innerHTML = t ? t + (sub ? '<small>' + sub + '</small>' : '') : ''; if (who) this.msgT2 = dur || 0; else this.msgT = dur || 0; },
@@ -862,8 +1079,9 @@ const Game = {
     if (inp.mute) Snd.toggle();
     if (inp.pause && this.mode !== 'menu' && $('res').hidden) this.pause(!this.paused);
     if (inp.cam) this.nextCam();
-    if (inp.restart && (this.mode === 'run' || this.mode === 'count') && !this.paused) this.start();
-    const live = this.mode !== 'menu' && !this.paused, T = this.T, run = this.run;
+    if (inp.restart && (this.mode === 'run' || this.mode === 'count') && !this.paused && !(this.run && this.run.net)) this.start();
+    const live = this.mode !== 'menu' && (!this.paused || (this.run && this.run.net)), T = this.T, run = this.run;   // an online race goes on while you look at the pause menu
+    if (this.mode !== 'menu') Net.tick(dt);
     // gearbox karts: Q / E (or the shoulder buttons) take over the gears from the automatic for the rest of the race
     for (const me0 of this.humans || []) { const hi = me0.inp || {}; if (live && (hi.up || hi.down) && me0.T.gears > 1 && me0.done == null) { const MT = me0.T, gTop = (gg) => MT.top * (.42 + .58 * gg / MT.gears); me0.manual = true;
       if (hi.up && me0.gear < MT.gears) me0.gear++; else if (hi.down && me0.gear > 1) { if (Math.abs(me0.u) < gTop(me0.gear - 1) * 1.04) me0.gear--; else Snd.beep(200, .08); } } }
@@ -876,6 +1094,7 @@ const Game = {
       for (let s = 0; s < sub; s++) {
         if (go) this.clock += h;
         for (const k of this.karts) {
+          if (k.net) continue;   // someone else's kart: Net.tick moves it
           if (!go) { k.u = k.v = k.r = 0; const th = k.ai || !k.inp ? 0 : k.inp.thr; k.rpm = lerp(k.rpm || k.T.rev[0], k.T.rev[0] + th * (k.T.rev[1] - k.T.rev[0]) * .7, Math.min(1, h * 8)); continue; }   // held on the grid until the lights go out
           const ki = k.ai || k.done != null || !k.inp ? aiInput(k, T, this.karts) : k.inp;
           if (!k.ai && k.done != null) k.skill = .9;
@@ -939,7 +1158,8 @@ const Game = {
     html += '<small>You have ' + fmtN(Cr.credits()) + ' credits</small>';
     $('rE').innerHTML = html;
     const B = $('rB'); B.innerHTML = ''; const btn = (t, f, ghost) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; B.appendChild(b); };
-    if (ev) { if (ev.rounds.length > 1 && !champDone) btn('Next round', () => this.start()); else btn('Race again', () => this.start(), ev.rounds.length > 1);
+    if (run.net) { if (Net.host) btn('Race again', () => Net.go()); btn(Net.host ? 'Room' : 'Back to room', () => this.toMenu(), Net.host); }
+    else if (ev) { if (ev.rounds.length > 1 && !champDone) btn('Next round', () => this.start()); else btn('Race again', () => this.start(), ev.rounds.length > 1);
       btn('Career', () => { this.tab = 'career'; this.toMenu(); }, true); btn('Garage', () => { this.tab = 'garage'; this.gSel = run.kid; this.toMenu(); }, true); }
     else { btn('Race again', () => this.start()); btn('Next track', () => { this.cfg.track = TRACK_ORDER[(TRACK_ORDER.indexOf(this.cfg.track) + 1) % TRACK_ORDER.length]; this.saveCfg(); this.start(); }, true); btn('Menu', () => this.toMenu(), true); }
     this.mode = 'res'; $('res').hidden = false;
@@ -1059,7 +1279,7 @@ const Game = {
 
   },
 };
-window.__karts = { Game, R3, TRACKS, KARTS, EVENTS, Cr, spec, buildTrackData, stepKart, aiInput, profileFor, locate, newKart };
+window.__karts = { Game, Net, R3, TRACKS, KARTS, EVENTS, Cr, spec, buildTrackData, stepKart, aiInput, profileFor, locate, newKart };
 (window.__gateReady || Promise.resolve()).then(() => Game.init());
 })();
 </script>
