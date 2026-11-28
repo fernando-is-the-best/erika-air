@@ -218,6 +218,7 @@ select option { background: #11151c }
 <script src="firebase-config.js"></script>
 <script>window.ERIKA_GAME = 'rocket';   // Erika Rockets needs a rockets code</script>
 <script src="gate.js"></script>
+<script src="replay.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 'use strict';
@@ -1173,6 +1174,7 @@ const Game = {
     this.run = { M, c: craft, mem: {}, free, site, assist: c.assist, warp: 0, thrSet: 1, count: M.type === 'land' ? 0 : 10, live: M.type === 'land', t: 0, msgs: [], said: {}, maxTilt: 0, maxV: 0,
       done: null, endT: 0, fairing: false, tower: false };
     if (M.type === 'land') { craft.on = false; craft.thr = 0; this.run.thrSet = 0; }
+    this.rpMake().reset(); this.rpEv = []; this.rpWas = null;
     this.prevKey = null; this.mode = 'fly'; this.paused = false; this.cam = M.type === 'land' ? 0 : 1; this.view.zoom = 1; this.view.yaw = .35; this.view.pitch = .1;
     $('menu').hidden = true; $('hud').hidden = false; $('res').hidden = true; $('touchR').hidden = !this.touch; $('hMap').classList.remove('big');
     $('hMisK').textContent = free ? 'Free flight' : 'Mission'; $('hMisN').textContent = free ? ROCKETS[M.rocket].name : M.name;
@@ -1189,6 +1191,7 @@ const Game = {
   toMenu() { this.run = null; Song.update(false); if (Snd.ac) Snd.update(0, 0, 0, 0, false); this.menu(); },
   // ---------------------------------------------------------------- every frame
   frame(dt) {
+    if (this.rp && this.rp.on) { this.rp.step(dt); this.render(dt * this.rp.speed * (this.rp.playing ? 1 : 0)); return; }   // watching a replay
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) $('hMsg').style.opacity = 0; }
     if (this.mode === 'menu') { this.renderMenu(dt); return; }
     const inp = Input.read();
@@ -1197,7 +1200,7 @@ const Game = {
     if (this.paused) { this.render(0); return; }
     if (inp.cam) this.nextCam(); if (inp.map) $('hMap').classList.toggle('big'); if (inp.assist) this.cycleAssist();
     if (inp.warpUp) this.warp(1); if (inp.warpDn) this.warp(-1);
-    this.fly(dt, inp); this.render(dt); this.hud();
+    this.fly(dt, inp); this.rpRecord(dt); this.render(dt); this.hud();
   },
   fly(dt, inp) {
     const r = this.run, c = r.c, M = r.M, s = c.st[c.k];
@@ -1272,6 +1275,49 @@ const Game = {
   boom(c) { const r = this.run; if (r.boomed) return; r.boomed = true; Snd.bang(); Snd.bang();
     for (let i = 0; i < 160; i++) { const a = Math.random() * 6.28, b = Math.random() * 3.14, sp = 10 + Math.random() * 60; World.fx.puff(c.x, c.y, 0, Math.cos(a) * Math.sin(b) * sp, Math.cos(b) * sp, Math.sin(a) * Math.sin(b) * sp, 8, 60 + Math.random() * 60, 4 + Math.random() * 4, .9); }
     World.rocket.visible = false; },
+  // ---------------------------------------------------------------- replays (replay.js): the flight from the countdown to the end, watched from the results
+  // Frames hold where the rocket is; stage separations, the fairing, the escape tower, the capsule and a crash are kept as moments in
+  // time, and played again on a fresh copy of the rocket (jumping back builds the rocket again and replays the moments up to there).
+  rpMake() {
+    if (this.rp || !window.ErikaReplay) return this.rp || { reset() {}, record() {}, can: () => false };
+    const VIEW = { Cinematic: null, Tracking: 1, Chase: 0, Onboard: 2, 'Far view': 3 };
+    this.rp = ErikaReplay.create({
+      cams: Object.keys(VIEW), accent: '#c6f24e', f64: true, maxSec: 3600, angles: [4],
+      capture: () => { const r = this.run; if (!r) return null; const c = r.c; return [c.x, c.y, c.vx, c.vy, c.ang, c.on ? c.thr : 0, c.t, r.ev]; },
+      apply: (f, rp) => this.rpApply(f, rp, VIEW),
+      camName: (rp) => (rp.cam === 0 ? 'Cinematic · ' + this.rpView(rp) : null),
+      onStart: () => { $('hud').hidden = true; $('touchR').hidden = true; $('res').hidden = true; this.rpSaved = { c: this.run.c, cam: this.cam, zoom: this.view.zoom }; this.rpBuild(); },
+      onExit: () => { const S = this.rpSaved; this.run.c = S.c; this.cam = S.cam; this.view.zoom = S.zoom; $('res').hidden = false; },
+    });
+    return this.rp;
+  },
+  // what happened since the last frame (as moments in time); r.ev counts them so a frame knows how many came before it
+  rpRecord(dt) {
+    const r = this.run; if (!r || !this.rp) return; const c = r.c, cap = World.parts.find((p) => p.kind === 'capsule');
+    const now = { k: c.k, fairing: r.fairing, tower: r.tower, boom: !!r.boomed, cap: !!(cap && cap.dropped) }, was = this.rpWas || { k: 0, fairing: false, tower: false, boom: false, cap: false };
+    for (let k = was.k; k < now.k; k++) this.rpEv.push('stage'); for (const e of ['fairing', 'tower', 'boom', 'cap']) if (now[e] && !was[e]) this.rpEv.push(e);
+    this.rpWas = now; r.ev = this.rpEv.length; this.rp.record(dt);
+  },
+  rpBuild() {   // a fresh rocket on the pad (or falling, for landings), with nothing dropped yet
+    const r = this.run, M = r.M; World.setRocket(M.rocket); World.rocket.visible = true; World.fx.list = [];
+    this.rpC = startState(M, M.rocket); r.c = this.rpC; r.boomed = false; this.rpDone = 0; this.rpT = -1e9;
+  },
+  rpApply(f, rp, VIEW) {
+    if (f[6] < this.rpT - .001) this.rpBuild();   // going back: build the rocket again
+    const c = this.rpC; c.x = f[0]; c.y = f[1]; c.vx = f[2]; c.vy = f[3]; c.ang = f[4]; c.t = f[6]; this.rpT = f[6];
+    const want = Math.floor(f[7] + 1e-6);   // play the moments that came before this frame
+    while (this.rpDone < want && this.rpDone < this.rpEv.length) { const e = this.rpEv[this.rpDone++];
+      if (e === 'stage') { const on = c.on; this.doStage(); c.on = on; }
+      else if (e === 'fairing') World.parts.forEach((p) => { if (p.kind === 'fairing' && !p.dropped) { p.halves.forEach((hv, i) => World.drop({ obj: hv }, c, { x: 0, y: 0, z: i ? 6 : -6 })); p.dropped = true; } });
+      else if (e === 'tower') World.parts.forEach((p) => { if (p.towerParts) p.towerParts.forEach((m) => World.drop({ obj: m }, c, { x: 0, y: 0, z: 2 })); });
+      else if (e === 'cap') { const cap = World.parts.find((p) => p.kind === 'capsule'); if (cap && !cap.dropped) World.drop(cap, c, { x: 0, y: 3, z: 0 }); }
+      else if (e === 'boom') this.boom(c); }
+    c.on = f[5] > .001; c.thr = f[5];
+    const v = VIEW[this.rpView(rp)]; if (v !== this.cam) { this.cam = v; this.view.zoom = 1; }
+    World.update(c, rp.playing ? rp.speed / 60 : 0);
+  },
+  rpView(rp) { if (rp.cam) return rp.cams[rp.cam]; const seq = [['Tracking', 10], ['Chase', 7], ['Onboard', 5], ['Far view', 6]]; let t = rp.camT % 28; for (const [v, d] of seq) { if (t < d) return v; t -= d; } return 'Tracking'; },
+  watch() { if (this.rp && this.rp.can()) this.rp.play(null); },
   // ---------------------------------------------------------------- drawing the 3D view
   renderMenu(dt) {
     const c = this.menuCraft; if (!c) return; this.mt = (this.mt || 0) + dt;
@@ -1484,7 +1530,8 @@ const Game = {
     $('rT').innerHTML = rows.map((q) => '<span>' + q[0] + '</span><b>' + q[1] + '</b>').join('');
     $('rE').innerHTML = ok && !r.free ? (pay ? '+' + fmtN(pay) + ' credits' + (first ? ' (first time bonus)' : '') : ROCKETS[M.rocket].fun ? 'The Erika rocket flies for fun: no prize' : '') + '<small>' + (stars < 3 ? (assist === 'auto' ? 'Fly it without the autopilot for more stars.' : assist === 'steer' ? 'Fly it on Manual for the third star.' : M.type === 'space' ? 'Third star: keep it within 10° of straight up.' : (M.type === 'orbit' || M.type === 'gto' || M.type === 'tli' || M.type === 'tmi') ? 'Third star: get there with 5% of the fuel left.' : 'Third star: touch down under 2.5 m/s, right on the target.') : 'A perfect flight.') + '</small>' : r.free ? '' : '<small>' + (res.fail || '') + '</small>';
     const next = ok && !r.free ? MISSIONS[MISSIONS.indexOf(M) + 1] : null, rk = Cr.rank();
-    $('rB').innerHTML = (next && rk.i >= next.rank ? '<button class="btn" type="button" id="rNext">Next mission</button>' : '') + '<button class="btn' + (next && rk.i >= next.rank ? ' ghost' : '') + '" type="button" id="rAgain">' + (ok ? 'Fly again' : 'Try again') + '</button><button class="btn ghost" type="button" id="rMenu">Menu</button>';
+    $('rB').innerHTML = (next && rk.i >= next.rank ? '<button class="btn" type="button" id="rNext">Next mission</button>' : '') + '<button class="btn' + (next && rk.i >= next.rank ? ' ghost' : '') + '" type="button" id="rAgain">' + (ok ? 'Fly again' : 'Try again') + '</button><button class="btn ghost" type="button" id="rMenu">Menu</button>' + (this.rp && this.rp.can() ? '<button class="btn ghost" type="button" id="rRp">▶ Watch replay</button>' : '');
+    if ($('rRp')) $('rRp').onclick = () => this.watch();
     if ($('rNext')) $('rNext').onclick = () => { this.cfg.mission = next.id; this.saveCfg(); this.start(false); };
     $('rAgain').onclick = () => this.start(r.free); $('rMenu').onclick = () => this.toMenu();
   },

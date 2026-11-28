@@ -5,6 +5,7 @@
 //   const rp = ErikaReplay.create({ capture: () => [..numbers..], apply: (f) => {..}, angles: [indexes that are angles],
 //                                  cams: ['Chase', 'TV', ...], accent: '#ff6b3d', onExit: () => {..}, hz: 30, maxSec: 600 });
 //   rp.record(dt) while playing · rp.reset() at the start · rp.can() · rp.play(fromSecondsBeforeEnd) · rp.on · rp.step(dt) each frame
+//   f64: true keeps full precision (big numbers, like a rocket's distance from the centre of the Earth).
 //   rp.cam is the index of the chosen camera; rp.camT counts seconds on it (for cinematic cuts).
 // Keys while watching: Space pause · ←/→ back/forward 5 s · ↑/↓ speed · C camera · Esc exit. Buttons do the same on phones.
 (function () {
@@ -80,7 +81,7 @@
       record(dt) {
         this.clock += dt; this.acc += dt; if (this.acc < 1 / hz && this.frames.length) return; this.acc %= 1 / hz;
         const v = o.capture(); if (!v) return;
-        this.frames.push(Float32Array.from(v)); this.times.push(this.clock);
+        this.frames.push(o.f64 ? Float64Array.from(v) : Float32Array.from(v)); this.times.push(this.clock);
         if (this.frames.length > max) { this.frames.splice(0, hz * 30); this.times.splice(0, hz * 30); }
       },
       can() { return this.frames.length > hz * 3; },
