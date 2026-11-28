@@ -162,6 +162,7 @@
         ['Space', 'Light the engines, then drop empty stages'],
         ['Shift / W', 'More throttle (Z for full)'],
         ['Ctrl / S', 'Less throttle (X for off)'],
+        ['1\u20139 \u00b7 0', 'Set the throttle (0 is full)'],
         ['A / D', 'Turn the rocket'],
         ['T · M · C', 'Assist · orbit map · camera'],
         [', / .', 'Time warp slower / faster (in space)'],
