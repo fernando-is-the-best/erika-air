@@ -407,7 +407,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
 
   <section class="modal" id="pause" hidden>
     <div class="card"><h2>Paused</h2><div class="sub" id="pauseSub"></div>
-      <div class="btns"><button class="btn" id="pResume" type="button">Resume</button><button class="btn ghost" id="pRestart" type="button">Restart</button><button class="btn ghost" id="pCam" type="button">Camera</button><button class="btn ghost" id="pCtl" type="button" aria-expanded="false">Controls</button><button class="btn ghost" id="pMenu" type="button">Main menu</button></div>
+      <div class="btns"><button class="btn" id="pResume" type="button">Resume</button><button class="btn ghost" id="pReplay" type="button">Replay</button><button class="btn ghost" id="pRestart" type="button">Restart</button><button class="btn ghost" id="pCam" type="button">Camera</button><button class="btn ghost" id="pCtl" type="button" aria-expanded="false">Controls</button><button class="btn ghost" id="pMenu" type="button">Main menu</button></div>
       <div id="pCtlBox" hidden style="margin-top:14px;max-height:46vh;overflow:auto;text-align:left;padding-right:6px"></div>
     </div>
   </section>
@@ -417,7 +417,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
       <table class="lines" id="rLines"></table>
       <div class="earn" id="rEarn" hidden></div>
       <div class="earn rank" id="rRank" hidden></div>
-      <div class="btns"><button class="btn" id="rRetry" type="button">Retry</button><button class="btn ghost" id="rNext" type="button">Next</button><button class="btn ghost" id="rFly" type="button">Keep flying</button><button class="btn ghost" id="rMenu" type="button">Menu</button></div>
+      <div class="btns"><button class="btn" id="rRetry" type="button">Retry</button><button class="btn ghost" id="rNext" type="button">Next</button><button class="btn ghost" id="rFly" type="button">Keep flying</button><button class="btn ghost" id="rReplay" type="button">Watch replay</button><button class="btn ghost" id="rMenu" type="button">Menu</button></div>
     </div>
   </section>
   <section class="modal" id="crash" hidden>
@@ -434,6 +434,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
 <script src="firebase-config.js"></script>
 <script>window.ERIKA_GAME = 'air'; window.ERIKA_GATE_DEFER = true;   // the game choice comes before the code</script>
 <script src="gate.js"></script>
+<script src="replay.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 var SIM = {};
@@ -13396,7 +13397,7 @@ SIM.Game = (function () {
     this.ent.camDist = this.spec.chase || 14;
     SIM.inputActive = true;
     this.mode = 'play'; this.preview = false; this.crashT = 0; this.result = null; this.clock = 0; this.acc = 0; this.warp = 1; this.warpLimit = 1; this.apNav = true; this.holdBrake = false; this.starting = null;
-    this.events.length = 0; this.ac.events.length = 0;
+    this.events.length = 0; this.ac.events.length = 0; this.rpMake().reset();
     if (window.ErikaAccess) window.ErikaAccess.flew(this.spec.name || this.spec.id);   // planes-flown list on the admin desk
     this.world3d.updateTerrainStream(this.ac.p.x, this.ac.p.z);
     this.ent.syncTransform();
@@ -13626,7 +13627,8 @@ SIM.Game = (function () {
     const w3 = this.world3d, ent = this.ent;
     if (!ent) return;
     const ac = this.ac;
-    if (this.mode === 'play' || this.mode === 'result') {
+    if (this.rp && this.rp.on) { this.rp.step(raw); this.events = []; }   // watching a replay
+    else if (this.mode === 'play' || this.mode === 'result') {
       if (this.mode === 'play') this.applyControls(raw);
       else { ac.ctl.pitch = ac.ctl.roll = ac.ctl.yaw = 0; if (this.input.justPressed('Enter')) { /* handled by UI */ } }
       // time warp (autopilot cruise only): the challenge's own limit decides when it is allowed
@@ -13645,6 +13647,7 @@ SIM.Game = (function () {
       if (this.mode === 'play' && this.kind === 'free' && ac.crashed) { this.crashT += dt; if (this.crashT > 0.01 && !this.crashShown) { this.crashShown = true; this.dom.showCrash && this.dom.showCrash(ac.crashReason); } }
       if (!ac.crashed) this.crashShown = false;
       if (this.dragT > 0) { this.dragT -= dt; if (this.dragT <= 0 && ent.camMode === 'chase') { ent.camYaw = 0; ent.camPitch = 0.12; } }
+      if (this.rp) this.rp.record(raw);
     } else if (this.mode === 'menu' && ent.orbit) {
       ent.orbit.a += dt * 0.18;
     }
@@ -13673,12 +13676,69 @@ SIM.Game = (function () {
       if (ent.cockpit.ok) { ent.cockpit.update(ent, this, dt); w3.render(); ent.cockpit.render(w3.renderer, w3.camera); } else w3.render();
     } else w3.render();
     // HUD
-    const showHud = this.settings.hud && (this.mode === 'play' || this.mode === 'result');
+    const showHud = this.settings.hud && (this.mode === 'play' || this.mode === 'result') && !(this.rp && this.rp.on);
     this.hudInfo.touch = this.dom.touchOn(); this.hudInfo.cockpitOk = !!(ent.camMode === 'cockpit' && ent.cockpit && ent.cockpit.ok);
     this.hud.tick(dt);
     if (showHud) this.hud.draw(ent, this.hudInfo); else this.hud.ctx.clearRect(0, 0, this.hud.canvas.width, this.hud.canvas.height);
     this.audio.update(ac, this.spec, this.mode === 'play', { cockpit: ent.camMode === 'cockpit', events: this.events, dt });
     this.dom.tick && this.dom.tick(dt, this);
+  };
+
+  // ---------------- replays (replay.js): the aircraft 30 times a second, watched from the pause menu or the results
+  // what is recorded: where it is and which way it points, plus what the model animates (engines, gear, flaps, control surfaces, wheels)
+  const RPK = [['p', 'x'], ['p', 'y'], ['p', 'z'], ['q', 'x'], ['q', 'y'], ['q', 'z'], ['q', 'w'], ['v', 'x'], ['v', 'y'], ['v', 'z'], ['eng', 'rpm'], ['eng', 'n1'], ['eng', 'running', 1], ['eng', 'ab'],
+    [null, 'ias'], [null, 'gs'], [null, 'mach'], [null, 'gearPos'], [null, 'flapPos'], [null, 'spoilPos'], [null, 'onGround', 1], ['surf', 'da'], ['surf', 'de'], ['surf', 'dr'],
+    ['ctl', 'throttle'], ['ctl', 'yaw'], ['ctl', 'brake'], ['w', 'x'], ['w', 'z'], ['rot', 'om']];
+  const rpGet = (ac, k) => { const o = k[0] ? ac[k[0]] : ac; const v = o ? o[k[1]] : 0; return typeof v === 'number' ? v : v ? 1 : 0; };
+  const rpSet = (ac, k, v) => { const o = k[0] ? ac[k[0]] : ac; if (!o || !(k[1] in o)) return; if (k[2] || typeof o[k[1]] === 'boolean') o[k[1]] = v > .5; else if (typeof o[k[1]] === 'number') o[k[1]] = v; };
+  P.rpMake = function () {
+    if (this.rp || !window.ErikaReplay) return this.rp || { reset() {}, record() {}, can: () => false };
+    this.rp = ErikaReplay.create({
+      cams: ['Cinematic', 'Chase', 'Flyby', 'Cockpit', 'Orbit'], accent: '#ffb52e', f64: true,
+      capture: () => {
+        const ac = this.ac; if (!ac || !ac.p) return null; const f = RPK.map((k) => rpGet(ac, k));
+        const L = this._rpq; if (L && L[0] * f[3] + L[1] * f[4] + L[2] * f[5] + L[3] * f[6] < 0) for (let j = 3; j < 7; j++) f[j] = -f[j];   // the short way round
+        this._rpq = f.slice(3, 7);
+        (ac.wheels || []).slice(0, 6).forEach((w) => { f.push(w.comp || 0, w.steerA || 0); }); return f;
+      },
+      apply: (f, rp) => {
+        const ac = this.ac; RPK.forEach((k, j) => rpSet(ac, k, f[j]));
+        const n = Math.hypot(ac.q.x, ac.q.y, ac.q.z, ac.q.w) || 1; ac.q.x /= n; ac.q.y /= n; ac.q.z /= n; ac.q.w /= n;
+        (ac.wheels || []).slice(0, 6).forEach((w, i) => { const j = RPK.length + i * 2; if (j + 1 < f.length) { w.comp = f[j]; w.steerA = f[j + 1]; } });
+        this.rpCam(rp);
+      },
+      camName: (rp) => (rp.cam === 0 ? 'Cinematic · ' + this.rpView(rp) : null),
+      onStart: () => { ['pause', 'result', 'crash'].forEach((id) => { const e = document.getElementById(id); if (e) e.hidden = true; }); this.rpFly = null; this.ent._camInit = false; },
+      onExit: () => {
+        const ac = this.ac, S = this.rpSaved; RPK.forEach((k, j) => rpSet(ac, k, S.f[j])); (ac.wheels || []).forEach((w, i) => { if (S.wh[i]) { w.comp = S.wh[i][0]; w.steerA = S.wh[i][1]; } });
+        Object.assign(this.ent, S.cam); this.ent._camInit = false; this.ent.syncTransform(); this.last = 0;
+        const e = document.getElementById(this.rpCtx); if (e) e.hidden = false;
+      },
+    });
+    return this.rp;
+  };
+  P.watch = function (ctx) {
+    const rp = this.rp, ac = this.ac; if (!rp || !rp.can() || !ac) return;
+    const E = this.ent; this.rpCtx = ctx;
+    this.rpSaved = { f: RPK.map((k) => { const o = k[0] ? ac[k[0]] : ac; return o ? o[k[1]] : 0; }), wh: (ac.wheels || []).map((w) => [w.comp, w.steerA]),
+      cam: { camMode: E.camMode, camYaw: E.camYaw, camPitch: E.camPitch, camDist: E.camDist, _towerAnchor: E._towerAnchor } };
+    this.rpSaved.f = this.rpSaved.f.map((v) => (typeof v === 'boolean' ? (v ? 1 : 0) : v));
+    rp.play(ctx === 'result' ? 60 : 30);   // the last minute (results) or the last 30 seconds (pause)
+  };
+  P.rpView = function (rp) { if (rp.cam) return rp.cams[rp.cam]; const seq = [['Flyby', 8], ['Chase', 6], ['Orbit', 7], ['Flyby', 8], ['Cockpit', 5]]; let t = rp.camT % 34; for (const [v, d] of seq) { if (t < d) return v; t -= d; } return 'Flyby'; };
+  // the race cameras do the work: chase, cockpit and orbit are the game's own; a flyby uses the tower camera, moved out ahead of the aircraft
+  P.rpCam = function (rp) {
+    const E = this.ent, ac = this.ac, view = this.rpView(rp), mode = { Chase: 'chase', Flyby: 'tower', Cockpit: 'cockpit', Orbit: 'free' }[view];
+    if (E.camMode !== mode) { E.camMode = mode; E.camYaw = 0; E.camPitch = mode === 'cockpit' ? (E.cockpit ? E.cockpit.defPitch : 0) : 0.12; E._camInit = false; this.rpFly = null; }
+    if (mode === 'free') { E.camYaw += .004 * rp.speed * (rp.playing ? 1 : 0); E.camPitch = .25; }
+    if (mode === 'tower') {
+      const sp = Math.max(8, Math.hypot(ac.v.x, ac.v.y, ac.v.z)), vx = ac.v.x / sp, vz = ac.v.z / sp, F = this.rpFly, dx = F ? ac.p.x - F.x : 0, dz = F ? ac.p.z - F.z : 0;
+      if (!F || dx * vx + dz * vz > sp * 1.5 || Math.hypot(dx, dz) > sp * 8 + 300) {   // a new spot a few seconds ahead, off to one side
+        const ahead = sp * 2.2 + 20, side = (this.rpSide = -(this.rpSide || 1)) * (10 + sp * .12), x = ac.p.x + vx * ahead - vz * side, z = ac.p.z + vz * ahead + vx * side;
+        const gy = this.world3d.terrain ? this.world3d.terrain.heightAt(x, z) : 0; this.rpFly = { x, z, y: Math.max(gy + 3, ac.p.y + (ac.onGround ? 2 : -6)) };
+      }
+      E._towerAnchor = this.rpFly;
+    }
   };
 
   P.run = function () { const loop = (t) => { requestAnimationFrame(loop); try { this.frame(t); } catch (e) { if (!this._err) { this._err = true; console.error(e); } } }; requestAnimationFrame(loop); };
@@ -14100,6 +14160,7 @@ SIM.Game = (function () {
     show('result', false); withLoading('Setting up ' + d.title + '…', () => game.startChallenge(d, ac));
   });
   $('rFly').addEventListener('click', () => { show('result', false); game.mode = 'result'; });
+  $('rReplay').addEventListener('click', () => game.watch('result')); $('pReplay').addEventListener('click', () => game.watch('pause'));
   $('rMenu').addEventListener('click', () => toMenu());
 
   // pause
