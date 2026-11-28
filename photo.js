@@ -106,6 +106,7 @@
       });
       const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
       ray.far = 120; ray.near = gameCam.near || 0.1;
+      if (ray.layers) ray.layers.mask = gameCam.layers.mask;
       let best = Infinity;
       for (const y of [0, -0.15, -0.3, -0.45]) for (const x of [-0.12, 0, 0.12]) {
         ndc.set(x, y); ray.setFromCamera(ndc, gameCam);
@@ -290,6 +291,7 @@
     c.classList.add('ephoto-main');
     document.documentElement.classList.add('ephoto-on');
     pickTarget(shot.scene, shot.camera);
+    cam.layers.mask = shot.camera.layers.mask;   // some games keep your own car on its own layer
     cam.fov = shot.camera.fov; cam.near = Math.max(0.05, shot.camera.near); cam.far = Math.max(cam.far, shot.camera.far);
     keys.clear(); pad = {}; filterIx = 0; showFilter();
     hint.innerHTML = hintHTML;
