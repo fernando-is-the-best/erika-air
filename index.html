@@ -224,11 +224,13 @@ footer a:hover { color: #fff; border-color: #fff; }
   // Trains: each service keeps its best grade (S gold, A silver, B bronze) or a medal
   { const b = Object.entries(get('erika.train.best') || {}), lic = get('erika.train.lic'), top = b.sort((x, y) => (y[1].points || 0) - (x[1].points || 0))[0], lines = [];
     if (b.length) lines.push(['Services driven', b.length]); if (top) lines.push(['Best run', nice(top[0]) + ' · ' + (top[1].points || 0) + ' pts']);
-    games.push({ cls: 'train', name: 'Trains', href: 'train.html', rank: lic && lic.pts ? rankOf([['Trainee', 0], ['Driver', 300], ['Senior Driver', 900], ['InterCity Driver', 2000], ['High-Speed Driver', 4000], ['Master Driver', 7000]], lic.pts) : '', med: count(b.map((e) => e[1])), lines }); }
+    const cb = Object.values(get('erika.train.chbest') || {}); if (cb.length) lines.push(['Challenges raced', cb.length]);   // timed challenges: best time and medal
+    games.push({ cls: 'train', name: 'Trains', href: 'train.html', rank: lic && lic.pts ? rankOf([['Trainee', 0], ['Driver', 300], ['Senior Driver', 900], ['InterCity Driver', 2000], ['High-Speed Driver', 4000], ['Master Driver', 7000]], lic.pts) : '', med: count(b.map((e) => e[1]).concat(cb)), lines }); }
   // Rockets: each mission keeps its best stars (or a medal)
   { const b = Object.entries(get('erika.rocket.best') || {}), r = get('erika.rocket.rank'), lines = [];
     if (b.length) lines.push(['Missions flown', b.length]); const top = b.slice().sort((x, y) => (y[1].score || 0) - (x[1].score || 0))[0]; if (top) lines.push(['Best mission', nice(top[0]) + ' · ' + (top[1].score || 0)]);
-    games.push({ cls: 'rocket', name: 'Rockets', href: 'rocket.html', rank: r && r.pts ? rankOf([['Cadet', 0], ['Flight Engineer', 900], ['Mission Specialist', 2600], ['Pilot', 5400], ['Commander', 9500], ['Flight Director', 16000]], r.pts) : '', med: count(b.map((e) => e[1])), lines }); }
+    const cb = Object.values(get('erika.rocket.chbest') || {}); if (cb.length) lines.push(['Challenges raced', cb.length]);   // timed challenges: best time and medal
+    games.push({ cls: 'rocket', name: 'Rockets', href: 'rocket.html', rank: r && r.pts ? rankOf([['Cadet', 0], ['Flight Engineer', 900], ['Mission Specialist', 2600], ['Pilot', 5400], ['Commander', 9500], ['Flight Director', 16000]], r.pts) : '', med: count(b.map((e) => e[1]).concat(cb)), lines }); }
 
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cup = '<svg class="cup" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
