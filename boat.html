@@ -2325,7 +2325,7 @@ B.Game = function () {
   P._loop = function (now) {
     requestAnimationFrame(this._loop);
     const dtF = Math.min(.05, (now - (this.last || now)) / 1000); this.last = now;
-    if (this.rp && this.rp.on) { const t0 = this.clock; this.rp.step(dtF); if (this.clock > t0 && this.clock - t0 < .5) this._fx(this.clock - t0); this.spray.update(dtF); this.trails.update(this.clock); this._render(dtF); return; }   // watching a replay
+    if (this.rp && this.rp.on) { const t0 = this.clock; this.rp.step(dtF); if (this.clock > t0 && this.clock - t0 < .5) this._fx(this.clock - t0); this.spray.update(dtF); this.trails.update(this.clock); if (this.gMesh) this.gMesh.visible = false; this._render(dtF); return; }   // watching a replay (no ghost boat)
     const P2 = this.mode !== 'menu' ? this.p2 : null, inp = P2 ? this.input.read2() : this.input.read(), i1 = P2 ? inp.a : inp;
     if (inp.pause) this.togglePause(); if (inp.cam) this.camMode = (this.camMode + 1) % 2;
     const live = this.mode !== 'menu' && !this.paused;

@@ -143,6 +143,11 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
   #tLine { width: calc(100% - 28px); height: 70px; top: calc(max(14px, env(safe-area-inset-top)) + 150px); bottom: auto } #tLim { top: calc(max(14px, env(safe-area-inset-top)) + 92px) }
   #tNext { min-width: 0; max-width: 54vw } #tNext .n { font-size: 20px } #tClock { min-width: 0 } #tClock .c { font-size: 20px }
 }
+/* challenges: race the clock, gold, silver and bronze times */
+.medal { font: 700 13px var(--ui); letter-spacing: .04em } .medal.gold { color: #ffd36b } .medal.silver { color: #dfe6ec } .medal.bronze { color: #e8a56b } .medal.none { color: var(--dim) }
+.targets { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums } .targets b { font-weight: 700 }
+#rG.medalbig { font-size: 40px; letter-spacing: .06em }
+@media (max-width: 700px) { .tabs { overflow-x: auto; scrollbar-width: none } .tabs button { flex: none; padding: 11px 9px 10px } .ev { grid-template-columns: minmax(0, 1fr) auto } #pChal .btn.sm { padding: 8px 10px } }
 select { width: 100%; padding: 10px 12px; font: 600 14px var(--ui); color: var(--text); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 12px }
 select:disabled { opacity: .45 }
 select option { background: #11151c }
@@ -171,7 +176,7 @@ select option { background: #11151c }
 <section id="menu">
   <div class="card">
     <div class="top"><h1>Erika <b>Trains</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
-    <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="drive">Drive</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="depot">Depot</button></div>
+    <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="drive">Drive</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="chal">Challenges</button><button type="button" role="tab" data-tab="depot">Depot</button></div>
     <div class="pane" id="pDrive">
       <div><div class="lbl">Line</div><div class="grid" id="mLines"></div></div>
       <div><div class="lbl">Train</div><div class="grid" id="mTrains"></div></div>
@@ -191,6 +196,10 @@ select option { background: #11151c }
       <div class="box" id="cRank"></div>
       <div class="lbl" style="margin:4px 0 -6px">Services</div>
       <div class="pane" id="cServ" style="gap:8px"></div>
+    </div>
+    <div class="pane" id="pChal" hidden>
+      <div class="box" id="chHelp"></div>
+      <div class="pane" id="chList" style="gap:8px"></div>
     </div>
     <div class="pane" id="pDepot" hidden>
       <div class="grid" id="dTrains"></div>
@@ -888,6 +897,38 @@ const SERVICES = [
   { id: 'tgvrapide', name: 'TGV Duplex Rapide', line: 'highspeed', from: 0, to: 2, trains: ['tgv'], rank: 5, pay: 4200, tod: 'day' },
   { id: 'erikaexpress', name: 'Erika Express', line: 'maglevway', from: 0, to: 2, trains: ['erika'], rank: 0, pay: 0, tod: 'dusk', fun: true },
 ];
+// ------------------------------------------------------------------ challenges: race the clock from one station to another, non-stop, and stop on
+// the STOP board at the end. Every second over the speed limit adds 2 seconds. Gold, silver and bronze times come from a perfect run.
+const CHALLENGES = [   // flying: no stop at the end, just cross the finish line this many km down the line at full speed
+  { id: 'valleydash', name: 'Valley Dash', line: 'valley', from: 0, to: 1, train: 'erika', tod: 'day' },
+  { id: 'erikasprint', name: 'Erika Express Top Speed', line: 'maglevway', from: 0, to: 1, flying: 20, train: 'erika', tod: 'dusk' },
+  { id: 'tramrace', name: 'Tram Race', line: 'city', from: 0, to: 2, train: 'tram', tod: 'day' },
+  { id: 'metrorush', name: 'Under the City', line: 'city', from: 0, to: 3, train: 'metro', tod: 'night' },
+  { id: 'mountainrace', name: 'Up the Mountain', line: 'alps', from: 0, to: 1, flying: 5, train: 'electric', tod: 'day' },
+  { id: 'coastrace', name: 'Coast Race', line: 'coast', from: 0, to: 1, flying: 8, train: 'diesel', tod: 'day' },
+  { id: 'hsrecord', name: 'Bullet Train Dash', line: 'highspeed', from: 0, to: 1, flying: 12, train: 'bullet', tod: 'day' },
+]
+const MEDALS = ['gold', 'silver', 'bronze'], MEDAL_NAME = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze' }, MEDAL_PAY = { gold: 600, silver: 300, bronze: 150 };
+const fmtRace = (t) => { t = Math.max(0, t); const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+// the fastest a driver could do it: full power up to each limit, braking at 90% just in time for the next one and the stop
+function raceTime(Ln, T, a, b, fly) {
+  const vtop = T.vmax / KMH, dec = T.brake * .9, stop = fly ? Ln.stations[a].s + fly * 1000 : Ln.stations[b].s, look = Math.max(4000, vtop * vtop / (2 * dec) + 600); let s = Ln.stations[a].s, v = 0, t = 0, trac = 0; const dt = .25;
+  while (s < stop - .5 && t < 4e4) {
+    const target = Math.min(vtop, limUnder(Ln, s, T.L, T) / KMH);
+    let vb = fly ? 1e9 : Math.sqrt(2 * dec * Math.max(0, stop - s)); for (let q = s; q < s + look && q < Ln.len; q += 50) { const vl = limAt(Ln, q) / KMH; vb = Math.min(vb, Math.sqrt(vl * vl + 2 * dec * Math.max(0, q - s - 30))); }
+    const want = Math.min(target, vb);
+    if (v < want) { trac = Math.min(1, trac + dt / 1.8); const F = Math.min(T.F0 * trac, T.P * trac / Math.max(v, .6)), R = T.A + T.B * v + T.C * v * v + T.m * G0 * Ln.at(s).g; v = Math.min(want, v + (F - R) / T.m * dt); } else { trac = 0; v = Math.max(want, v - dec * dt); }
+    v = Math.max(v, .5); s += v * dt; t += dt;
+  }
+  return t;
+}
+const Ch = {
+  _m: {},
+  medals(ch) { if (!this._m[ch.id]) { const g = Math.ceil(raceTime(getLine(ch.line), spec(ch.train), ch.from, ch.to, ch.flying) * 1.06 + 6); this._m[ch.id] = [g, Math.ceil(g * 1.15), Math.ceil(g * 1.35)]; } return this._m[ch.id]; },
+  medalFor(ch, t) { const m = this.medals(ch); return t <= m[0] ? 'gold' : t <= m[1] ? 'silver' : t <= m[2] ? 'bronze' : null; },
+  best(id) { return (store.get('chbest', {}) || {})[id] || null; },
+  save(id, v) { const b = store.get('chbest', {}) || {}; b[id] = v; store.set('chbest', b); },
+};
 const Cr = {
   w() { const w = store.get('wallet', null) || { credits: 500, owned: ['shunter', 'erika'] }; w.owned = (w.owned || []).filter((id) => TRAINS[id]); if (!w.owned.length) w.owned.push('shunter'); return w; },
   save(w) { store.set('wallet', w); }, credits() { return this.w().credits; }, add(n) { const w = this.w(); w.credits = Math.max(0, Math.round(w.credits + n)); this.save(w); },
@@ -916,7 +957,7 @@ const Game = {
     $('bHorn').addEventListener('pointerdown', () => { Snd.init(); Snd.horn(true, this.run && this.run.T); }); $('bHorn').addEventListener('pointerup', () => Snd.horn(false)); $('bHorn').addEventListener('pointerleave', () => Snd.horn(false));
     $('bDoors').addEventListener('click', () => { this._doorsClick = true; });
     $('pRp').addEventListener('click', () => this.watch('pause'));
-    $('pRes').addEventListener('click', () => this.pause(false)); $('pRe').addEventListener('click', () => { this.pause(false); this.start(this.run && this.run.sv); }); $('pQuit').addEventListener('click', () => { this.pause(false); this.toMenu(); });
+    $('pRes').addEventListener('click', () => this.pause(false)); $('pRe').addEventListener('click', () => { this.pause(false); this.start(this.run && this.run.sv, this.run && this.run.ch); }); $('pQuit').addEventListener('click', () => { this.pause(false); this.toMenu(); });
     document.querySelectorAll('.msgF').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (window.ErikaAccess && ErikaAccess.message) ErikaAccess.message(); }));
     $('mFrom').addEventListener('change', () => { c.from = +$('mFrom').value; if (c.to <= c.from) c.to = Math.min(c.from + 1, LINES[c.line].stations.length - 1); this.saveCfg(); this.menu(); });
     $('mTo').addEventListener('change', () => { c.to = +$('mTo').value; this.saveCfg(); this.menu(); });
@@ -942,8 +983,8 @@ const Game = {
   menu() {
     const rk = Cr.rank(); $('mLic').innerHTML = 'Grade <b>' + rk.name + '</b>'; $('mWallet').textContent = fmtN(Cr.credits()) + ' credits';
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab)));
-    $('pDrive').hidden = this.tab !== 'drive'; $('pCareer').hidden = this.tab !== 'career'; $('pDepot').hidden = this.tab !== 'depot';
-    if (this.tab === 'drive') this.paintDrive(); else if (this.tab === 'career') this.paintCareer(); else this.paintDepot();
+    $('pDrive').hidden = this.tab !== 'drive'; $('pCareer').hidden = this.tab !== 'career'; $('pDepot').hidden = this.tab !== 'depot'; $('pChal').hidden = this.tab !== 'chal';
+    if (this.tab === 'drive') this.paintDrive(); else if (this.tab === 'career') this.paintCareer(); else if (this.tab === 'chal') this.paintChal(); else this.paintDepot();
     this.preview();
   },
   trainLine(id) { const T = spec(id); return T.vmax + ' km/h &middot; ' + fmtN(T.m / 1000) + ' t &middot; ' + fmtN(hp(T)) + ' hp'; },
@@ -983,6 +1024,19 @@ const Game = {
       else { btn.textContent = 'Drive'; btn.title = 'In your ' + TRAINS[kid].name; btn.onclick = () => { Snd.init(); this.start(sv); }; }
       d.querySelector('.b').appendChild(btn); box.appendChild(d); }
   },
+  paintChal() {
+    $('chHelp').innerHTML = '<b style="font:700 24px/1 var(--disp);letter-spacing:.03em">Race the clock</b><span class="note" style="color:#dfe6ec">Drive from one station to another as fast as you can, without stopping on the way. Stop on the STOP board at the end to finish (on a top speed run, just cross the finish line). Every second over the speed limit adds 2 seconds to your time, and passing a red signal ends the run.</span>';
+    const box = $('chList'); box.innerHTML = '';
+    for (const ch of CHALLENGES) { const D = LINES[ch.line], T = TRAINS[ch.train], own = Cr.owned(ch.train), m = Ch.medals(ch), best = Ch.best(ch.id);
+      const d = document.createElement('div'); d.className = 'ev' + (own ? '' : ' locked');
+      d.innerHTML = '<div><b>' + ch.name + '</b><small>' + D.name + ': ' + D.stations[ch.from][0] + (ch.flying ? ': ' + ch.flying + ' km flat out, no stop' : ' to ' + D.stations[ch.to][0]) + ' &middot; ' + T.name + '</small>'
+        + '<div class="targets"><b class="medal gold">Gold ' + fmtRace(m[0]) + '</b> &middot; <b class="medal silver">Silver ' + fmtRace(m[1]) + '</b> &middot; <b class="medal bronze">Bronze ' + fmtRace(m[2]) + '</b></div>'
+        + (best ? '<span class="done">Your best: ' + fmtRace(best.time) + (best.medal ? ' &middot; ' + MEDAL_NAME[best.medal] : '') + '</span>' : '') + '</div><div style="display:grid;gap:6px;justify-items:end"><span class="b"></span></div>';
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn sm';
+      if (!own) { btn.className = 'btn sm ghost'; btn.textContent = 'Get it'; btn.title = 'Buy the ' + T.name + ' in the Depot'; btn.onclick = () => { this.dSel = ch.train; this.tab = 'depot'; this.menu(); }; }
+      else { btn.textContent = 'Race'; btn.onclick = () => { Snd.init(); this.start(null, ch); }; }
+      d.querySelector('.b').appendChild(btn); box.appendChild(d); }
+  },
   paintDepot() {
     const rk = Cr.rank(), g = $('dTrains'); g.innerHTML = ''; if (!TRAINS[this.dSel]) this.dSel = this.cfg.train;
     for (const id of TRAIN_ORDER) { const T = TRAINS[id], own = Cr.owned(id), b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', String(id === this.dSel));
@@ -1008,23 +1062,25 @@ const Game = {
     if (this._pv !== key + tid + c.from + c.tod) { this.dropTrains(); this._pv = key + tid + c.from + c.tod; const T = spec(tid); this.cars = makeTrain(T); this.cars.forEach((m) => R3.world.add(m)); this.pvS = this.Ln.stations[c.from].s; this.pvT = T; this.fillWorld(this.pvS); placeTrain(this.cars, this.Ln, this.pvS, TRACK_OFF, 1); }
   },
   // ---------------------------------------------------------------- a run
-  start(sv) {
-    const c = this.cfg, key = sv ? sv.line : c.line, tid = sv ? (sv.trains.find((t) => t === c.train && Cr.owned(t)) || sv.trains.find((t) => Cr.owned(t))) : c.train;
+  start(sv, ch) {
+    if (ch) sv = null;
+    const c = this.cfg, key = ch ? ch.line : sv ? sv.line : c.line, tid = ch ? ch.train : sv ? (sv.trains.find((t) => t === c.train && Cr.owned(t)) || sv.trains.find((t) => Cr.owned(t))) : c.train;
     if (!tid || !Cr.owned(tid)) { this.toMenu(); return; }
-    const free = !sv && c.svc === 'free', a = sv ? sv.from : free ? 0 : c.from, b = sv ? sv.to : free ? LINES[key].stations.length - 1 : c.to, tod = sv ? sv.tod : c.tod;
+    const free = !sv && !ch && c.svc === 'free', a = ch ? ch.from : sv ? sv.from : free ? 0 : c.from, b = ch ? ch.to : sv ? sv.to : free ? LINES[key].stations.length - 1 : c.to, tod = ch ? ch.tod : sv ? sv.tod : c.tod;
     this.loadLine(key, tod); this.dropTrains(); this._pv = null;
     const Ln = this.Ln, T = spec(tid), st0 = Ln.stations[a], r = rng((Date.now() & 0xffff) + 7);
     this.run = { sv, T, a, b, free, ns: a + 1, t: 0, clock0: TOD_CLOCK[tod] + (sv ? 0 : Math.floor(r() * 600)), booked: bookTimes(Ln, T, a, b), log: [], points: 0, speedT: 0, harsh: 0, eb: 0, overCool: 0, harshCool: 0,
-      state: 'ready', readyT: 4, departOK: {}, arrived: null, dwell: 0, msgs: {}, maxPts: (b - a) * 200, dist0: st0.s, tod };
+      ch: ch || null, ct0: null, chT: null, state: 'ready', readyT: 4, departOK: {}, arrived: null, dwell: 0, msgs: {}, maxPts: (b - a) * 200, dist0: st0.s, tod };
     this.tr = { s: st0.s, v: 0, notch: -7, trac: 0, brk: T.brake, doors: false, acc: 0 };
     // some block signals are held at red for traffic ahead (not on the high-speed lines, where trains run on cab signalling)
-    this.sig = Ln.sigs.map((g) => ({ held: Ln.D.line <= 200 && !g.start && g.s > st0.s + 1400 && g.s < Ln.stations[b].s - 600 && r() < .22, cleared: false, clearAt: null }));
+    this.sig = Ln.sigs.map((g) => ({ held: !ch && Ln.D.line <= 200 && !g.start && g.s > st0.s + 1400 && g.s < Ln.stations[b].s - 600 && r() < .22, cleared: false, clearAt: null }));
     this.smoke.list = [];   // no smoke left over from the last run
+    if (ch) { for (let n = a + 1; n < b; n++) this.run.departOK[n] = true; this.run.ns = b; }   // a challenge runs straight through to the end
     this.cars = makeTrain(T); this.cars.forEach((m) => R3.world.add(m)); this.ai = []; this.nextAI = st0.s + 1200 + r() * 2500; this.rng = r;
     this.fillWorld(st0.s); placeTrain(this.cars, Ln, st0.s, TRACK_OFF, 1);
     this.mode = 'run'; this.paused = false; this.tok++; this.camMode = 0; this.cp = null; this.rpMake().reset();
-    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touchT').hidden = !this.touch;
-    this.buildLever(); this.msg(st0.name, (free ? 'Free drive on the ' + Ln.D.name : 'Service to ' + Ln.stations[b].name) + ' · ' + T.name, 3);
+    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touchT').hidden = !this.touch; $('tNext').querySelector('.k').textContent = 'Next stop';
+    this.buildLever(); if (ch) { const m = Ch.medals(ch); this.msg(ch.name, 'Gold time ' + fmtRace(m[0]) + ' · get ready', 3.5); } else this.msg(st0.name, (free ? 'Free drive on the ' + Ln.D.name : 'Service to ' + Ln.stations[b].name) + ' · ' + T.name, 3);
     Snd.say('This is ' + st0.name + '. This train is for ' + Ln.stations[b].name + '.');
     if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Trains: ' + T.name + ' on the ' + Ln.D.name);
   },
@@ -1053,7 +1109,7 @@ const Game = {
       else if (inp.down) { const was = P.notch; P.notch = Math.max(-7, P.notch === -8 ? -8 : P.notch - 1); if (P.notch < 0 && P.notch < was) Snd.burst(2600, .8, .35, .06, 'highpass'); }
       if (inp.doors || this._doorsClick) this.doors(); this._doorsClick = false;
       R.t += dt;
-      if (R.state === 'ready') { R.readyT -= dt; if (R.readyT <= 0) { R.state = 'run'; R.departOK[R.a] = true; this.msg('Right away', 'The signal is clear: release the brake and give it power', 3); Snd.tone(1320, .25, .2); } }
+      if (R.state === 'ready') { R.readyT -= dt; if (R.readyT <= 0) { R.state = 'run'; R.departOK[R.a] = true; R.ct0 = R.t; if (R.ch) { this.msg('Go!', 'Full power: the clock is running', 2); Snd.tone(1320, .25, .2); } else this.msg('Right away', 'The signal is clear: release the brake and give it power', 3); Snd.tone(1320, .25, .2); } }
       const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / sub; for (let q = 0; q < sub && this.mode === 'run'; q++) this.step(h);
       if (this.mode === 'run') this.rules(dt);
       if (this.rp) this.rp.record(dt);
@@ -1086,6 +1142,7 @@ const Game = {
     const seen = Math.max(1600, (Math.min(T.vmax, Ln.D.line) / KMH) ** 2 / (2 * T.brake * .7) * 1.2);   // a held signal clears a little after you could first have started braking for it
     for (let i = 0; i < Ln.sigs.length; i++) { const g = Ln.sigs[i], S = this.sig[i]; if (!S.held || S.cleared) continue; const d = g.s - P.s; if (d < 0 || d > seen) continue;
       if (S.clearAt == null) S.clearAt = R.t + 14 + this.rng() * 22; if (R.t >= S.clearAt) { S.cleared = true; } }
+    if (R.ch) { this.chRules(); return; }
     if (R.free) { if (P.s >= Ln.stations[R.b].s - 5 && P.v < .1) this.finish(); else if (P.s > Ln.len - 120) this.finish(); return; }
     if (R.ns > R.b) return;
     const st = Ln.stations[R.ns], err = P.s - st.s, win = Math.min(32, (T.short ? 6 : T.freight ? 25 : 12) * 2.5);   // the doors can open this far off the mark (the points count the error)
@@ -1097,6 +1154,14 @@ const Game = {
     }
     if (R.state === 'dwell') { R.dwell -= dt; $('hDoorTxt').textContent = 'Doors open: ' + Math.ceil(R.dwell) + ' s'; if (R.dwell <= 0) { P.doors = false; Snd.chime(); $('tDoors').hidden = true; R.departOK[R.ns] = true;
       if (R.ns >= R.b) { this.finish(); return; } R.ns++; R.state = 'run'; this.msg('Doors closed', 'Next stop: ' + Ln.stations[R.ns].name, 2.5); } }
+  },
+  chRules() {
+    const R = this.run, P = this.tr, T = R.T, Ln = this.Ln, st = Ln.stations[R.b], err = P.s - st.s, win = Math.min(32, (T.short ? 6 : T.freight ? 25 : 12) * 2.5);
+    if (R.state !== 'run') return;
+    if (R.ch.flying) { if (P.s >= Ln.stations[R.a].s + R.ch.flying * 1000) { R.chT = R.t - R.ct0; this.finish(); } return; }
+    if (P.v < .05 && Math.abs(err) <= win && P.notch <= 0) { R.chT = R.t - R.ct0; R.chErr = err; this.finish(); }
+    else if (P.v < .05 && err < -win && err > -Ln.D.plat - 40) this.note('short', 'Move up to the stop board', Math.round(-err) + ' m to go', 2);
+    else if (err > win && (P.v < .05 || err > 80)) this.fail('Missed the platform', 'You went past the STOP board at ' + st.name + '. Brake sooner next time!');
   },
   doors() {
     const R = this.run, P = this.tr; if (!R || R.state !== 'plat' || P.v > .05) return;
@@ -1114,7 +1179,7 @@ const Game = {
   },
   finish() {
     const R = this.run; if (!R || this.mode !== 'run') return; this.mode = 'done'; const tok = this.tok;
-    this.msg(R.free ? 'End of the line' : 'Service complete', '', 2.5); setTimeout(() => { if (this.tok === tok) this.results(false); }, 2600);
+    this.msg(R.ch ? 'Finished!' : R.free ? 'End of the line' : 'Service complete', R.ch ? fmtRace(R.chT + Math.round(R.speedT) * 2) : '', 2.5); setTimeout(() => { if (this.tok === tok) this.results(false); }, 2600);
   },
   fail(t, sub) { const R = this.run; if (!R || this.mode !== 'run') return; this.mode = 'done'; this.tr.notch = -8; R.failed = t; R.failSub = sub; this.msg(t, '', 3); Snd.burst(3000, .6, 1.2, .3, 'highpass'); const tok = this.tok; setTimeout(() => { if (this.tok === tok) this.results(true); }, 2600); },
   paintSched(el) {
@@ -1122,7 +1187,29 @@ const Game = {
     el.innerHTML = '<span>Station</span><span>Booked</span><span>Arrived</span>' + Ln.stations.slice(R.a, R.b + 1).map((st, k) => { const lg = R.log.find((x) => x.n === st.n);
       return '<b>' + st.name + '</b><span>' + (k === 0 ? 'dep ' : '') + fmtHM(R.clock0 + (R.booked[k] || 0)) + '</span><span>' + (k === 0 ? '' : lg ? (lg.missed ? 'missed' : fmtClock(R.clock0 + lg.arr).slice(0, 8)) : '-') + '</span>'; }).join('');
   },
+  chResults(failed) {
+    const R = this.run, ch = R.ch, T = R.T, Ln = this.Ln, m = Ch.medals(ch), old = Ch.best(ch.id); this.mode = 'res';
+    const pen = Math.round(R.speedT) * 2, time = failed ? null : R.chT + pen, medal = failed ? null : Ch.medalFor(ch, time);
+    const rankOf = (md) => md ? 3 - MEDALS.indexOf(md) : 0, top = rankOf(medal) > rankOf(old && old.medal) ? medal : old && old.medal, pb = !failed && (!old || time < old.time);
+    const pay = failed ? 0 : Math.max(0, (MEDAL_PAY[medal] || 0) - (MEDAL_PAY[old && old.medal] || 0));
+    if (pay) Cr.add(pay); if (pb || top !== (old && old.medal)) Ch.save(ch.id, { time: pb ? time : old.time, medal: top || null });
+    $('rH').textContent = failed ? R.failed : pb && old ? 'New best time!' : 'Challenge done';
+    $('rS').textContent = ch.name + ' · ' + T.name;
+    $('rG').textContent = failed ? 'X' : medal ? MEDAL_NAME[medal] : 'No medal'; $('rG').className = 'grade medalbig medal ' + (failed ? 'none' : medal || 'none'); $('rG').style.color = failed ? '#ff5e5e' : '';
+    const row = (a, b, c) => '<b>' + a + '</b><span>' + b + '</span><span>' + (c || '') + '</span>';
+    $('rT').innerHTML = failed ? '<span></span><span>' + (R.failSub || '') + '</span><span></span>'
+      : row('Driving time', fmtRace(R.chT)) + (pen ? row('Over the limit', Math.round(R.speedT) + ' s', '+' + pen + ' s') : '') + row('Your time', '<b>' + fmtRace(time) + '</b>')
+        + row('Best time', fmtRace(pb ? time : old.time), pb ? 'new!' : '') + row('<span class="medal gold">Gold</span>', fmtRace(m[0])) + row('<span class="medal silver">Silver</span>', fmtRace(m[1])) + row('<span class="medal bronze">Bronze</span>', fmtRace(m[2]));
+    const next = MEDALS[MEDALS.indexOf(medal || 'bronze') - (medal ? 1 : 0)];
+    $('rE').innerHTML = (pay ? '+' + fmtN(pay) + ' credits for your ' + MEDAL_NAME[medal] + ' medal' : failed ? 'No time this run' : 'No prize this time') + (!failed && medal !== 'gold' && next ? '<small>' + fmtRace(time - m[MEDALS.indexOf(next)]) + ' faster for ' + MEDAL_NAME[next] + '</small>' : '') + '<small>You have ' + fmtN(Cr.credits()) + ' credits</small>';
+    const B = $('rB'); B.innerHTML = ''; const btn = (t, f, ghost) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; B.appendChild(b); };
+    btn('Try again', () => this.start(null, ch)); btn('Challenges', () => { this.tab = 'chal'; this.toMenu(); }, true);
+    $('tDoors').hidden = true; $('res').hidden = false; Snd.horn(false);
+    if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Trains challenge: ' + ch.name + (failed ? ' failed' : ' ' + fmtRace(time)));
+  },
   results(failed) {
+    if (this.run && this.run.ch) { this.chResults(failed); return; }
+    $('rG').className = 'grade';
     const R = this.run, T = R.T, sv = R.sv, Ln = this.Ln; this.mode = 'res';
     const pts = failed ? 0 : Math.max(0, Math.round(R.points)), ratio = R.free ? 0 : clamp(pts / Math.max(1, R.maxPts), 0, 1);
     const grade = failed ? 'F' : R.free ? '-' : ratio >= .9 ? 'S' : ratio >= .78 ? 'A' : ratio >= .62 ? 'B' : ratio >= .45 ? 'C' : 'D';
@@ -1230,6 +1317,15 @@ const Game = {
     const E = lead.userData.eye, z0 = E.z + .95, yo = E.y - 3.05;
     g.position.set(0, yo, z0).applyMatrix4(lead.matrixWorld); g.quaternion.copy(lead.quaternion); g.userData.lever.rotation.x = clamp(P.notch, -8, 5) * -.07;
   },
+  chHud() {
+    const R = this.run, P = this.tr, Ln = this.Ln, ch = R.ch, m = Ch.medals(ch), st = Ln.stations[R.b], d = st.s - P.s, pen = Math.round(R.speedT) * 2;
+    const t = R.chT != null ? R.chT : R.ct0 == null ? 0 : R.t - R.ct0, tot = t + pen, md = Ch.medalFor(ch, tot), best = Ch.best(ch.id);
+    const fin = ch.flying ? Ln.stations[R.a].s + ch.flying * 1000 : st.s, d2 = fin - P.s;
+    $('tNext').querySelector('.k').textContent = ch.flying ? 'Challenge: flat out to' : 'Challenge: stop at';
+    $('hStn').textContent = ch.flying ? 'The finish line' : st.name; $('hStnD').innerHTML = '<b>' + (d2 > 0 ? fmtDist(d2) : 'past the board') + '</b>' + (best ? ' &middot; best ' + fmtRace(best.time) : '');
+    $('hClk').textContent = fmtRace(tot);
+    $('hScore').innerHTML = (pen ? '<span style="color:#ff8a7a">+' + pen + ' s over the limit</span> &middot; ' : '') + (md ? '<span class="medal ' + md + '">' + MEDAL_NAME[md] + ' by ' + fmtRace(m[MEDALS.indexOf(md)]) + '</span>' : '<span class="medal none">Too slow for a medal</span>');
+  },
   buildLever() { $('tLever').innerHTML = NOTCHES.map((n) => '<i class="' + (n[0] === 'P' ? 'p' : n === 'N' ? 'n' : n === 'EB' ? 'e' : 'b') + '">' + n + '</i>').join(''); this._lv = null; },
   hud(dt, live) {
     const R = this.run, P = this.tr, T = R.T, Ln = this.Ln, kmh = P.v * KMH;
@@ -1241,7 +1337,7 @@ const Game = {
         $('hStn').textContent = st.name; const dl = R.state === 'dwell' || R.state === 'plat' ? '' : d > 0 ? fmtDist(d) : 'past the board';
         $('hStnD').innerHTML = '<b>' + dl + '</b>' + (dl ? ' &middot; ' : '') + 'due ' + fmtHM(R.clock0 + eta) + (R.state === 'run' && d > 0 ? ' &middot; <span class="' + (late > 30 ? 'late' : 'ontime') + '">' + (late > 30 ? Math.round(late / 60 * 10) / 10 + ' min late' : 'on time') + '</span>' : ''); }
       else { $('hStn').textContent = R.free ? Ln.stations[R.b].name : 'Terminus'; $('hStnD').innerHTML = R.free ? '<b>' + fmtDist(Ln.stations[R.b].s - P.s) + '</b> &middot; free drive' : ''; }
-      $('hClk').textContent = fmtClock(R.clock0 + R.t); $('hScore').innerHTML = R.free ? fmtDist(P.s - R.dist0) + ' driven' : 'Score <b>' + fmtN(Math.max(0, R.points)) + '</b>';
+      if (R.ch) this.chHud(); else { $('hClk').textContent = fmtClock(R.clock0 + R.t); $('hScore').innerHTML = R.free ? fmtDist(P.s - R.dist0) + ' driven' : 'Score <b>' + fmtN(Math.max(0, R.points)) + '</b>'; }
       // limits ahead and the next signal
       $('hLimS').textContent = lim; $('hLimS').style.borderColor = kmh > lim + 3 ? '#ff2a2a' : '#d8262e'; $('hLimS').style.background = kmh > lim + 3 && (R.t * 4 | 0) % 2 ? '#ffd2d2' : '#fff';
       let nx = null; for (const z of Ln.zones) if (z.s > P.s && z.s - P.s < 4000 && z.v !== lim) { nx = z; break; }
@@ -1281,10 +1377,12 @@ const Game = {
     Ln.stations.slice(R.a, R.b + 1).forEach((st, k, arr) => { const sx = X(st.s), done = st.s < P.s - 30; x.beginPath(); x.arc(sx, y, 11, 0, 7); x.fillStyle = done ? '#a78bfa' : '#0d1118'; x.fill(); x.lineWidth = 4; x.strokeStyle = done ? '#a78bfa' : '#e9eef3'; x.stroke();
       const nearEnd = k > 0 && k < arr.length - 1 && (Math.abs(sx - X(arr[0].s)) < 170 || Math.abs(sx - X(arr[arr.length - 1].s)) < 170);
       if ((arr.length <= 5 && !nearEnd) || k === 0 || k === arr.length - 1 || (R.ns === st.n && !nearEnd)) { x.fillStyle = R.ns === st.n ? '#fff' : '#8d99a7'; x.textAlign = k === 0 ? 'left' : k === arr.length - 1 ? 'right' : 'center'; x.fillText(st.name, k === 0 ? sx - 10 : k === arr.length - 1 ? sx + 10 : sx, y + 44); } });
+    if (R.ch && R.ch.flying) { const fx = X(Ln.stations[R.a].s + R.ch.flying * 1000); for (let k = 0; k < 6; k++) for (let j = 0; j < 2; j++) { x.fillStyle = (k + j) % 2 ? '#111' : '#fff'; x.fillRect(fx - 8 + j * 8, y - 30 + k * 8, 8, 8); }
+      x.fillStyle = '#fff'; x.textAlign = 'center'; x.fillText('Finish', fx, y + 44); }   // the finish line of a top speed run
     const px = X(clamp(P.s, s0, s1)); x.beginPath(); x.moveTo(px + 16, y); x.lineTo(px - 8, y - 14); x.lineTo(px - 8, y + 14); x.closePath(); x.fillStyle = '#fff'; x.fill();
   },
 };
-window.__trains = { Game, R3, World, TRAINS, LINES, SERVICES, Cr, spec, getLine, bookTimes, trackPos, limUnder };
+window.__trains = { Game, R3, World, TRAINS, LINES, SERVICES, CHALLENGES, Ch, raceTime, Cr, spec, getLine, bookTimes, trackPos, limUnder };
 (window.__gateReady || Promise.resolve()).then(() => Game.init());
 })();
 </script>
