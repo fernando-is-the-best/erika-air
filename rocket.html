@@ -378,7 +378,7 @@ function step(c, dt, ctl) {
   const gx = ax + MU * c.x / (r * r * r), gy = ay + MU * c.y / (r * r * r); c.g = Math.hypot(gx, gy) / G0; c.maxG = Math.max(c.maxG, c.g);
   const h2 = alt(c); c.maxH = Math.max(c.maxH, h2);
   if (!c.broke && q > 15e3 && Math.min(c.aoa, Math.PI - c.aoa) > 16 * Math.PI / 180) c.broke = 'It broke apart: it turned too far across the air at ' + Math.round(q / 1000) + ' kPa';
-  if (!c.broke && c.R.heat && va > 900 && q > 30e3) c.broke = 'It burned up coming down: slow down with an entry burn first';
+  if (!c.broke && c.R.heat && va > (c.R.heatV || 900) && q > 30e3) c.broke = 'It burned up coming down: slow down with an entry burn first';
   if (h2 <= 0) {   // touchdown or crash
     const L = local(c), sp = Math.hypot(L.vr, L.ve), tl = Math.abs(L.tilt) * 180 / Math.PI;
     c.touch = { v: sp, vr: L.vr, ve: L.ve, tilt: tl, d: L.d, t: c.t };
@@ -404,8 +404,8 @@ const MISSIONS = [
     brief: 'Put a small satellite in orbit: tip over east as you climb, then build up sideways speed until the low point of the orbit is above 150 km.' },
   { id: 'soyuz', name: 'Crew to the space station', rocket: 'soyuz', type: 'orbit', peri: 380e3, apo: 420e3, pay: 1400, rank: 1,
     brief: 'Take a crew up to the height of the International Space Station: an orbit with its low point above 380 km.' },
-  { id: 'f9', name: 'Satellites to orbit', rocket: 'falcon9', type: 'orbit', peri: 250e3, apo: 320e3, pay: 1600, rank: 1,
-    brief: 'Carry 15.6 tonnes of satellites to an orbit at least 250 km up.' },
+  { id: 'f9', name: 'Satellites to orbit', rocket: 'falcon9', type: 'orbit', peri: 250e3, apo: 320e3, pay: 1600, rank: 1, back: 'ship',
+    brief: 'Carry 15.6 tonnes of satellites to an orbit at least 250 km up. Bonus: the first stage lands on a drone ship out at sea.' },
   { id: 'f9land', name: 'Land the booster', rocket: 'f9booster', type: 'land', padD: 0, zone: 25, pay: 1800, rank: 2,
     brief: 'The first stage is falling back from 60 km at 3,900 km/h. Do an entry burn to slow down, then light the engine at the last moment and touch down on the drone ship, slower than 6 m/s.' },
   { id: 'f9rtls', name: 'Bring the booster home', rocket: 'falcon9', type: 'orbit', peri: 200e3, apo: 300e3, payload: 6000, back: true, pay: 2600, rank: 2,
@@ -414,14 +414,14 @@ const MISSIONS = [
     brief: 'Send a big telecom satellite on its way to geostationary orbit: reach orbit, keep burning until the high point is out at 35,786 km.' },
   { id: 'shuttle', name: 'Space Shuttle', rocket: 'shuttle', type: 'orbit', peri: 250e3, apo: 320e3, pay: 2800, rank: 3,
     brief: 'Fly the orbiter to an orbit above 250 km. The solid boosters cannot be turned off once they are lit.' },
-  { id: 'fh', name: 'Falcon Heavy to GTO', rocket: 'falconheavy', type: 'gto', peri: 180e3, apo2: GEO, pay: 3200, rank: 3,
-    brief: '27 engines, three cores: drop the side boosters, then the centre core, and send 20 tonnes out to geostationary height.' },
+  { id: 'fh', name: 'Falcon Heavy to GTO', rocket: 'falconheavy', type: 'gto', peri: 180e3, apo2: GEO, pay: 3200, rank: 3, back: 'ship', payload: 15000,
+    brief: '27 engines, three cores: drop the side boosters, then the centre core, and send 15 tonnes out to geostationary height. Bonus: the side boosters land on a drone ship.' },
   { id: 'apollo', name: 'To the Moon', rocket: 'saturnv', type: 'tli', peri: 150e3, apo2: MOON, pay: 4500, rank: 4,
     brief: 'Apollo: three stages into orbit, then relight the third stage to send the spacecraft out to the Moon\'s distance (384,400 km).' },
   { id: 'artemis', name: 'Artemis', rocket: 'sls', type: 'tli', peri: 150e3, apo2: MOON, pay: 5000, rank: 4,
     brief: 'Launch Orion on the Space Launch System and send it out to the Moon.' },
-  { id: 'starship', name: 'Starship to orbit', rocket: 'starship', type: 'orbit', peri: 200e3, apo: 260e3, pay: 6000, rank: 5,
-    brief: 'The biggest rocket ever: 100 tonnes to an orbit above 200 km.' },
+  { id: 'starship', name: 'Starship to orbit', rocket: 'starship', type: 'orbit', peri: 200e3, apo: 260e3, pay: 6000, rank: 5, back: 'bonus',
+    brief: 'The biggest rocket ever: 100 tonnes to an orbit above 200 km. Bonus: the tower catches the Super Heavy booster.' },
   { id: 'catch', name: 'Catch the booster', rocket: 'starship', type: 'orbit', peri: 200e3, apo: 260e3, payload: 50000, back: true, pay: 8000, rank: 5,
     brief: 'Starship to orbit, and the Super Heavy booster flies back to the launch tower, where the tower\'s arms catch it out of the air. Press B to watch it.' },
 ];
@@ -448,7 +448,7 @@ function autopilot(c, M, mem) {
   const out = { want: up, thr: c.thr, light: false, cut: false, stage: false };
   const empty = !s || s.left <= 0, B = BACK[c.id];
   if (empty && c.k < c.st.length - 1) { out.stage = true; return out; }
-  if (M.back && B && c.k === 0 && s.left <= s.prop * B.reserve) { out.stage = true; return out; }   // keep the rest for the booster's flight home
+  if (M.back && B && c.k === 0 && s.left <= s.prop * (M.back === 'ship' && B.shipReserve ? B.shipReserve : B.reserve)) { out.stage = true; return out; }   // keep the rest for the booster's flight home
   const landing = M.type === 'hop' || M.type === 'land' || (M.type === 'spaceland' && mem.space);
   if (landing) return land(c, M, mem, L, h, Am, gl, out);
   if (M.type === 'free') return out;
@@ -597,9 +597,9 @@ const steerTo = (c, want) => wrapA(want - c.ang) * 2.2;
 // GUESS: the reserves and the landing-zone distance are picked so the autopilot makes it with a small margin.
 const BACK = {
   falcon9: { name: 'First stage', look: 'f9booster', n: 1, dry: 25600, len: 42.6, dia: 3.7, eng1: [845e3, 914e3], isp: [282, 311], boost: 3, entry: 3, land: 1, minThr: .4, share: 1,
-    reserve: .15, padD: -2500, zone: 45, tgt: 'lz', heat: true },
+    reserve: .15, shipReserve: .07, padD: -2500, zone: 45, tgt: 'lz', heat: true },
   falconheavy: { name: 'Side boosters', look: 'f9booster', n: 2, dry: 44400, len: 42.6, dia: 3.7, eng1: [1690e3, 1828e3], isp: [282, 311], boost: 3, entry: 3, land: 1, minThr: .4, share: .55,
-    reserve: .2, padD: -2500, zone: 60, tgt: 'lz', heat: true },
+    reserve: .2, shipReserve: .1, padD: -2500, zone: 60, tgt: 'lz', heat: true },
   starship: { name: 'Super Heavy', look: 'shbooster', n: 1, dry: 200000, len: 71, dia: 9, eng1: [2255e3, 2425e3], isp: [327, 350], boost: 13, entry: 5, land: 3, minThr: .4, share: 1,
     reserve: .12, padD: 0, zone: 22, tgt: 'tower', catchH: 62, heat: true },
 };
@@ -615,6 +615,9 @@ function newBooster(c, M) {
     landed: false, crashed: null, broke: null, pay: 0, events: [], touch: null, padAng0: c.padAng0, flown: true, nEng: 0,
     target: M && M.lz != null ? M.lz : B.padD, zone: B.zone, mem: { ph: 'flip', t0: c.t }, result: null, caught: false };
   setEng(b, B.boost);
+  if (M && M.back === 'ship' && B.shipReserve) {   // the drone ship waits out at sea where the booster comes down by itself: no boostback burn
+    b.ship = true; b.zone = 30; R.heatV = 1250;   // GUESS: the booster's heat shield takes it in a little faster than the game's usual limit
+    b.mem.ph = 'coast'; setEng(b, B.entry); b.target = predictBooster(b); }
   return b;
 }
 // where the booster would come down if it flew on from here with only the coast and entry-burn rules (no boostback, no landing burn)
@@ -662,7 +665,7 @@ function boosterRules(b, pred) {
       const west = up + Math.PI / 2, toward = mem.eErr > 0 ? west : west - Math.PI, k = clamp(Math.abs(mem.eErr) / 1500 * .12, 0, .25);
       out.want = retro + clamp(wrapA(toward - retro), -k, k);
     }
-    if ((vs < 700 && h < 40e3) || vs < 450 || h < 25e3) { out.cut = true; out.thr = 0; mem.ph = 'fall'; } return out; }
+    if ((vs < (b.ship ? 1000 : 700) && h < 40e3) || vs < 450 || h < 25e3) { out.cut = true; out.thr = 0; mem.ph = 'fall'; } return out; }
   // falling, then the landing burn
   const he = h - (B.catchH || 0);
   if (mem.ph === 'fall') {
@@ -671,7 +674,7 @@ function boosterRules(b, pred) {
     if (!pred && h > 2500 && b.t - (mem.ft || -9) > .5) { const e1 = predictBooster(b, .12) - b.target, e2 = predictBooster(b, -.12) - b.target, g = (e1 - e2) / .24, e0 = (e1 + e2) / 2;
       mem.lean = Math.abs(g) > 1 ? clamp(-e0 / g, -.22, .22) : 0; mem.ft = b.t; mem.fErr = e0; }
     out.want = retro + (h > 2500 ? mem.lean || 0 : 0);
-    if (h < 3000) out.want = up + clamp(wrapA(out.want - up), -.15, .15);
+    if (h < 3000 && b.q < 8e3) out.want = up + clamp(wrapA(out.want - up), -.15, .15);   // near the ground in thin, slow air: stand up
     if (L.vr < -5 && s.left > 0 && stopHeight(b, he, L.vr, m, .8) < 25) { out.light = true; out.thr = 1; mem.ph = 'burn'; }
     return out;
   }
@@ -680,12 +683,19 @@ function boosterRules(b, pred) {
   const Tm = thrustMax(b), Am = Tm / m, Amin = s.minThr * Am;
   const need = L.vr < 0 ? L.vr * L.vr / (2 * Math.max(he - 1, .5)) + gl : gl * .9;
   const vert = he < 12 && L.vr > -4 ? (-1.2 - L.vr) * 1.5 + gl : need;
+  const cosR = Math.max(Math.cos(wrapA(retro - up)), .5);
+  if (!pred && vs > 40 && he > 60) {   // fast: burn against the motion, leaning a little to fix the miss the guess shows
+    if (b.t - (mem.bt || -9) > .25) { mem.bErr = predictBooster(b, 0) - b.target; mem.bt = b.t; }
+    const west = up + Math.PI / 2, k = clamp(Math.abs(mem.bErr) / 300 * .1, 0, .12) * (mem.bErr > 0 ? 1 : -1);
+    out.want = retro + Math.sign(wrapA(west - retro)) * k; out.thr = clamp(need / Math.max(Am * cosR, .1), 0, 1); out.light = !b.on; return out; }
+  if (pred) { out.thr = clamp(need / Math.max(Am * cosR, .1), 0, 1); out.want = vs > 8 ? retro : up; if (b.on && Amin > need + 1.5 && L.vr > -4 && he > 8) { out.cut = true; mem.ph = 'fall'; } out.light = !b.on; return out; }   // the guess: a plain burn against the motion
   const dd = L.d - b.target, cap = he > 1500 ? 90 : 45;
   const vhd = -Math.sign(dd) * Math.min(cap, Math.sqrt(2 * 1.5 * Math.abs(dd))) * clamp((he - 15) / 150, 0, 1), ah = clamp((vhd - L.ve) * .6, -14, 14);
   out.thr = clamp(Math.hypot(vert, ah) / Math.max(Am, .1), 0, 1);
   const lim = he < 6 ? .05 : he < 300 ? .2 : .24;
   out.want = up - clamp(Math.atan2(ah, Math.max(vert, 1)), -lim, lim);
   if (vs > 150 && he > 800) out.want = retro + clamp(wrapA(out.want - retro), -.2, .2);
+  if (b.q > 10e3) out.want = retro + clamp(wrapA(out.want - retro), -.2, .2);   // fast in thick air: keep close to the flow or it breaks
   out.light = !b.on;
   if (b.on && Amin > need + 1.5 && L.vr > -4 && he > 8) { out.cut = true; out.thr = 0; mem.ph = 'fall'; }   // it would stop in the air: drop a little and light again
   return out;
@@ -713,7 +723,8 @@ function stepBooster(b, dt) {
   }
   if (b.crashed) { b.on = false; b.result = { ok: false, off, why: 'Booster lost: ' + b.crashed.replace(/^It /, 'it ') }; return b.result.why; }
   if (b.landed && b.touch) {
-    b.result = off < b.zone ? { ok: true, off, why: 'Landed on the landing zone' } : { ok: false, off, why: 'The booster landed ' + fmtN(off) + ' m from the landing zone' };
+    const where = b.ship ? 'drone ship' : 'landing zone';
+    b.result = off < b.zone ? { ok: true, off, why: 'Landed on the ' + where } : { ok: false, off, why: b.ship ? 'The booster missed the drone ship by ' + fmtN(off - b.zone) + ' m' : 'The booster landed ' + fmtN(off) + ' m from the landing zone' };
     return b.result.ok ? 'The booster landed!' : b.result.why;
   }
   return null;
@@ -831,13 +842,7 @@ const World = {
     const steel = new THREE.MeshStandardMaterial({ color: 0x6b737b, roughness: .55, metalness: .5 }), white = new THREE.MeshLambertMaterial({ color: 0xe8e8e4 });
     const R = ROCKETS[id], H = rocketHeight(id);
     if (kind === 'sea') {   // the drone ship: a flat barge 90 x 52 m with a target painted on it
-      const ship = new THREE.Group();
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(52, 4, 90), new THREE.MeshLambertMaterial({ map: canvasTex(256, 448, (x, w, h) => { x.fillStyle = '#4a4d52'; x.fillRect(0, 0, w, h);
-        x.strokeStyle = '#f2f2ee'; x.lineWidth = 6; x.beginPath(); x.arc(w / 2, h / 2, 100, 0, 7); x.stroke(); x.beginPath(); x.arc(w / 2, h / 2, 60, 0, 7); x.stroke();
-        x.fillStyle = '#e8c020'; x.beginPath(); x.arc(w / 2, h / 2, 20, 0, 7); x.fill(); x.fillStyle = '#d33'; for (let i = 0; i < 10; i++) { x.fillRect(0, i * 46, 10, 23); x.fillRect(w - 10, i * 46 + 23, 10, 23); } }) }));
-      deck.position.y = -2; ship.add(deck);
-      for (const sx of [-27, 27]) { const wall = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4, 90), steel); wall.position.set(sx, 2, 0); ship.add(wall); }
-      for (const [sx, sz] of [[-20, 40], [20, 40], [-20, -40], [20, -40]]) { const th = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 12), dark); th.position.set(sx, -1, sz); ship.add(th); }
+      const ship = makeBarge();
       ship.position.y = .5; g.add(ship); this.ship = ship;
     } else {
       // the launch pad: a concrete square with a flame trench, the launch tower beside the rocket and a water tower
@@ -861,7 +866,7 @@ const World = {
       for (let i = 0; i < 18; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(20 + rr() * 50, 6 + rr() * 14, 20 + rr() * 40), white); b.position.set(-600 - rr() * 3000, 4, -300 - rr() * 2200); g.add(b); }
       for (const [mx, mz] of [[-90, -110], [90, -110]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.4, .9, H + 30, 6), steel); m.position.set(mx, (H + 30) / 2, mz); g.add(m); }
       // the landing pad for boosters that come back (a circle with a big X)
-      const lzD = M && M.padD ? M.padD : M && M.back && BACK[id] && BACK[id].tgt === 'lz' ? (M.lz != null ? M.lz : BACK[id].padD) : 0;
+      const lzD = M && M.padD ? M.padD : M && M.back && M.back !== 'ship' && BACK[id] && BACK[id].tgt === 'lz' ? (M.lz != null ? M.lz : BACK[id].padD) : 0;
       if (M && M.back && BACK[id] && BACK[id].catchH && this.tower) {   // the "chopsticks": two arms on the tower that close round the Super Heavy
         const B = BACK[id], tw = Math.max(4, R.dia * .9), tx = this.tower.position.x, armL = -tx + R.dia * .8, y0 = B.catchH + B.len - 9;
         for (const z of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(armL, 2.2, 1.6), steel); arm.position.set(tx + tw / 2 + armL / 2 - tw / 2, y0, z * (R.dia / 2 + 1)); g.add(arm); }
@@ -903,21 +908,36 @@ const World = {
 
 // ------------------------------------------------------------------ the booster flying home: its own model (one Falcon 9 core, the two Falcon Heavy
 // side cores, or the Super Heavy), its flame, its smoke
+// the drone ship: a flat barge 90 x 52 m with a target painted on it
+function makeBarge() {
+  const steel = new THREE.MeshStandardMaterial({ color: 0x6b737b, roughness: .55, metalness: .5 }), dark = new THREE.MeshLambertMaterial({ color: 0x3a3d42 });
+  const ship = new THREE.Group();
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(52, 4, 90), new THREE.MeshLambertMaterial({ map: canvasTex(256, 448, (x, w, h) => { x.fillStyle = '#4a4d52'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#f2f2ee'; x.lineWidth = 6; x.beginPath(); x.arc(w / 2, h / 2, 100, 0, 7); x.stroke(); x.beginPath(); x.arc(w / 2, h / 2, 60, 0, 7); x.stroke();
+    x.fillStyle = '#e8c020'; x.beginPath(); x.arc(w / 2, h / 2, 20, 0, 7); x.fill(); x.fillStyle = '#d33'; for (let i = 0; i < 10; i++) { x.fillRect(0, i * 46, 10, 23); x.fillRect(w - 10, i * 46 + 23, 10, 23); } }) }));
+  deck.position.y = -2; ship.add(deck);
+  for (const sx of [-27, 27]) { const wall = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4, 90), steel); wall.position.set(sx, 2, 0); ship.add(wall); }
+  for (const [sx, sz] of [[-20, 40], [20, 40], [-20, -40], [20, -40]]) { const th = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 12), dark); th.position.set(sx, -1, sz); ship.add(th); }
+  return ship;
+}
 const Boost = {
   g: null, b: null, plumes: [],
-  clear() { if (this.g) R3.scene.remove(this.g); this.g = null; this.b = null; this.plumes = []; },
+  clear() { if (this.g) R3.scene.remove(this.g); if (this.barge) R3.scene.remove(this.barge); this.g = null; this.b = null; this.barge = null; this.plumes = []; },
   make(b) {
     this.clear(); this.b = b; const B = b.B, g = new THREE.Group();
     const n = B.n, gap = B.dia * 1.15;
     for (let i = 0; i < n; i++) { const one = new THREE.Group(); buildRocket(B.look).forEach((p) => one.add(p.obj)); one.position.z = n > 1 ? (i - .5) * gap : 0; g.add(one);
       const pl = makePlume(B.dia * (B.look === 'shbooster' ? .42 : .3), FUEL[B.look][0]); pl.position.set(0, -1.2, one.position.z); g.add(pl); this.plumes.push(pl); }
     R3.scene.add(g); this.g = g;
+    if (b.ship) { this.barge = makeBarge(); R3.scene.add(this.barge); }
   },
   len() { return this.b ? this.b.B.len : 40; },
   update(F, dt) {
     const b = this.b, g = this.g; if (!b || !g) return;
     g.position.set(b.x - F.x, b.y - F.y, 0); g.rotation.set(0, 0, b.ang - Math.PI / 2);
     g.visible = !b.gone && Math.hypot(b.x - F.x, b.y - F.y) < 6e5;
+    if (this.barge) { const a = padAng(b) - b.target / RE, bx = (RE + .5) * Math.cos(a), by = (RE + .5) * Math.sin(a);   // the drone ship sits on the sea where the booster comes down
+      this.barge.position.set(bx - F.x, by - F.y, 0); this.barge.rotation.set(0, 0, a - Math.PI / 2); this.barge.visible = Math.hypot(bx - F.x, by - F.y) < 2e5; }
     const h = alt(b), p = press(Math.max(0, h)) / P0, on = b.on && b.thr > 0;
     for (const pl of this.plumes) { pl.visible = on; if (!on) continue;
       const rr = pl.userData.r * (b.nEng > 3 ? 1 : b.nEng > 1 ? .75 : .45), vac = 1 - p, L = rr * (6 + 9 * b.thr) * (1 + 1.3 * vac) * (.94 + Math.random() * .12), w = rr * (1.05 + 3.5 * vac);
@@ -1275,10 +1295,10 @@ const Game = {
     const r = this.run, b = r.b; if (!b) return;
     let left = T, n = 0;
     while (left > 1e-6 && n++ < 4000) { const h = alt(b), dt = Math.min(left, b.result ? .5 : (!b.on && h > 140e3) ? 1 : h < 3000 ? 1 / 120 : 1 / 60); const m = stepBooster(b, dt); left -= dt;
-      if (m) { const ok = b.result && b.result.ok; this.msg(ok ? m : 'Booster lost', ok ? (b.caught ? 'The arms of the tower closed round it' : fmtN(b.result.off) + ' m from the middle of the pad') : b.result.why, 3); if (ok) { Snd.chime(); Snd.say(b.caught ? 'Booster caught' : 'The Falcon has landed'); } else { Snd.bang(); Boost.boom(b); }
+      if (m) { const ok = b.result && b.result.ok; this.msg(ok ? m : 'Booster lost', ok ? (b.caught ? 'The arms of the tower closed round it' : fmtN(b.result.off) + ' m from the middle of the ' + (b.ship ? 'ship' : 'pad')) : b.result.why, 3); if (ok) { Snd.chime(); Snd.say(b.caught ? 'Booster caught' : 'The Falcon has landed'); } else { Snd.bang(); Boost.boom(b); }
         if (r.autoWatch) setTimeout(() => { if (this.run === r && r.autoWatch) { r.watch = false; r.autoWatch = false; $('bBoost').textContent = 'Booster'; } }, 5000); }
       if (b.result && !b.caught && !b.landed) break; }
-    if (!b.result && !r.watch && r.assist === 'auto' && b.mem.ph === 'fall' && alt(b) < 9e3 && !r.sawB) { r.sawB = true; r.watch = true; r.autoWatch = true; $('bBoost').textContent = 'Rocket'; this.msg('The booster is coming in to land', 'B: back to the rocket', 2); }
+    if (!b.result && !r.watch && b.mem.ph === 'fall' && alt(b) < 9e3 && !r.sawB) { r.sawB = true; r.watch = true; r.autoWatch = true; $('bBoost').textContent = 'Rocket'; this.msg('The booster is coming in to land', 'B: back to the rocket', 2); }
     if (!b.result && b.mem.ph !== r.bPh) { r.bPh = b.mem.ph; const say = { boost: ['Boostback burn', 'The booster turns round and burns back towards home'], entry: ['Entry burn', 'The booster slows down before the thick air'], burn: ['Landing burn', b.B.catchH ? 'Heading for the tower\'s arms' : 'Lit at the last moment'] }[b.mem.ph];
       if (say && (r.watch || b.mem.ph !== 'burn')) this.msg(say[0], say[1] + (r.watch ? '' : ' · B: watch it'), 1.8); }
   },
@@ -1343,9 +1363,10 @@ const Game = {
     // the referee
     let res = M.type === 'free' ? (c.broke || c.crashed ? { fail: c.broke || c.crashed } : (c.landed && c.flown && c.touch ? { free: true, landed: true } : null)) : judge(c, M, r.mem);
     if (M.back && M.type !== 'free' && !(res && res.fail)) {
-      if (r.b && r.b.result && !r.b.result.ok) res = { fail: r.b.result.why };
-      else if (res && res.done && !(r.b && r.b.result)) { if (!r.said.waitB) { r.said.waitB = true; this.msg('In orbit', r.b ? 'Now the booster has to land: B to watch it' : '', 2.5); } res = null; }
-      else if (res && res.done && !r.b) res = { fail: 'The booster was dropped without fuel to fly home' };
+      const must = M.back === true;   // on the normal missions the booster landing is a bonus: losing it does not fail the mission
+      if (must && r.b && r.b.result && !r.b.result.ok) res = { fail: r.b.result.why };
+      else if (res && res.done && !(r.b && r.b.result)) { if (!r.said.waitB) { r.said.waitB = true; this.msg('In orbit', r.b ? (M.back === true ? 'Now the booster has to land' : 'Waiting for the booster to land') + ': B to watch it' : '', 2.5); } res = null; }
+      else if (must && res && res.done && !r.b) res = { fail: 'The booster was dropped without fuel to fly home' };
     }
     if (c.broke && !c.crashed) { c.crashed = c.broke; this.boom(c); }
     if (res) { r.done = res; r.endT = 0; r.warp = 0;
@@ -1473,7 +1494,7 @@ const Game = {
         '<span>Air push</span><b' + (c.q > 30e3 ? ' class="hot"' : '') + '>' + (c.q / 1000).toFixed(1) + ' kPa</b><span>G</span><b>' + c.g.toFixed(1) + '</b>';
       // the goals
       const goals = this.goals(r);
-      if (M.back) { const b = r.b, B = BACK[M.rocket], what = B.tgt === 'tower' ? 'Catch the booster at the tower' : 'Land the booster';
+      if (M.back) { const b = r.b, B = BACK[M.rocket], what = (B.tgt === 'tower' ? 'Catch the booster at the tower' : M.back === 'ship' ? 'Land the booster on the ship' : 'Land the booster') + (M.back === true ? '' : ' (bonus)');
         if (!b) goals.push([what, 'still on', false]);
         else if (b.result) goals.push([what, b.result.ok ? fmtN(b.result.off) + ' m' : 'lost', b.result.ok]);
         else { const Lb = local(b); goals.push([what, fmtAlt(Math.max(0, alt(b))) + ' up · ' + fmtAlt(Math.abs(Lb.d - b.target)) + ' away', false]); } }
@@ -1579,6 +1600,8 @@ const Game = {
     const stars = ok ? 1 + (assist !== 'auto' ? 1 : 0) + (assist === 'manual' && quality ? 1 : 0) : 0;
     let pay = 0, first = false;
     if (ok && !r.free && !ROCKETS[M.rocket].fun) { first = !Cr.best(M.id); pay = Math.round(M.pay * PAYK[assist] * (first ? 1.25 : 1) * (stars === 3 ? 1.2 : 1)); Cr.add(pay); Cr.addXp(pay); Cr.setBest(M.id, { stars, score: pay }); }
+    let bonus = 0;   // extra credits for bringing the booster back on a mission where that is not a goal
+    if (ok && !r.free && M.back && M.back !== true && r.b && r.b.result && r.b.result.ok) { bonus = Math.round(M.pay * .5 * PAYK[assist]); Cr.add(bonus); Cr.addXp(bonus); }
     $('res').hidden = false; $('touchR').hidden = true;
     $('rH').textContent = r.free ? (res.fail ? 'Flight over' : 'Flight complete') : ok ? 'Mission complete' : 'Mission failed';
     $('rS').textContent = r.free ? c.R.name : M.name + ' · ' + c.R.name;
@@ -1590,7 +1613,7 @@ const Game = {
     if (r.b) rows.push(['Booster', r.b.result ? (r.b.result.ok ? (r.b.caught ? 'Caught by the tower, ' : 'Landed, ') + fmtN(r.b.result.off) + ' m from the middle' : r.b.result.why) : 'Still flying']);
     rows.push(['Fuel left', Math.round(fuelLeft / Math.max(1, fuelAll) * 100) + '%'], ['Assist', ASSIST_NAME[assist]]);
     $('rT').innerHTML = rows.map((q) => '<span>' + q[0] + '</span><b>' + q[1] + '</b>').join('');
-    $('rE').innerHTML = ok && !r.free ? (pay ? '+' + fmtN(pay) + ' credits' + (first ? ' (first time bonus)' : '') : ROCKETS[M.rocket].fun ? 'The Erika rocket flies for fun: no prize' : '') + '<small>' + (stars < 3 ? (assist === 'auto' ? 'Fly it without the autopilot for more stars.' : assist === 'steer' ? 'Fly it on Manual for the third star.' : M.type === 'space' ? 'Third star: keep it within 10° of straight up.' : (M.type === 'orbit' || M.type === 'gto' || M.type === 'tli') ? 'Third star: get there with 5% of the fuel left.' : 'Third star: touch down under 2.5 m/s, right on the target.') : 'A perfect flight.') + '</small>' : r.free ? '' : '<small>' + (res.fail || '') + '</small>';
+    $('rE').innerHTML = ok && !r.free ? (pay ? '+' + fmtN(pay + bonus) + ' credits' + (first ? ' (first time bonus)' : '') + (bonus ? '<small>' + fmtN(bonus) + ' of them for landing the booster</small>' : '') : ROCKETS[M.rocket].fun ? 'The Erika rocket flies for fun: no prize' : '') + '<small>' + (stars < 3 ? (assist === 'auto' ? 'Fly it without the autopilot for more stars.' : assist === 'steer' ? 'Fly it on Manual for the third star.' : M.type === 'space' ? 'Third star: keep it within 10° of straight up.' : (M.type === 'orbit' || M.type === 'gto' || M.type === 'tli') ? 'Third star: get there with 5% of the fuel left.' : 'Third star: touch down under 2.5 m/s, right on the target.') : 'A perfect flight.') + '</small>' : r.free ? '' : '<small>' + (res.fail || '') + '</small>';
     const next = ok && !r.free ? MISSIONS[MISSIONS.indexOf(M) + 1] : null, rk = Cr.rank();
     $('rB').innerHTML = (next && rk.i >= next.rank ? '<button class="btn" type="button" id="rNext">Next mission</button>' : '') + '<button class="btn' + (next && rk.i >= next.rank ? ' ghost' : '') + '" type="button" id="rAgain">' + (ok ? 'Fly again' : 'Try again') + '</button><button class="btn ghost" type="button" id="rMenu">Menu</button>';
     if ($('rNext')) $('rNext').onclick = () => { this.cfg.mission = next.id; this.saveCfg(); this.start(false); };
