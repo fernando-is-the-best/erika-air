@@ -149,7 +149,7 @@ select option { background: #11151c }
 <div id="hud" hidden>
   <div class="hp" id="tNext"><div class="k">Next stop</div><div class="n" id="hStn">-</div><div class="d" id="hStnD"></div></div>
   <div class="hp" id="tLim"><div class="sign" id="hLimS">80</div><div class="nx" id="hLimN"></div><div class="sig" id="hSig" title="Next signal"><i></i><i></i><i></i></div></div>
-  <div class="hp" id="tClock"><div class="c" id="hClk">00:00:00</div><div class="s" id="hScore"></div></div>
+  <div class="hp" id="tClock"><div class="c" id="hClk">00:00:00</div><div class="s" id="hScore"></div><div class="s" id="hPax"></div></div>
   <canvas class="hp" id="tSpeed" width="480" height="480"></canvas>
   <div class="hp" id="tLever"></div>
   <canvas class="hp" id="tLine" width="920" height="236"></canvas>
@@ -281,6 +281,9 @@ const TRAINS = {
 const TRAIN_ORDER = Object.keys(TRAINS);
 // car lengths (m) and whether the car is powered (for the sound) or has a cab
 const CAR = { c37: 18.8, c55: 21, a4: 22, bigboy: 26, bbtender: 15, azA: 26, azB: 26, azR: 26, iceA: 25.8, iceB: 24.8, iceR: 25.8, e320A: 25, e320B: 24.2, e320R: 25, tgvP: 22.2, tgvR: 22.2, tank: 9.5, dmu: 23, ddA: 27, ddB: 27, ddR: 27, c92: 21.3, elLoco6: 19.3, n700A: 27, n700B: 25, n700R: 27, crA: 27, crB: 25, crR: 27, pendoA: 24, pendoB: 24, pendoR: 24, l0A: 28, l0B: 24.3, l0R: 28, shunter: 9, tramA: 11, tramB: 9, tramC: 11, emuA: 20, emuB: 20, emuR: 20, metroA: 18, metroB: 18, metroR: 18, steam: 22, tender: 12, coach: 23, frLoco: 22, wagon: 16, hstP: 18, hstR: 18, elLoco: 19, dvt: 18, bulletA: 26, bulletB: 25, bulletR: 26, magA: 28, magB: 25, magR: 28 };
+// passengers: which cars carry them, how many fit, and what each one pays
+const NOPAX = /^(shunter|tank|steam|tender|frLoco|wagon|hstP|hstR|elLoco|elLoco6|dvt|c92|c37|c55|a4|bigboy|bbtender|tgvP|tgvR)$/, PAX_MAX = 70, FARE = 3;
+const PAXG = {}; function paxGeo() { if (!PAXG.body) { PAXG.body = new THREE.CylinderGeometry(.22, .25, 1.15, 6); PAXG.head = new THREE.SphereGeometry(.17, 8, 6); PAXG.mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); PAXG.headMat = new THREE.MeshLambertMaterial({ color: 0xe0b896 }); } return PAXG; }
 function spec(id) {
   const T = Object.assign({ id }, TRAINS[id] || TRAINS.shunter);
   T.L = T.cars.reduce((a, c) => a + CAR[c] + .8, 0); const v = T.vmax / KMH;
@@ -553,11 +556,11 @@ const World = {
         // name boards
         for (let s = sA + 20; s < sB; s += 45) { if (s < P[i0].s || s > P[i1].s) continue; const p = trackPos(Ln, s, sd * (TRACK_OFF + 6.4)), board = new THREE.Mesh(new THREE.PlaneGeometry(4.2, .8), new THREE.MeshBasicMaterial({ map: stationTex(st.name), side: THREE.DoubleSide }));
           board.position.set(p.x, p.y + 3.1, p.z); board.rotation.y = -p.h; g.add(board); }
-        // people
-        const np = Math.round(Ln.D.plat / 8), body = new THREE.CylinderGeometry(.22, .25, 1.15, 6), im = new THREE.InstancedMesh(body, new THREE.MeshLambertMaterial({ color: 0xffffff }), np), mx = new THREE.Matrix4(), cc = new THREE.Color();
+        // people (on the far platform only: the ones on your platform are real passengers, see Game.paxTick)
+        if (sd < 0) { const np = Math.round(Ln.D.plat / 8), body = new THREE.CylinderGeometry(.22, .25, 1.15, 6), im = new THREE.InstancedMesh(body, new THREE.MeshLambertMaterial({ color: 0xffffff }), np), mx = new THREE.Matrix4(), cc = new THREE.Color();
         for (let n = 0; n < np; n++) { const s = lerp(sA + 12, st.s - 6, r()), p = trackPos(Ln, s, sd * (TRACK_OFF + 3.2 + r() * 3.4)); mx.makeTranslation(p.x, p.y + 1.55, p.z); im.setMatrixAt(n, mx); cc.setHSL(r(), .45, .35 + r() * .25); im.setColorAt(n, cc); }
         im.castShadow = true; g.add(im);
-        const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 8, 6), new THREE.MeshLambertMaterial({ color: 0xe0b896 }), np); for (let n = 0; n < np; n++) { im.getMatrixAt(n, mx); mx.elements[13] += .8; heads.setMatrixAt(n, mx); } g.add(heads);
+        const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(.17, 8, 6), new THREE.MeshLambertMaterial({ color: 0xe0b896 }), np); for (let n = 0; n < np; n++) { im.getMatrixAt(n, mx); mx.elements[13] += .8; heads.setMatrixAt(n, mx); } g.add(heads); }
       }
       // the stop board at the front of the platform, on your side
       if (st.s >= P[i0].s && st.s <= P[i1].s) { const p = trackPos(Ln, st.s, TRACK_OFF + 1.9), post = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 6), M.steel); post.position.set(p.x, p.y + 2.05, p.z); g.add(post);
@@ -993,12 +996,61 @@ const Game = {
     act.appendChild(b);
   },
   loadLine(key, tod) { const Ln = getLine(key); if (World.Ln !== Ln || World.tod !== tod) { this.dropTrains(); World.build(Ln, tod); } this.Ln = Ln; },
-  dropTrains() { for (const c of (this.cars || [])) if (c.parent) c.parent.remove(c); this.cars = null; for (const a of (this.ai || [])) for (const c of a.cars) if (c.parent) c.parent.remove(c); this.ai = []; },
+  dropTrains() { this.paxClear(); for (const c of (this.cars || [])) if (c.parent) c.parent.remove(c); this.cars = null; for (const a of (this.ai || [])) for (const c of a.cars) if (c.parent) c.parent.remove(c); this.ai = []; },
   fillWorld(s) { for (let n = 0; n < 12; n++) World.update(s); },
   preview() {   // the menu: the chosen train parked at its first station, the camera slowly circling it
     const c = this.cfg, key = this.tab === 'career' ? c.line : c.line, tid = this.tab === 'depot' ? this.dSel : c.train;
     this.loadLine(key, c.tod);
     if (this._pv !== key + tid + c.from + c.tod) { this.dropTrains(); this._pv = key + tid + c.from + c.tod; const T = spec(tid); this.cars = makeTrain(T); this.cars.forEach((m) => R3.world.add(m)); this.pvS = this.Ln.stations[c.from].s; this.pvT = T; this.fillWorld(this.pvS); placeTrain(this.cars, this.Ln, this.pvS, TRACK_OFF, 1); }
+  },
+  // ---------------------------------------------------------------- passengers: people wait on your platform, and when you open the doors
+  // some get off and walk away and the ones waiting walk to the nearest door and get on. Each one pays a fare; rough driving makes them grumpy
+  mood(d) { const R = this.run; if (R && R.paxOn) R.happy = clamp(R.happy + d, 0, 100); },
+  paxClear() { for (const k in (this.crowds || {})) this.crowdDrop(k); this.crowds = {}; },
+  crowdDrop(k) { const C = this.crowds[k]; if (!C) return; R3.world.remove(C.body); R3.world.remove(C.head); delete this.crowds[k]; },
+  crowdMake(n) {
+    const Ln = this.Ln, st = Ln.stations[n], plat = Ln.D.plat, city = Ln.D.terrain === 'city', G = paxGeo(), cc = new THREE.Color();
+    const cnt = Math.round((city ? 14 : 7) + Math.random() * (city ? 20 : 15)), people = [];
+    for (let q = 0; q < cnt; q++) people.push({ s: lerp(st.s - plat + 12, st.s - 6, Math.random()), off: TRACK_OFF + 3.2 + Math.random() * 3.4, mode: 'wait', ph: Math.random() * 6 });
+    const body = new THREE.InstancedMesh(G.body, G.mat, PAX_MAX), head = new THREE.InstancedMesh(G.head, G.headMat, PAX_MAX);
+    for (let q = 0; q < PAX_MAX; q++) { cc.setHSL(Math.random(), .45, .35 + Math.random() * .25); body.setColorAt(q, cc); }
+    body.castShadow = true; body.frustumCulled = head.frustumCulled = false; R3.world.add(body); R3.world.add(head);
+    const C = { n, st, people, body, head }; this.crowds[n] = C; this.crowdDraw(C); return C;
+  },
+  crowdDraw(C) {
+    const Ln = this.Ln, mx = this._pm || (this._pm = new THREE.Matrix4()), zero = this._pz || (this._pz = new THREE.Matrix4().makeScale(0, 0, 0));
+    C.people.forEach((q, i) => { if (i >= PAX_MAX) return;
+      if (q.mode === 'gone' || (q.hide && q.delay > 0)) { C.body.setMatrixAt(i, zero); C.head.setMatrixAt(i, zero); return; }
+      const p = trackPos(Ln, q.s, q.off), bob = q.mode === 'walk' && !(q.delay > 0) ? Math.abs(Math.sin(q.ph)) * .07 : 0;
+      mx.makeTranslation(p.x, p.y + 1.55 + bob, p.z); C.body.setMatrixAt(i, mx); mx.elements[13] += .8; C.head.setMatrixAt(i, mx); });
+    const n = Math.min(PAX_MAX, C.people.length); C.body.count = C.head.count = n; C.body.visible = C.head.visible = n > 0;   // an instanced mesh with no instances breaks the renderer
+    C.body.instanceMatrix.needsUpdate = C.head.instanceMatrix.needsUpdate = true;
+  },
+  paxTick(dt) {
+    const Ln = this.Ln; if (!Ln) return; this.crowds = this.crowds || {}; const R = this.run, want = {};
+    if (R && this.tr) { for (let n = 0; n < Ln.stations.length; n++) { if (n === R.a && !R.free) continue; const d = Ln.stations[n].s - this.tr.s; if (d > -400 && d < 1800) want[n] = 1; } }
+    else if (this.pvS != null) Ln.stations.forEach((st, n) => { if (st.s === this.pvS) want[n] = 1; });
+    for (const k in this.crowds) if (!want[k]) this.crowdDrop(k);
+    for (const k in want) if (!this.crowds[k]) this.crowdMake(+k);
+    for (const k in this.crowds) { const C = this.crowds[k]; let moved = false;
+      for (const q of C.people) { if (q.mode !== 'walk') continue; moved = true; if (q.delay > 0) { q.delay -= dt; continue; }
+        const ds = q.ts - q.s, dof = q.toff - q.off, d = Math.hypot(ds, dof), st = q.v * dt; q.ph += dt * 7;
+        if (d <= st) { q.s = q.ts; q.off = q.toff; q.mode = q.after; } else { q.s += ds / d * st; q.off += dof / d * st; } }
+      if (moved || !C.drawn) { C.drawn = true; this.crowdDraw(C); } }
+  },
+  doorSpots() { const out = []; let f = this.tr.s; for (const car of this.cars) { const L = car.userData.len; if (!NOPAX.test(car.userData.type)) out.push(f - L * .25, f - L * .75); f -= L + .8; } return out; },
+  paxDoors() {   // the doors just opened: returns a few words for the message
+    const R = this.run; if (!R.paxOn) return ''; const n = R.ns, C = this.crowds[n] || this.crowdMake(n), doors = this.doorSpots(), last = n >= R.b;
+    const offN = last ? R.pax : Math.round(R.pax * (.15 + Math.random() * .3)), wait = C.people.filter((q) => q.mode === 'wait'), onN = last ? 0 : Math.min(R.cap - (R.pax - offN), wait.length);
+    const near = (s) => doors.reduce((b, d) => Math.abs(d - s) < Math.abs(b - s) ? d : b, doors[0]);
+    // getting off: they step out of the doors and walk to the back of the platform
+    const showOff = Math.min(offN, PAX_MAX - C.people.length, 28);
+    for (let q = 0; q < showOff; q++) { const d = doors[q % doors.length]; C.people.push({ s: d + (Math.random() - .5), off: TRACK_OFF + 1.7, mode: 'walk', hide: true, delay: .5 + Math.random() * 1.5 + Math.floor(q / doors.length) * .8, ts: d + (Math.random() - .5) * 16, toff: TRACK_OFF + 6 + Math.random() * 1.2, v: 1.2 + Math.random() * .4, after: 'gone', ph: Math.random() * 6 }); }
+    // getting on: the people nearest a door go first
+    wait.sort((x, y) => Math.abs(near(x.s) - x.s) - Math.abs(near(y.s) - y.s)).slice(0, onN).forEach((q, k) => { const d = near(q.s) + (Math.random() - .5) * .6, dist = Math.hypot(d - q.s, q.off - TRACK_OFF - 1.5);
+      Object.assign(q, { mode: 'walk', delay: 2.2 + Math.random() * 1.5 + (k % 6) * .25, ts: d, toff: TRACK_OFF + 1.5, v: Math.max(1.3, dist / 8), after: 'gone' }); });
+    R.pax = R.pax - offN + onN; R.carried += onN;
+    return '<br>' + (offN ? offN + ' off' : '') + (offN && onN ? ', ' : '') + (onN ? onN + ' on' : '') + (last ? ': everyone off' : '') + (onN < wait.length ? ' (train full!)' : '');
   },
   // ---------------------------------------------------------------- a run
   start(sv) {
@@ -1009,6 +1061,7 @@ const Game = {
     const Ln = this.Ln, T = spec(tid), st0 = Ln.stations[a], r = rng((Date.now() & 0xffff) + 7);
     this.run = { sv, T, a, b, free, ns: a + 1, t: 0, clock0: TOD_CLOCK[tod] + (sv ? 0 : Math.floor(r() * 600)), booked: bookTimes(Ln, T, a, b), log: [], points: 0, speedT: 0, harsh: 0, eb: 0, overCool: 0, harshCool: 0,
       state: 'ready', readyT: 4, departOK: {}, arrived: null, dwell: 0, msgs: {}, maxPts: (b - a) * 200, dist0: st0.s, tod };
+    { const R = this.run, seats = T.cars.reduce((a, c) => a + (NOPAX.test(c) ? 0 : /^dd|tgv/.test(c) ? 140 : 80), 0); R.cap = seats; R.paxOn = seats > 0 && !free; R.pax = R.paxOn ? Math.round(seats * (.08 + r() * .12)) : 0; R.carried = R.pax; R.happy = 100; R.left = 0; }
     this.tr = { s: st0.s, v: 0, notch: -7, trac: 0, brk: T.brake, doors: false, acc: 0 };
     // some block signals are held at red for traffic ahead (not on the high-speed lines, where trains run on cab signalling)
     this.sig = Ln.sigs.map((g) => ({ held: Ln.D.line <= 200 && !g.start && g.s > st0.s + 1400 && g.s < Ln.stations[b].s - 600 && r() < .22, cleared: false, clearAt: null }));
@@ -1040,7 +1093,7 @@ const Game = {
       const P = this.tr, T = R.T;
       if (inp.horn !== this._horn) { this._horn = inp.horn; Snd.horn(inp.horn, T); }
       // the handle
-      if (inp.eb) { if (P.notch !== -8) { P.notch = -8; R.eb++; Snd.burst(3000, .6, .9, .25, 'highpass'); } }
+      if (inp.eb) { if (P.notch !== -8) { if (P.v > 1) this.mood(-10); P.notch = -8; R.eb++; Snd.burst(3000, .6, .9, .25, 'highpass'); } }
       else if (inp.up) { if (P.notch === -8) P.notch = -7; else if (P.doors && P.notch >= 0) this.note('doors', 'Doors open', 'Wait for them to close', 1.5); else P.notch = Math.min(5, P.notch + 1); }
       else if (inp.down) { const was = P.notch; P.notch = Math.max(-7, P.notch === -8 ? -8 : P.notch - 1); if (P.notch < 0 && P.notch < was) Snd.burst(2600, .8, .35, .06, 'highpass'); }
       if (inp.doors || this._doorsClick) this.doors(); this._doorsClick = false;
@@ -1052,6 +1105,7 @@ const Game = {
       if (P.s > this.nextAI && this.ai.length < 2) this.spawnAI();
       for (const a of this.ai) a.s -= a.v * dt; this.ai = this.ai.filter((a) => { if (a.s < P.s - 900 || a.s < 30) { a.cars.forEach((m) => m.parent && m.parent.remove(m)); return false; } return true; });
     }
+    if (!this.paused) this.paxTick(dt);
     this.render(dt, live);
   },
   step(h) {
@@ -1072,7 +1126,7 @@ const Game = {
     const lim = limUnder(Ln, P.s, T.L, T), over = kmh - Math.min(lim, T.vmax + 2);
     if (over > 3) { R.speedT += dt; R.points -= (over > 20 ? 18 : 5) * dt; this.note('over', 'Overspeed', 'The limit is ' + lim + ' km/h', 1.4); }
     // comfort: hard braking that is not an emergency
-    R.harshCool -= dt; if (P.notch !== -8 && -P.acc > 1.45 && P.v > 1 && R.harshCool <= 0) { R.harsh++; R.points -= 20; R.harshCool = 4; this.note('harsh', 'Harsh braking', 'Your passengers fell over', 1.6); }
+    R.harshCool -= dt; if (P.notch !== -8 && -P.acc > 1.45 && P.v > 1 && R.harshCool <= 0) { R.harsh++; R.points -= 20; this.mood(-6); R.harshCool = 4; this.note('harsh', 'Harsh braking', 'Your passengers fell over', 1.6); }
     // held signals clear a little after you come near them
     const seen = Math.max(1600, (Math.min(T.vmax, Ln.D.line) / KMH) ** 2 / (2 * T.brake * .7) * 1.2);   // a held signal clears a little after you could first have started braking for it
     for (let i = 0; i < Ln.sigs.length; i++) { const g = Ln.sigs[i], S = this.sig[i]; if (!S.held || S.cleared) continue; const d = g.s - P.s; if (d < 0 || d > seen) continue;
@@ -1083,7 +1137,7 @@ const Game = {
     if (R.state === 'run') {
       if (P.v < .05 && Math.abs(err) <= win && P.notch <= 0) { R.state = 'plat'; R.arrived = R.t; $('tDoors').hidden = false; $('hDoorTxt').textContent = 'Stopped at ' + st.name; $('bDoors').textContent = 'Open doors'; this.note('plat', st.name, 'Press Enter (or Open doors) to open the doors', 2.5); }
       else if (P.v < .05 && err < -win && err > -Ln.D.plat - 40) this.note('short', 'Move up to the stop board', Math.round(-err) + ' m to go', 2);
-      else if (err > win && (P.v < .05 || err > 80)) { R.log.push({ n: R.ns, name: st.name, missed: true, pts: -150 }); R.points -= 150; this.msg('Missed stop', 'You ran past ' + st.name, 3); R.departOK[R.ns] = true; R.ns++; if (R.ns > R.b) this.finish(); }
+      else if (err > win && (P.v < .05 || err > 80)) { R.log.push({ n: R.ns, name: st.name, missed: true, pts: -150 }); R.points -= 150; this.mood(-15); { const C = this.crowds && this.crowds[R.ns], k = C ? C.people.filter((q) => q.mode === 'wait').length : 0; if (R.paxOn) R.left += k; this.msg('Missed stop', 'You ran past ' + st.name + (R.paxOn && k ? ': ' + k + ' people were left behind' : ''), 3); } R.departOK[R.ns] = true; R.ns++; if (R.ns > R.b) this.finish(); }
       else if (err > -2500 && err < -1400 && !R.msgs['ann' + R.ns]) { R.msgs['ann' + R.ns] = R.t; Snd.say('The next station is ' + st.name + '.'); }
     }
     if (R.state === 'dwell') { R.dwell -= dt; $('hDoorTxt').textContent = 'Doors open: ' + Math.ceil(R.dwell) + ' s'; if (R.dwell <= 0) { P.doors = false; Snd.chime(); $('tDoors').hidden = true; R.departOK[R.ns] = true;
@@ -1095,7 +1149,8 @@ const Game = {
     const acc = Math.max(0, Math.round(100 - Math.abs(err) * (T.short ? 18 : T.freight ? 4 : 9))), punct = Math.abs(late) <= 30 ? 100 : late < -30 ? 60 : Math.max(-150, Math.round(100 - (late - 30) * 1.5));
     R.points += acc + punct; R.log.push({ n: R.ns, name: st.name, err, late, arr: R.arrived, book: R.booked[R.ns - R.a], pts: acc + punct });
     P.doors = true; R.state = 'dwell'; R.dwell = T.short ? 12 : T.freight ? 10 : 16; Snd.chime(); $('bDoors').textContent = 'Doors open';
-    this.msg(Math.abs(err) < 1 ? 'Perfect stop' : Math.abs(err).toFixed(1) + ' m ' + (err > 0 ? 'past' : 'short of') + ' the mark', (Math.abs(late) <= 30 ? 'On time' : late > 0 ? Math.round(late) + ' s late' : Math.round(-late) + ' s early') + ' · +' + (acc + punct) + ' points', 3);
+    if (late > 60) this.mood(-4); const px = this.paxDoors();
+    this.msg(Math.abs(err) < 1 ? 'Perfect stop' : Math.abs(err).toFixed(1) + ' m ' + (err > 0 ? 'past' : 'short of') + ' the mark', (Math.abs(late) <= 30 ? 'On time' : late > 0 ? Math.round(late) + ' s late' : Math.round(-late) + ' s early') + ' · +' + (acc + punct) + ' points' + px, 3);
     if (R.ns < R.b) Snd.say(st.name + '. This train is for ' + Ln.stations[R.b].name + '.'); else Snd.say(st.name + '. This train terminates here. All change please.');
   },
   spawnAI() {
@@ -1120,6 +1175,7 @@ const Game = {
     let cr = 0, xp = 0; const dist = (this.tr.s - R.dist0) / 1000;
     if (!failed) { if (sv) { cr = sv.fun ? 0 : Math.round(sv.pay * (.35 + .65 * ratio) * (grade === 'S' ? 1.25 : 1)); xp = Math.round(pts / 2); }
       else if (R.free) { cr = T.fun ? 0 : Math.round(dist * 12); xp = Math.round(dist * 2); } else { cr = T.fun ? 0 : Math.round(pts * (.5 + T.rank * .35)); xp = Math.round(pts / 6); } }
+    const fares = !failed && R.paxOn && !T.fun ? Math.round(R.carried * FARE * R.happy / 100) : 0; cr += fares;
     const rk0 = Cr.rank().i; if (cr) Cr.add(cr); if (xp) Cr.addXp(xp); if (sv && !failed) Cr.setBest(sv.id, { grade, points: pts }); const rk1 = Cr.rank();
     $('rH').textContent = failed ? R.failed : R.free ? 'Free drive' : 'Service complete';
     $('rS').textContent = (sv ? sv.name + ' · ' : '') + Ln.D.name + ' · ' + T.name + ' · ' + dist.toFixed(1) + ' km';
@@ -1128,8 +1184,9 @@ const Game = {
     if (failed) el.innerHTML = '<span></span><span>' + (R.failSub || '') + '</span><span></span>';
     else if (R.free) el.innerHTML = '<b>Distance</b><span>' + dist.toFixed(1) + ' km</span><span></span><b>Time</b><span>' + fmtClock(R.t).slice(3) + '</span><span></span><b>Over the limit</b><span>' + Math.round(R.speedT) + ' s</span><span></span>';
     else el.innerHTML = '<span>Station</span><span>Stop · time</span><span>Points</span>' + R.log.map((l) => '<b>' + l.name + '</b><span>' + (l.missed ? 'missed' : (Math.abs(l.err) < .95 ? 'on the mark' : Math.abs(l.err).toFixed(1) + ' m ' + (l.err > 0 ? 'past' : 'short')) + ' · ' + (Math.abs(l.late) <= 30 ? 'on time' : l.late > 0 ? Math.round(l.late) + ' s late' : Math.round(-l.late) + ' s early')) + '</span><span>' + (l.pts > 0 ? '+' : '') + l.pts + '</span>').join('')
-      + (R.speedT > 1 ? '<b>Over the limit</b><span>' + Math.round(R.speedT) + ' s</span><span>&minus;</span>' : '') + (R.harsh ? '<b>Harsh braking</b><span>' + R.harsh + '&times;</span><span>' + (-20 * R.harsh) + '</span>' : '') + '<b>Total</b><span></span><span><b>' + fmtN(pts) + '</b></span>';
-    let html = cr ? '+' + fmtN(cr) + ' credits' : failed ? 'No pay for this run' : T.fun ? 'The Erika Express runs for fun' : 'No pay this time'; if (xp) html += ' &middot; +' + fmtN(xp) + ' grade points';
+      + (R.speedT > 1 ? '<b>Over the limit</b><span>' + Math.round(R.speedT) + ' s</span><span>&minus;</span>' : '') + (R.harsh ? '<b>Harsh braking</b><span>' + R.harsh + '&times;</span><span>' + (-20 * R.harsh) + '</span>' : '')
+      + (R.paxOn ? '<b>Passengers</b><span>' + R.carried + ' carried &middot; ' + R.happy + '% happy' + (R.left ? ' &middot; ' + R.left + ' left behind' : '') + '</span><span></span>' : '') + '<b>Total</b><span></span><span><b>' + fmtN(pts) + '</b></span>';
+    let html = cr ? '+' + fmtN(cr) + ' credits' : failed ? 'No pay for this run' : T.fun ? 'The Erika Express runs for fun' : 'No pay this time'; if (xp) html += ' &middot; +' + fmtN(xp) + ' grade points'; if (fares) html += '<small>' + fmtN(fares) + ' of the credits are fares from ' + R.carried + ' passengers</small>';
     if (rk1.i > rk0) html += '<small style="color:#46d98a">Promoted: ' + rk1.name + '! New trains and services are open.</small>';
     html += '<small>You have ' + fmtN(Cr.credits()) + ' credits</small>'; $('rE').innerHTML = html;
     const B = $('rB'); B.innerHTML = ''; const btn = (t, f, ghost) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; B.appendChild(b); };
@@ -1211,6 +1268,7 @@ const Game = {
         $('hStnD').innerHTML = '<b>' + dl + '</b>' + (dl ? ' &middot; ' : '') + 'due ' + fmtHM(R.clock0 + eta) + (R.state === 'run' && d > 0 ? ' &middot; <span class="' + (late > 30 ? 'late' : 'ontime') + '">' + (late > 30 ? Math.round(late / 60 * 10) / 10 + ' min late' : 'on time') + '</span>' : ''); }
       else { $('hStn').textContent = R.free ? Ln.stations[R.b].name : 'Terminus'; $('hStnD').innerHTML = R.free ? '<b>' + fmtDist(Ln.stations[R.b].s - P.s) + '</b> &middot; free drive' : ''; }
       $('hClk').textContent = fmtClock(R.clock0 + R.t); $('hScore').innerHTML = R.free ? fmtDist(P.s - R.dist0) + ' driven' : 'Score <b>' + fmtN(Math.max(0, R.points)) + '</b>';
+      $('hPax').innerHTML = R.paxOn ? 'Passengers <b>' + R.pax + '</b> &middot; ' + (R.happy >= 80 ? 'happy' : R.happy >= 50 ? 'grumpy' : 'angry') + ' <b>' + R.happy + '%</b>' : '';
       // limits ahead and the next signal
       $('hLimS').textContent = lim; $('hLimS').style.borderColor = kmh > lim + 3 ? '#ff2a2a' : '#d8262e'; $('hLimS').style.background = kmh > lim + 3 && (R.t * 4 | 0) % 2 ? '#ffd2d2' : '#fff';
       let nx = null; for (const z of Ln.zones) if (z.s > P.s && z.s - P.s < 4000 && z.v !== lim) { nx = z; break; }
