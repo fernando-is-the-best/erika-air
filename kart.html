@@ -150,7 +150,7 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
     </div>
   </div>
 </section>
-<div class="ov" id="pause" hidden><div class="card"><h1 style="font-size:36px">Paused</h1><div class="btns"><button class="btn" id="pRes" type="button">Resume</button><button class="btn ghost" id="pRe" type="button">Restart</button><button class="btn ghost" id="pQuit" type="button">Menu</button></div></div></div>
+<div class="ov" id="pause" hidden><div class="card"><h1 style="font-size:36px">Paused</h1><div class="btns"><button class="btn" id="pRes" type="button">Resume</button><button class="btn ghost" id="pRp" type="button">Replay</button><button class="btn ghost" id="pRe" type="button">Restart</button><button class="btn ghost" id="pQuit" type="button">Menu</button></div></div></div>
 <div class="ov" id="res" hidden><div class="card"><h1 style="font-size:36px" id="rH">Results</h1><div class="sub" id="rS"></div><table id="rT"></table><div class="earn" id="rE"></div><div class="btns" id="rB"></div></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -158,6 +158,7 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
 <script src="firebase-config.js"></script>
 <script>window.ERIKA_GAME = 'kart';   // Erika Karts needs a karts code</script>
 <script src="gate.js"></script>
+<script src="replay.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 'use strict';
@@ -666,6 +667,7 @@ const Game = {
     document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; store.set('tab', this.tab); this.menu(); }));
     $('mGo').addEventListener('click', () => { Snd.init(); this.ev = null; this.start(); });
     $('bPause').addEventListener('click', () => this.pause(true)); $('bCam').addEventListener('click', () => { this.camMode = (this.camMode + 1) % 3; });
+    $('pRp').addEventListener('click', () => this.watch('pause'));
     $('pRes').addEventListener('click', () => this.pause(false)); $('pRe').addEventListener('click', () => { this.pause(false); this.start(); }); $('pQuit').addEventListener('click', () => { this.pause(false); this.toMenu(); });
     document.querySelectorAll('.msgF').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (window.ErikaAccess && ErikaAccess.message) ErikaAccess.message(); }));
     if (matchMedia('(pointer: coarse)').matches) this.touch = true;
@@ -788,6 +790,7 @@ const Game = {
       k.mesh = makeKart(k.T, me ? 1 + (hashS(kid) % 98) : 2 + RIVALS.indexOf(k.name) * 7 % 97); R3.world.add(k.mesh); this.karts.push(k); if (me) this.player = k;
     }
     clearSkids(); if (this.cock) R3.world.remove(this.cock); this.cock = makeCockpit(this.player.T); this.cock.visible = false; R3.world.add(this.cock);
+    this.rpMake().reset();
     this.tok++; this.clock = 0; this.countT = 3.6; this.mode = 'count'; this.cp = null; this.paused = false;
     $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touch').hidden = !this.touch; this.msg(ev ? ev.name : '', ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name, 2.4);
     R3.lights.forEach((m) => m.color.setHex(0x331010));
@@ -796,8 +799,46 @@ const Game = {
   toMenu() { this.tok++; this.mode = 'menu'; for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh); if (this.cock) { R3.world.remove(this.cock); this.cock = null; } this.karts = []; this.player = null; this.paused = false;
     $('hud').hidden = true; $('touch').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('menu').hidden = false; this.loadTrack(this.cfg.track); this.menu(); if (Snd.ac) Snd.engine(KARTS.rental, 0, 0, 0, false); },
   pause(on) { if (on && (this.mode === 'run' || this.mode === 'count')) { this.paused = true; $('pause').hidden = false; } else if (!on) { this.paused = false; $('pause').hidden = true; } },
+  // ---------------------------------------------------------------- replays (replay.js): every kart 30 times a second; watch from the pause menu or the results
+  rpMake() {
+    if (this.rp || !window.ErikaReplay) return this.rp || { reset() {}, record() {}, can: () => false };
+    const KEYS = ['x', 'z', 'h', 'u', 'v', 'r', 'delta', 'rpm', 'ax', 'slip'], n = KEYS.length;
+    this.rp = ErikaReplay.create({
+      cams: ['Cinematic', 'Chase', 'TV', 'Helicopter', 'Onboard'], accent: '#ff6b3d', angles: Array.from({ length: 24 }, (_, k) => 2 + k * n),
+      capture: () => { const f = []; for (const k of this.karts) for (const key of KEYS) f.push(k[key] || 0); return f; },
+      apply: (f) => this.karts.forEach((k, i) => { if (f.length >= (i + 1) * n) KEYS.forEach((key, j) => { k[key] = f[i * n + j]; }); }),
+      camName: (r) => (r.cam === 0 ? 'Cinematic · ' + this.rpView(r) : null),
+      onStart: () => { $('hud').hidden = true; $('touch').hidden = true; $('res').hidden = true; $('pause').hidden = true; this.cp = null; this.rpSpot = null; this.rpHeli = null; },
+      onExit: () => { this.karts.forEach((k, i) => Object.assign(k, this.rpSaved[i])); this.camMode = this.rpSavedCam; this.cp = null;
+        if (this.rpCtx === 'res') $('res').hidden = false; else { $('hud').hidden = false; $('touch').hidden = !this.touch; $('pause').hidden = false; } },
+    });
+    return this.rp;
+  },
+  watch(ctx) {
+    const rp = this.rp; if (!rp || !rp.can()) return;
+    this.rpCtx = ctx; this.rpSaved = this.karts.map((k) => ({ x: k.x, z: k.z, h: k.h, u: k.u, v: k.v, r: k.r, delta: k.delta, rpm: k.rpm, ax: k.ax, slip: k.slip, idx: k.idx, d: k.d })); this.rpSavedCam = this.camMode;
+    const me = this.player, last = ctx === 'res' && me && me.laps.length ? me.laps[me.laps.length - 1] + 5 + (rp.end - (me.done || rp.end)) : 30;   // results: your last lap; pause: the last 30 s
+    rp.play(last);
+  },
+  // the cinematic camera cuts between the others
+  rpView(r) { if (r.cam) return r.cams[r.cam]; const seq = [['TV', 8], ['Chase', 5], ['Helicopter', 6], ['TV', 8], ['Onboard', 4]]; let t = r.camT % 31; for (const [v, d] of seq) { if (t < d) return v; t -= d; } return 'TV'; },
+  rpCam(cam, dt) {
+    const me = this.player, T = this.T, view = this.rpView(this.rp);
+    if (view === 'TV') {   // trackside cameras on poles, every ~70 m, alternating sides: the nearest one ahead films you as you go by
+      me.idx = locate(T, me.x, me.z, me.idx).i;
+      const N = T.N, step = Math.round(70 / DS), ahead = (i) => ((i - me.idx) % N + N) % N;
+      if (this.rpSpot == null || ahead(this.rpSpot) > N - Math.round(30 / DS) || ahead(this.rpSpot) * DS > 160) { let i = Math.ceil(me.idx / step) * step; if (ahead(i) * DS < 12) i += step; this.rpSpot = i % N; }
+      const i = this.rpSpot, p = T.P[i], sd = (i / step) % 2 ? 1 : -1, off = HW + GRASS + 2, x = p.x + p.rx * off * sd, z = p.z + p.rz * off * sd, d = Math.hypot(x - me.x, z - me.z);
+      cam.position.set(x, 4.5, z); cam.lookAt(me.x, .5, me.z); cam.fov = clamp(2 * Math.atan(5 / Math.max(d, 1)) * 57.3, 10, 60);
+    } else if (view === 'Helicopter') {
+      const w = [me.x - Math.cos(me.h) * 22 + Math.sin(me.h) * 12, 24, me.z - Math.sin(me.h) * 22 - Math.cos(me.h) * 12], H = this.rpHeli || (this.rpHeli = w.slice());
+      for (let k = 0; k < 3; k++) H[k] += (w[k] - H[k]) * Math.min(1, dt * 2); cam.position.set(H[0], H[1], H[2]); cam.lookAt(me.x, .5, me.z); cam.fov = 40;
+    }
+    cam.updateProjectionMatrix();
+  },
   msg(t, sub, dur) { $('hMsg').innerHTML = t ? t + (sub ? '<small>' + sub + '</small>' : '') : ''; this.msgT = dur || 0; },
   frame(dt) {
+    if (this.rp && this.rp.on) { this.rp.step(dt); this.camMode = this.rpView(this.rp) === 'Onboard' ? 2 : 0; this.render(dt, { thr: 0 }); return; }   // watching a replay
     const inp = this._testInp ? Object.assign({ steer: 0, thr: 0, brk: 0, analog: false, pause: false, cam: false, mute: false, restart: false }, this._testInp) : Input.read();   // _testInp: automated tests drive the kart
     if (inp.mute) Snd.toggle();
     if (inp.pause && this.mode !== 'menu' && $('res').hidden) this.pause(!this.paused);
@@ -827,6 +868,7 @@ const Game = {
         }
         if (go) for (let i = 0; i < this.karts.length; i++) for (let j = i + 1; j < this.karts.length; j++) collide(this.karts[i], this.karts[j]);
       }
+      if (go && this.rp) this.rp.record(dt);
     }
     // rivals a long way behind you push a little harder, a long way ahead ease off (only a little: they are racers, not a rubber band)
     if (this.player && this.mode === 'run' && run) for (const k of this.karts) if (k.ai) { const gap = (this.player.prog - k.prog) * DS; k.skill = clamp(k.skill + (clamp(gap / 600, -.025, .03) + run.diff - k.skill) * dt * .15, run.diff * .94, run.diff * 1.05); }
@@ -873,6 +915,7 @@ const Game = {
     if (ev) { if (ev.rounds.length > 1 && !champDone) btn('Next round', () => this.start()); else btn('Race again', () => this.start(), ev.rounds.length > 1);
       btn('Career', () => { this.tab = 'career'; this.toMenu(); }, true); btn('Garage', () => { this.tab = 'garage'; this.gSel = run.kid; this.toMenu(); }, true); }
     else { btn('Race again', () => this.start()); btn('Next track', () => { this.cfg.track = TRACK_ORDER[(TRACK_ORDER.indexOf(this.cfg.track) + 1) % TRACK_ORDER.length]; this.saveCfg(); this.start(); }, true); btn('Menu', () => this.toMenu(), true); }
+    if (this.rp && this.rp.can()) btn('▶ Watch replay', () => this.watch('res'), true);
     this.mode = 'res'; $('res').hidden = false;
     if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Karts: ' + (ev ? ev.name + ' ' : '') + ordinal(pos));
   },
@@ -910,6 +953,7 @@ const Game = {
       this.cp = this.cp || { x: tx, z: tz }; const k2 = 1 - Math.exp(-dt * 10); this.cp.x += (tx - this.cp.x) * k2; this.cp.z += (tz - this.cp.z) * k2;
       cam.position.set(this.cp.x, up, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8, me.z + f[1] * 4); }
     cam.fov += ((66 + Math.min(16, au * .32)) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
+    if (this.rp && this.rp.on) this.rpCam(cam, dt);
     R3.sun.position.set(me.x + 220, 300, me.z + 140); R3.sun.target.position.set(me.x, 0, me.z); R3.sky.position.set(cam.position.x, 0, cam.position.z);
     R3.renderer.render(R3.scene, cam);
     // HUD
