@@ -102,6 +102,25 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight: 700 }
 .earn { font: 600 15px var(--ui); color: #ffd36b } .earn small { display: block; color: var(--dim); font-weight: 500; font-size: 12.5px }
 .btns { display: flex; gap: 8px; flex-wrap: wrap } .btns .btn { flex: 1 }
+/* two players on one screen: player 1 on the top half, player 2 (blue) on the bottom half */
+#hud.split .hp { padding: 7px 11px } #hud.split #hPos .p, #hud.split #hPos2 .p { font-size: 38px } #hud.split #hTime .c, #hud.split #hTime2 .c { font-size: 24px }
+#hud.split #hV, #hud.split #hV2 { font-size: 34px } #hud.split #hG, #hud.split #hG2 { font-size: 30px }
+#hud.split #hSpd { bottom: calc(50% + 12px) } #hud.split #hMsg { top: 11%; font-size: clamp(28px, 6vw, 60px) }
+#hud.split #hMap { width: 170px; height: 170px } #hud.split #hBtns { top: auto; bottom: calc(50% + 12px); left: auto; right: max(14px, env(safe-area-inset-right)); transform: none }
+#hPos2 { left: max(14px, env(safe-area-inset-left)); top: calc(50% + 12px); min-width: 150px; border-left: 3px solid #3da5ff }
+#hPos2 .p { font: 700 38px/1 var(--disp) } #hPos2 .p small { font-size: 18px; color: var(--dim); margin-left: 3px }
+#hPos2 .l { font: 600 12px var(--ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; margin-top: 2px }
+#hTime2 { right: max(14px, env(safe-area-inset-right)); top: calc(50% + 12px); text-align: right; min-width: 170px; font-variant-numeric: tabular-nums }
+#hTime2 .c { font: 700 24px/1 var(--disp) } #hTime2 .s { font-size: 12px; color: var(--dim); margin-top: 4px }
+#hSpd2 { left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; min-width: 200px; display: grid; grid-template-columns: auto 1fr; gap: 0 14px; align-items: center }
+#hG2 { font: 700 30px/1 var(--disp); color: #3da5ff; min-width: 26px } #hV2 { font: 700 34px/.95 var(--disp) } #hSpd2 .u { font: 600 11px var(--ui); letter-spacing: .14em; color: var(--dim) }
+#hRpm2 { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .08); overflow: hidden; margin-top: 7px } #hRpm2 i { display: block; height: 100%; width: 0; background: #cfd8e0 }
+#hMsg2 { position: absolute; left: 50%; top: 61%; transform: translateX(-50%); font: 700 clamp(28px, 6vw, 60px)/1 var(--disp); letter-spacing: .06em; text-transform: uppercase; text-align: center;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, .6); pointer-events: none; white-space: nowrap }
+#hMsg2 small { display: block; font: 600 15px var(--ui); letter-spacing: .04em; color: #dfe6ec; margin-top: 8px; text-transform: none }
+#hLine { position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1px; background: #06080c }
+#hPos .tag, #hPos2 .tag { font: 700 12px var(--ui); letter-spacing: .1em; color: var(--accent); margin-bottom: 2px } #hPos2 .tag { color: #3da5ff }
+tr.me2 td { color: #3da5ff; font-weight: 700 }
 @media (max-width: 700px) { #hMap { width: 132px; height: 132px; top: calc(max(14px, env(safe-area-inset-top)) + 92px); bottom: auto } #hSpd { bottom: 104px } #hPos .p { font-size: 38px } h1 { font-size: 34px } .stats { grid-template-columns: repeat(2, 1fr) } }
 </style>
 <link rel="stylesheet" href="neo.css">
@@ -114,6 +133,13 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
   <div class="hp" id="hSpd"><div id="hG">1</div><div><div id="hV">0</div><div class="u">KM/H</div></div><div id="hRpm"><i id="hRi"></i></div></div>
   <canvas class="hp" id="hMap" width="420" height="420"></canvas>
   <div id="hMsg"></div>
+  <div id="hP2" hidden>
+    <div class="hp" id="hPos2"><div class="p" id="hP_2">1<small>/8</small></div><div class="l" id="hL2">Lap 1 / 3</div></div>
+    <div class="hp" id="hTime2"><div class="c" id="hC2">0:00.000</div><div class="s" id="hS2">Best --</div></div>
+    <div class="hp" id="hSpd2"><div id="hG2">1</div><div><div id="hV2">0</div><div class="u">KM/H</div></div><div id="hRpm2"><i id="hRi2"></i></div></div>
+    <div id="hMsg2"></div>
+    <div id="hLine"></div>
+  </div>
   <div id="hBtns"><button type="button" id="bPause">Pause</button><button type="button" id="bCam">Camera</button></div>
 </div>
 <div id="touch" hidden>
@@ -129,14 +155,17 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="race">Race</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="garage">Garage</button></div>
     <div class="pane" id="pRace">
       <div><div class="lbl">Track</div><div class="grid" id="mTracks"></div></div>
-      <div><div class="lbl">Kart <span style="text-transform:none;letter-spacing:0;font-weight:500">(rivals drive the same class)</span></div><div class="grid" id="mKarts"></div></div>
+      <div id="mWho"><div class="lbl">Players</div><div class="seg" id="mPl"><button type="button" data-v="1">Just me</button><button type="button" data-v="2">2 on this screen</button></div></div>
+      <div><div class="lbl"><span id="mKl">Kart</span> <span style="text-transform:none;letter-spacing:0;font-weight:500">(rivals drive the same class)</span></div><div class="grid" id="mKarts"></div></div>
+      <div id="mK2w" hidden><div class="lbl">Player 2 kart</div><div class="grid" id="mKarts2"></div></div>
       <div class="row">
         <div><div class="lbl">Mode</div><div class="seg" id="mMode"><button type="button" data-v="race">Race</button><button type="button" data-v="trial">Time trial</button></div></div>
         <div><div class="lbl">Laps</div><div class="seg" id="mLaps"><button type="button" data-v="3">3</button><button type="button" data-v="5">5</button><button type="button" data-v="8">8</button></div></div>
         <div><div class="lbl">Rivals</div><div class="seg" id="mDiff"><button type="button" data-v="0.93">Easy</button><button type="button" data-v="0.98">Medium</button><button type="button" data-v="1.02">Hard</button></div></div>
       </div>
       <div class="note" id="mPay"></div>
-      <div class="keys"><b>&uarr; / W</b><span>Throttle</span><b>&darr; / S</b><span>Brake (most karts brake the rear wheels only: brake in a straight line). Hold when stopped to roll back</span><b>&larr; &rarr; / A D</b><span>Steer. Too much lock or too much speed and the tyres slide</span><b>Q / E</b><span>Shift down / up on gearbox karts (they shift by themselves until you do)</span><b>C &middot; M &middot; R &middot; Esc</b><span>Camera &middot; sound &middot; restart &middot; pause</span></div>
+      <div class="keys" id="mKeys2" hidden><b style="color:var(--accent)">Player 1</b><span><b>W A S D</b> to drive &middot; <b>Q / E</b> gears &middot; or the first gamepad</span><b style="color:#3da5ff">Player 2</b><span><b>Arrow keys</b> to drive &middot; <b>Right Ctrl / Right Shift</b> gears &middot; or the second gamepad</span><b>C &middot; M &middot; R &middot; Esc</b><span>Camera &middot; sound &middot; restart &middot; pause</span></div>
+      <div class="keys" id="mKeys1"><b>&uarr; / W</b><span>Throttle</span><b>&darr; / S</b><span>Brake (most karts brake the rear wheels only: brake in a straight line). Hold when stopped to roll back</span><b>&larr; &rarr; / A D</b><span>Steer. Too much lock or too much speed and the tyres slide</span><b>Q / E</b><span>Shift down / up on gearbox karts (they shift by themselves until you do)</span><b>C &middot; M &middot; R &middot; Esc</b><span>Camera &middot; sound &middot; restart &middot; pause</span></div>
       <div class="foot"><button class="btn" id="mGo" type="button">Race</button><span class="links"><a href="#" class="msgF" title="Send Fernando a message">Message Fernando</a><a href="./" title="Back to the game choice">&larr; All games</a></span></div>
     </div>
     <div class="pane" id="pCareer" hidden>
@@ -422,14 +451,25 @@ const Input = {
       el.addEventListener('pointerdown', on(1)); el.addEventListener('pointerup', on(0)); el.addEventListener('pointercancel', on(0)); el.addEventListener('pointerleave', on(0));
     }
   },
-  read() {
-    const k = this.k, t = this.touch; let steer = (k.ArrowRight || k.KeyD || t.R ? 1 : 0) - (k.ArrowLeft || k.KeyA || t.L ? 1 : 0), thr = k.ArrowUp || k.KeyW || t.G ? 1 : 0, brk = k.ArrowDown || k.KeyS || k.Space || t.B ? 1 : 0, analog = false;
+  // slot: undefined for one player (every key and the first gamepad); 1 = player 1 of two (W A S D, Q / E, first gamepad); 2 = player 2 (arrows, right Ctrl / Shift, second gamepad).
+  // With two players read(1) is called first and clears the one-press keys, so read(2) takes them from this.p2 (copied before clearing).
+  read(slot) {
+    const k = this.k, t = this.touch, one = !slot, a = one || slot === 1, b = one || slot === 2;
+    let steer = ((b && k.ArrowRight) || (a && k.KeyD) || (one && t.R) ? 1 : 0) - ((b && k.ArrowLeft) || (a && k.KeyA) || (one && t.L) ? 1 : 0), thr = (b && k.ArrowUp) || (a && k.KeyW) || (one && t.G) ? 1 : 0, brk = (b && k.ArrowDown) || (a && (k.KeyS || k.Space)) || (one && t.B) ? 1 : 0, analog = false;
+    if (slot === 2) { const pr = this.p2 || {}; this.p2 = {};
+      const gp = (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).filter((g) => g && g.connected)[1];
+      if (gp) { const ax = gp.axes[0] || 0, val = (i) => gp.buttons[i] ? gp.buttons[i].value : 0, bt = (i) => val(i) > .5, pv = this.prev2 = this.prev2 || {};
+        if (Math.abs(ax) > .12) { steer = Math.sign(ax) * (Math.abs(ax) - .12) / .88; analog = true; } if (val(7) > .05) thr = Math.max(thr, val(7)); if (val(6) > .05) brk = Math.max(brk, val(6));
+        if (bt(5) && !pv.u) pr.ShiftRight = true; pv.u = bt(5); if (bt(4) && !pv.d) pr.ControlRight = true; pv.d = bt(4); }
+      return { steer: clamp(steer, -1, 1), thr, brk, analog, pause: false, cam: false, mute: false, restart: false, up: !!pr.ShiftRight, down: !!pr.ControlRight };
+    }
+    if (slot === 1) this.p2 = Object.assign(this.p2 || {}, this.pressed);
     const gps = navigator.getGamepads ? navigator.getGamepads() : []; let pause = false, cam = false;
     for (const g of gps) { if (!g || !g.connected) continue; const ax = g.axes[0] || 0, bt = (i) => g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5), val = (i) => g.buttons[i] ? g.buttons[i].value : 0;
       if (Math.abs(ax) > .12) { steer = Math.sign(ax) * (Math.abs(ax) - .12) / .88; analog = true; } if (val(7) > .05) thr = Math.max(thr, val(7)); if (val(6) > .05) brk = Math.max(brk, val(6));
       if (bt(9) && !this.prev.p) pause = true; this.prev.p = bt(9); if (bt(3) && !this.prev.c) cam = true; this.prev.c = bt(3);
       if (bt(5) && !this.prev.u) this.pressed.KeyE = true; this.prev.u = bt(5); if (bt(4) && !this.prev.d) this.pressed.KeyQ = true; this.prev.d = bt(4); break; }
-    if (this.pressed.Escape || this.pressed.KeyP) pause = true; if (this.pressed.KeyC) cam = true; const mute = !!this.pressed.KeyM, restart = !!this.pressed.KeyR, up = !!(this.pressed.KeyE || this.pressed.ShiftRight), down = !!(this.pressed.KeyQ || this.pressed.ControlRight); this.pressed = {};
+    if (this.pressed.Escape || this.pressed.KeyP) pause = true; if (this.pressed.KeyC) cam = true; const mute = !!this.pressed.KeyM, restart = !!this.pressed.KeyR, up = !!(this.pressed.KeyE || (one && this.pressed.ShiftRight)), down = !!(this.pressed.KeyQ || (one && this.pressed.ControlRight)); this.pressed = {};
     return { steer: clamp(steer, -1, 1), thr, brk, analog, pause, cam, mute, restart, up, down };
   },
 };
@@ -654,18 +694,20 @@ function ordinal(n) { return n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10
 function hashS(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 const Game = {
   mode: 'menu', tab: store.get('tab', 'race'),
-  cfg: Object.assign({ track: 'park', kart: 'rental', modeR: 'race', laps: 5, diff: .98 }, store.get('cfg', {})),
+  cfg: Object.assign({ track: 'park', kart: 'rental', kart2: 'rental', modeR: 'race', laps: 5, diff: .98, players: 1 }, store.get('cfg', {})),
   karts: [], player: null, T: null, clock: 0, camMode: 0, previewA: 0, run: null, tok: 0,
   saveCfg() { store.set('cfg', this.cfg); },
   init() {
     initRenderer(); Input.init();
     if (!TRACKS[this.cfg.track]) this.cfg.track = 'park';
     if (!Cr.owned(this.cfg.kart)) this.cfg.kart = Cr.w().owned[0] || 'rental';
+    if (!Cr.owned(this.cfg.kart2)) this.cfg.kart2 = this.cfg.kart;
+    if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) this.cfg.players = 1;   // a phone or tablet has no keyboard for two
     if (['race', 'career', 'garage'].indexOf(this.tab) < 0) this.tab = 'race';
     this.gSel = this.cfg.kart;
     document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { this.tab = b.dataset.tab; store.set('tab', this.tab); this.menu(); }));
     $('mGo').addEventListener('click', () => { Snd.init(); this.ev = null; this.start(); });
-    $('bPause').addEventListener('click', () => this.pause(true)); $('bCam').addEventListener('click', () => { this.camMode = (this.camMode + 1) % 3; });
+    $('bPause').addEventListener('click', () => this.pause(true)); $('bCam').addEventListener('click', () => this.nextCam());
     $('pRes').addEventListener('click', () => this.pause(false)); $('pRe').addEventListener('click', () => { this.pause(false); this.start(); }); $('pQuit').addEventListener('click', () => { this.pause(false); this.toMenu(); });
     document.querySelectorAll('.msgF').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); if (window.ErikaAccess && ErikaAccess.message) ErikaAccess.message(); }));
     if (matchMedia('(pointer: coarse)').matches) this.touch = true;
@@ -710,12 +752,20 @@ const Game = {
       b.innerHTML = '<b><span class="sw" style="background:' + T.col[0] + '"></span>' + T.name + '</b><small>' + T.cls + '</small><small>' + this.kartLine(id) + '</small>';
       b.addEventListener('click', () => { c.kart = id; this.gSel = id; this.saveCfg(); this.menu(); }); kr.appendChild(b); }
     if (Cr.w().owned.length < 3) { const b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.innerHTML = '<b>+ More karts</b><small>Buy race karts in the Garage with the credits you win</small>'; b.addEventListener('click', () => { this.tab = 'garage'; this.menu(); }); kr.appendChild(b); }
+    const two = c.players === 2;
+    $('mKl').textContent = two ? 'Player 1 kart' : 'Kart'; $('mK2w').hidden = !two; $('mKeys1').hidden = two; $('mKeys2').hidden = !two;
+    $('mWho').hidden = this.touch && !matchMedia('(any-pointer: fine)').matches;
+    if (two) { const k2 = $('mKarts2'); k2.innerHTML = '';
+      for (const id of KART_ORDER) { if (!Cr.owned(id)) continue; const T = KARTS[id], b = document.createElement('button'); b.type = 'button'; b.className = 'pick'; b.setAttribute('aria-pressed', String(id === c.kart2));
+        b.innerHTML = '<b><span class="sw" style="background:' + T.col[0] + '"></span>' + T.name + '</b><small>' + T.cls + '</small><small>' + this.kartLine(id) + '</small>';
+        b.addEventListener('click', () => { c.kart2 = id; this.saveCfg(); this.menu(); }); k2.appendChild(b); } }
     const seg = (id, key, conv) => { $(id).querySelectorAll('button').forEach((b) => { const v = conv(b.dataset.v); b.setAttribute('aria-pressed', String(v === c[key])); b.onclick = () => { c[key] = v; this.saveCfg(); this.menu(); }; }); };
-    seg('mMode', 'modeR', (v) => v); seg('mLaps', 'laps', (v) => +v); seg('mDiff', 'diff', (v) => +v);
+    seg('mMode', 'modeR', (v) => v); seg('mLaps', 'laps', (v) => +v); seg('mDiff', 'diff', (v) => +v); seg('mPl', 'players', (v) => +v);
     $('mGo').textContent = c.modeR === 'trial' ? 'Time trial' : 'Race';
     const pay = quickPurse(c.kart, c.laps, c.diff);
     $('mPay').innerHTML = c.modeR === 'trial' ? 'Time trials pay no credits: they are for setting records.' : KARTS[c.kart].fun ? 'The Erika Gold kart races for fun: no prize money.'
       : 'A win pays <b style="color:#ffd36b">' + fmtN(pay) + ' credits</b> (harder rivals and more laps pay more). Career events pay much more and earn licence points.';
+    if (two) $('mPay').innerHTML += c.modeR === 'trial' ? ' Two players race each other with no rivals.' : ' With two players, the prize is for whoever of you finishes higher. Career events are for one player.';
   },
   evKart(ev) { if (ev.karts.indexOf(this.cfg.kart) >= 0 && Cr.owned(this.cfg.kart)) return this.cfg.kart; return ev.karts.find((id) => Cr.owned(id)) || null; },
   standings(ev, st) { return Object.keys(st.pts).map((n) => [n, st.pts[n]]).sort((a, b) => b[1] - a[1]); },
@@ -771,42 +821,52 @@ const Game = {
   start() {
     const ev = this.ev, st = ev ? Cr.champ(ev.id) : null, kid = ev ? this.evKart(ev) : this.cfg.kart;
     if (!kid || !Cr.owned(kid)) { this.toMenu(); return; }
-    const run = this.run = { ev, kid, round: st ? st.round : 0, track: ev ? ev.rounds[st ? st.round : 0] : this.cfg.track, laps: ev ? ev.laps : this.cfg.laps, diff: ev ? ev.diff : this.cfg.diff, trial: !ev && this.cfg.modeR === 'trial' };
+    const two = !ev && this.cfg.players === 2, kid2 = two ? (Cr.owned(this.cfg.kart2) ? this.cfg.kart2 : kid) : null;
+    const run = this.run = { ev, kid, kid2, two, round: st ? st.round : 0, track: ev ? ev.rounds[st ? st.round : 0] : this.cfg.track, laps: ev ? ev.laps : this.cfg.laps, diff: ev ? ev.diff : this.cfg.diff, trial: !ev && this.cfg.modeR === 'trial' };
     this.loadTrack(run.track); const T = this.T, P = T.P, N = T.N;
     for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh);
-    this.karts = []; const n = run.trial ? 1 : 8, myslot = run.trial ? 0 : 5, r = rng((ev ? hashS(ev.id) + run.round * 7 : Date.now() & 0xffff) + 1);
+    this.karts = []; this.humans = []; const n = (run.trial ? 1 : 8) + (two && run.trial ? 1 : 0), myslot = run.trial ? 0 : 5, slot2 = two ? (run.trial ? 1 : 4) : -1, r = rng((ev ? hashS(ev.id) + run.round * 7 : Date.now() & 0xffff) + 1);
     // rivals: a fixed field for each event, random names for quick races; everyone drives the same kart
     const names = RIVALS.slice(); const nr = ev ? rng(hashS(ev.id + 'n')) : r; for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(nr() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
     const rl = ev ? Math.min(3, Math.round(ev.rank * .6)) : 0, rup = { eng: rl, tyre: rl, chas: rl };
+    let ni = 0;
     for (let s = 0; s < n; s++) {
-      const me = s === myslot, k = newKart(kid, !me, me ? 'You' : names[s < myslot ? s : s - 1], me ? Cr.up(kid) : rup);
-      if (!me) { const ci = RIVALS.indexOf(k.name); k.T.col = RIVAL_COLS[ci % RIVAL_COLS.length]; if (KARTS[kid].fun) k.T.col = [KARTS[kid].col[0], RIVAL_COLS[ci % RIVAL_COLS.length][0]]; k.T.music = false;
+      const me = s === myslot, p2 = s === slot2, k = p2 ? newKart(kid2, false, 'Player 2', Cr.up(kid2)) : newKart(kid, !me, me ? (two ? 'Player 1' : 'You') : names[ni++], me ? Cr.up(kid) : rup);
+      if (p2) { k.T.col = ['#3da5ff', '#0b2236']; k.T.music = false; k.hum = 1; }
+      if (!me && !p2) { const ci = RIVALS.indexOf(k.name); k.T.col = RIVAL_COLS[ci % RIVAL_COLS.length]; if (KARTS[kid].fun) k.T.col = [KARTS[kid].col[0], RIVAL_COLS[ci % RIVAL_COLS.length][0]]; k.T.music = false;
         k.skill = run.diff * (.965 + r() * .05); k.laneBase = (r() - .5) * 3;
         const f = 1 + (k.skill / run.diff - .99) * .9; k.T.P *= f; k.T.top *= Math.cbrt(f); }   // no two engines are quite the same
       const back = 6 + Math.floor(s / 2) * 6, i0 = (N - Math.round(back / DS)) % N, p = P[i0], off = (s % 2 ? 1 : -1) * 2.3;
       k.x = p.x + p.rx * off; k.z = p.z + p.rz * off; k.h = p.h; k.idx = i0; k.lane = off; k.lap = 0; k.half = true; k.lapStart = 0; k.num = s + 1;
-      k.mesh = makeKart(k.T, me ? 1 + (hashS(kid) % 98) : 2 + RIVALS.indexOf(k.name) * 7 % 97); R3.world.add(k.mesh); this.karts.push(k); if (me) this.player = k;
+      k.mesh = makeKart(k.T, me ? 1 + (hashS(kid) % 98) : p2 ? 2 : 2 + RIVALS.indexOf(k.name) * 7 % 97); R3.world.add(k.mesh); this.karts.push(k); if (me) { this.player = k; k.hum = 0; }
     }
+    this.humans = [this.player].concat(this.karts.filter((k) => k.hum === 1)); this.cps = [null, null];
+    $('hud').classList.toggle('split', two); $('hP2').hidden = !two; this.msg('', '', 0, 1);
+    if (two && this.camMode === 2) this.camMode = 0;
     clearSkids(); if (this.cock) R3.world.remove(this.cock); this.cock = makeCockpit(this.player.T); this.cock.visible = false; R3.world.add(this.cock);
     this.tok++; this.clock = 0; this.countT = 3.6; this.mode = 'count'; this.cp = null; this.paused = false;
-    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touch').hidden = !this.touch; this.msg(ev ? ev.name : '', ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name, 2.4);
+    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touch').hidden = !this.touch || two; this.msg(ev ? ev.name : '', ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name, 2.4);
     R3.lights.forEach((m) => m.color.setHex(0x331010));
     if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Karts: ' + KARTS[kid].name + (ev ? ' (' + ev.name + ')' : ''));
   },
-  toMenu() { this.tok++; this.mode = 'menu'; for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh); if (this.cock) { R3.world.remove(this.cock); this.cock = null; } this.karts = []; this.player = null; this.paused = false;
+  toMenu() { this.tok++; this.mode = 'menu'; this.humans = []; $('hud').classList.remove('split'); $('hP2').hidden = true; R3.cam.aspect = window.innerWidth / window.innerHeight; for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh); if (this.cock) { R3.world.remove(this.cock); this.cock = null; } this.karts = []; this.player = null; this.paused = false;
     $('hud').hidden = true; $('touch').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('menu').hidden = false; this.loadTrack(this.cfg.track); this.menu(); if (Snd.ac) Snd.engine(KARTS.rental, 0, 0, 0, false); },
   pause(on) { if (on && (this.mode === 'run' || this.mode === 'count')) { this.paused = true; $('pause').hidden = false; } else if (!on) { this.paused = false; $('pause').hidden = true; } },
-  msg(t, sub, dur) { $('hMsg').innerHTML = t ? t + (sub ? '<small>' + sub + '</small>' : '') : ''; this.msgT = dur || 0; },
+  msg(t, sub, dur, who) { $(who ? 'hMsg2' : 'hMsg').innerHTML = t ? t + (sub ? '<small>' + sub + '</small>' : '') : ''; if (who) this.msgT2 = dur || 0; else this.msgT = dur || 0; },
+  nextCam() { this.camMode = (this.camMode + 1) % (this.run && this.run.two ? 2 : 3); },   // no driver's-eye view on a shared screen (the cockpit would show in the other half)
+  // the karts driven by people on this computer: their own inputs (one player reads every key; two players read their own keys)
+  humanInputs(inp) { if (!this.run || !this.run.two) { if (this.player) this.player.inp = inp; return; } this.player.inp = inp; if (this.humans[1]) this.humans[1].inp = Input.read(2); },
   frame(dt) {
-    const inp = this._testInp ? Object.assign({ steer: 0, thr: 0, brk: 0, analog: false, pause: false, cam: false, mute: false, restart: false }, this._testInp) : Input.read();   // _testInp: automated tests drive the kart
+    const inp = this._testInp ? Object.assign({ steer: 0, thr: 0, brk: 0, analog: false, pause: false, cam: false, mute: false, restart: false }, this._testInp) : Input.read(this.run && this.run.two && this.mode !== 'menu' ? 1 : undefined);
+    this.humanInputs(inp); if (this._testInp2 && this.humans && this.humans[1]) this.humans[1].inp = Object.assign({ steer: 0, thr: 0, brk: 0 }, this._testInp2);   // _testInp: automated tests drive the kart
     if (inp.mute) Snd.toggle();
     if (inp.pause && this.mode !== 'menu' && $('res').hidden) this.pause(!this.paused);
-    if (inp.cam) this.camMode = (this.camMode + 1) % 3;
+    if (inp.cam) this.nextCam();
     if (inp.restart && (this.mode === 'run' || this.mode === 'count') && !this.paused) this.start();
     const live = this.mode !== 'menu' && !this.paused, T = this.T, run = this.run;
     // gearbox karts: Q / E (or the shoulder buttons) take over the gears from the automatic for the rest of the race
-    const me0 = this.player; if (me0 && live && (inp.up || inp.down) && me0.T.gears > 1 && me0.done == null) { const MT = me0.T, gTop = (gg) => MT.top * (.42 + .58 * gg / MT.gears); me0.manual = true;
-      if (inp.up && me0.gear < MT.gears) me0.gear++; else if (inp.down && me0.gear > 1) { if (Math.abs(me0.u) < gTop(me0.gear - 1) * 1.04) me0.gear--; else Snd.beep(200, .08); } }
+    for (const me0 of this.humans || []) { const hi = me0.inp || {}; if (live && (hi.up || hi.down) && me0.T.gears > 1 && me0.done == null) { const MT = me0.T, gTop = (gg) => MT.top * (.42 + .58 * gg / MT.gears); me0.manual = true;
+      if (hi.up && me0.gear < MT.gears) me0.gear++; else if (hi.down && me0.gear > 1) { if (Math.abs(me0.u) < gTop(me0.gear - 1) * 1.04) me0.gear--; else Snd.beep(200, .08); } } }
     if (live) {
       if (this.mode === 'count') { const before = this.countT; this.countT -= dt; for (let n = 0; n < 5; n++) { const at = 3.4 - n * .6; if (before > at && this.countT <= at) { R3.lights[n].color.setHex(0xff2a2a); Snd.beep(520, .18); } }
         if (this.countT <= .2) { this.mode = 'run'; this.clock = 0; R3.lights.forEach((m) => m.color.setHex(0x1aff5a)); Snd.beep(1040, .4); this.msg('GO!', '', 1); for (const k of this.karts) k.lapStart = 0; } }
@@ -816,13 +876,13 @@ const Game = {
       for (let s = 0; s < sub; s++) {
         if (go) this.clock += h;
         for (const k of this.karts) {
-          if (!go) { k.u = k.v = k.r = 0; const th = k.ai ? 0 : inp.thr; k.rpm = lerp(k.rpm || k.T.rev[0], k.T.rev[0] + th * (k.T.rev[1] - k.T.rev[0]) * .7, Math.min(1, h * 8)); continue; }   // held on the grid until the lights go out
-          const ki = k.ai || k.done != null ? aiInput(k, T, this.karts) : inp;
+          if (!go) { k.u = k.v = k.r = 0; const th = k.ai || !k.inp ? 0 : k.inp.thr; k.rpm = lerp(k.rpm || k.T.rev[0], k.T.rev[0] + th * (k.T.rev[1] - k.T.rev[0]) * .7, Math.min(1, h * 8)); continue; }   // held on the grid until the lights go out
+          const ki = k.ai || k.done != null || !k.inp ? aiInput(k, T, this.karts) : k.inp;
           if (!k.ai && k.done != null) k.skill = .9;
           stepKart(k, ki, h, T); k.thr = ki.thr;
           // laps: crossing the line forwards after passing the far side
           if (k.idx > N * .4 && k.idx < N * .6) k.half = true;
-          if (k.prevIdx != null && k.prevIdx > N * .85 && k.idx < N * .15 && k.half) { k.half = false; const lt = this.clock - k.lapStart; if (k.lap > 0) k.laps.push(lt); k.lap++; k.lapStart = this.clock; if (k === this.player) this.onLap(k, lt); else if (k.lap > run.laps && k.done == null) k.done = this.clock; }
+          if (k.prevIdx != null && k.prevIdx > N * .85 && k.idx < N * .15 && k.half) { k.half = false; const lt = this.clock - k.lapStart; if (k.lap > 0) k.laps.push(lt); k.lap++; k.lapStart = this.clock; if (k.hum != null) this.onLap(k, lt); else if (k.lap > run.laps && k.done == null) k.done = this.clock; }
           k.prevIdx = k.idx; k.prog = k.lap * N + k.idx - (k.lap === 0 && k.idx > N * .5 ? N : 0);
         }
         if (go) for (let i = 0; i < this.karts.length; i++) for (let j = i + 1; j < this.karts.length; j++) collide(this.karts[i], this.karts[j]);
@@ -833,18 +893,22 @@ const Game = {
     this.render(dt, inp);
   },
   onLap(k, lt) {
-    const T = this.T, laps = this.run.laps, key = 'best.' + T.key + '.' + this.run.kid;
-    if (k.lap > 1) { const best = store.get(key, null); if (best == null || lt < best) { store.set(key, lt); this.msg('Best lap', fmtT(lt), 2.2); } }
-    if (k.lap > laps) { k.done = this.clock; this.mode = 'done'; const pos = this.position(); this.msg(this.run.trial ? 'Finish' : pos === 1 ? 'You win!' : 'Finished', this.run.trial ? 'Best lap ' + fmtT(Math.min(...k.laps)) : ordinal(pos) + ' place', 3); const tok = this.tok; setTimeout(() => { if (this.tok === tok) this.results(); }, 2600); return; }
-    if (k.lap === laps) this.msg('Final lap', k.lap > 1 ? fmtT(lt) : '', 1.8); else if (k.lap > 1) this.msg('Lap ' + k.lap, fmtT(lt), 1.6);
+    const T = this.T, laps = this.run.laps, key = 'best.' + T.key + '.' + k.id, who = k.hum || 0, two = this.run.two;
+    if (k.lap > 1) { const best = store.get(key, null); if (best == null || lt < best) { store.set(key, lt); this.msg('Best lap', fmtT(lt), 2.2, who); } }
+    if (k.lap > laps) { k.done = this.clock; const pos = this.position(k);
+      if (two) { this.msg(this.run.trial ? 'Finish' : pos === 1 ? k.name + ' wins!' : 'Finished', this.run.trial ? 'Best lap ' + fmtT(Math.min(...k.laps)) : ordinal(pos) + ' place', 3, who);
+        if (this.humans.some((h) => h.done == null)) return; }
+      else this.msg(this.run.trial ? 'Finish' : pos === 1 ? 'You win!' : 'Finished', this.run.trial ? 'Best lap ' + fmtT(Math.min(...k.laps)) : ordinal(pos) + ' place', 3);
+      this.mode = 'done'; const tok = this.tok; setTimeout(() => { if (this.tok === tok) this.results(); }, 2600); return; }
+    if (k.lap === laps) this.msg('Final lap', k.lap > 1 ? fmtT(lt) : '', 1.8, who); else if (k.lap > 1) this.msg('Lap ' + k.lap, fmtT(lt), 1.6, who);
   },
   order() { return this.karts.slice().sort((a, b) => (a.done != null && b.done != null ? a.done - b.done : a.done != null ? -1 : b.done != null ? 1 : b.prog - a.prog)); },
-  position() { return this.player ? this.order().indexOf(this.player) + 1 : 1; },
+  position(k) { k = k || this.player; return k ? this.order().indexOf(k) + 1 : 1; },
   results() {
     if (this.mode === 'menu' || !this.player) return;
     const run = this.run, ev = run.ev, T = this.T, me = this.player;
     const rows = this.karts.map((k) => { let t = k.done; if (t == null) { const left = (run.laps + 1) * T.N - k.prog; t = this.clock + left * DS / Math.max(8, k.T.top * .72); } return { k, t }; }).sort((a, b) => a.t - b.t);
-    const pos = rows.findIndex((r) => r.k === me) + 1, best = me.laps.length ? Math.min(...me.laps) : null, fun = KARTS[run.kid].fun;
+    const hpos = this.humans.map((h) => rows.findIndex((r) => r.k === h) + 1), pos = Math.min(...hpos), best = me.laps.length ? Math.min(...me.laps) : null, fun = KARTS[run.kid].fun;
     let earn = 0, pts = 0, html = '';
     if (!run.trial && !fun) earn = Math.round((ev ? ev.purse : quickPurse(run.kid, run.laps, run.diff)) * PAY[pos - 1] / 10) * 10;
     if (ev && !ev.fun) pts = Math.round(LPTS[pos - 1] * (1 + ev.rank * .15));
@@ -861,7 +925,12 @@ const Game = {
     const rk1 = Cr.rank();
     $('rH').textContent = run.trial ? 'Time trial' : pos === 1 ? 'You win!' : ordinal(pos) + ' place';
     $('rS').textContent = (ev ? ev.name + ' · ' : '') + TRACKS[run.track].name + ' · ' + run.laps + ' laps · best lap ' + fmtT(best);
-    $('rT').innerHTML = rows.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td><span class="sw" style="background:' + r.k.T.col[0] + '"></span>' + r.k.name + '</td><td>' + (r.k.done != null ? fmtT(r.t) : '+' + fmtT(r.t - rows[0].t)) + '</td></tr>').join('');
+    $('rH').style.fontSize = run.two ? '28px' : '';
+    if (run.two) { const w = hpos[0] < hpos[1] ? 0 : 1, H = this.humans, bl = (h) => (h.laps.length ? fmtT(Math.min(...h.laps)) : '--');
+      $('rH').innerHTML = run.trial ? (Math.min(...(H[0].laps.length ? H[0].laps : [1e9])) <= Math.min(...(H[1].laps.length ? H[1].laps : [1e9])) ? 'Player 1' : 'Player 2') + ' was faster'
+        : '<span style="color:' + (w ? '#3da5ff' : 'var(--accent)') + '">' + H[w].name + '</span> ' + (pos === 1 ? 'wins!' : 'beat ' + H[1 - w].name);
+      $('rS').textContent = TRACKS[run.track].name + ' · ' + run.laps + ' laps · best laps: Player 1 ' + bl(H[0]) + ', Player 2 ' + bl(H[1]); }
+    $('rT').innerHTML = rows.map((r, i) => '<tr class="' + (r.k === me ? 'me' : r.k.hum === 1 ? 'me2' : '') + '"><td>' + (i + 1) + '</td><td><span class="sw" style="background:' + r.k.T.col[0] + '"></span>' + r.k.name + '</td><td>' + (r.k.done != null ? fmtT(r.t) : '+' + fmtT(r.t - rows[0].t)) + '</td></tr>').join('');
     if (earn) html += '+' + fmtN(earn) + ' credits'; if (pts) html += (html ? ' &middot; ' : '') + '+' + pts + ' licence points';
     if (!html) html = run.trial ? 'Time trials pay no credits' : fun ? 'The Erika Gold kart races for fun' : 'No prize money this time';
     if (champLine) html += '<small>' + champLine + '</small>';
@@ -900,33 +969,50 @@ const Game = {
       if (Math.abs(k.d) > HW + .3 && au > 5 && Math.random() < .5) emit(k.x - f[0] * .8, .2, k.z - f[1] * .8, (Math.random() - .5) * 2, 1.5, (Math.random() - .5) * 2, new THREE.Color(.45, .38, .25), .6);
     }
     stepParts(dt);
-    // camera: chase (two distances, following the direction of travel when sliding) or the driver's eyes
-    const f = [Math.cos(me.h), Math.sin(me.h)], au = Math.abs(me.u);
-    if (this.cock) { this.cock.visible = this.camMode === 2; if (this.cock.visible) { this.cock.position.set(me.x, 0, me.z); this.cock.rotation.y = -me.h; poseCockpit(this.cock, me); } }
-    const near = this.camMode === 2 ? .06 : .3; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
-    if (this.camMode === 2) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98;   // your head leans out in the corners
+    // one view, or two halves (player 1 on top, player 2 below) when two people share the screen
+    const run = this.run, views = run.two ? this.humans : [me], rr = R3.renderer, W = window.innerWidth, Hh = window.innerHeight;
+    if (this.cock) { this.cock.visible = !run.two && this.camMode === 2; if (this.cock.visible) { this.cock.position.set(me.x, 0, me.z); this.cock.rotation.y = -me.h; poseCockpit(this.cock, me); } }
+    if (run.two) rr.setScissorTest(true);
+    views.forEach((h, vi) => {
+      const c = vi ? (R3.cam2 = R3.cam2 || new THREE.PerspectiveCamera(70, 1, .3, 2500)) : cam;
+      if (run.two) { const hh = Math.floor(Hh / 2), y = vi ? 0 : Hh - hh; rr.setViewport(0, y, W, hh); rr.setScissor(0, y, W, hh); c.aspect = W / hh; } else c.aspect = W / Hh;
+      this.aimCam(c, h, vi, dt);
+      R3.sun.position.set(h.x + 220, 300, h.z + 140); R3.sun.target.position.set(h.x, 0, h.z); R3.sky.position.set(c.position.x, 0, c.position.z);
+      rr.render(R3.scene, c);
+    });
+    if (run.two) { rr.setScissorTest(false); rr.setViewport(0, 0, W, Hh); }
+    // HUD
+    views.forEach((h, vi) => this.hudFor(h, vi));
+    if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.msg(''); }
+    if (this.msgT2 > 0) { this.msgT2 -= dt; if (this.msgT2 <= 0) this.msg('', '', 0, 1); }
+    this.drawMap();
+    const MT = me.T;
+    Snd.engine(MT, me.rpm, this.mode === 'count' ? (me.inp || inp).thr : me.thr || 0, me.slip, live);
+    Song.update(live && !!MT.music);
+  },
+  // camera: chase (two distances, following the direction of travel when sliding) or the driver's eyes
+  aimCam(cam, me, vi, dt) {
+    const f = [Math.cos(me.h), Math.sin(me.h)], au = Math.abs(me.u), eyes = this.camMode === 2 && !this.run.two;
+    const near = eyes ? .06 : .3; if (cam.near !== near) cam.near = near;
+    if (eyes) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98;   // your head leans out in the corners
       cam.position.set(me.x + f[0] * ex - f[1] * ez, ey, me.z + f[1] * ex + f[0] * ez); cam.lookAt(me.x + f[0] * 10 - f[1] * ez, ey - 1.7, me.z + f[1] * 10 + f[0] * ez); }
     else { const back = this.camMode === 1 ? 8.5 : 4.6, up = this.camMode === 1 ? 3.2 : 1.9, slipA = au > 3 ? clamp(Math.atan2(me.v, me.u), -.7, .7) : 0, hd = me.h + slipA * .6, tx = me.x - Math.cos(hd) * back, tz = me.z - Math.sin(hd) * back;
-      this.cp = this.cp || { x: tx, z: tz }; const k2 = 1 - Math.exp(-dt * 10); this.cp.x += (tx - this.cp.x) * k2; this.cp.z += (tz - this.cp.z) * k2;
-      cam.position.set(this.cp.x, up, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8, me.z + f[1] * 4); }
+      const cp = this.cps[vi] = this.cps[vi] || { x: tx, z: tz }, k2 = 1 - Math.exp(-dt * 10); cp.x += (tx - cp.x) * k2; cp.z += (tz - cp.z) * k2;
+      cam.position.set(cp.x, up, cp.z); cam.lookAt(me.x + f[0] * 4, .8, me.z + f[1] * 4); }
     cam.fov += ((66 + Math.min(16, au * .32)) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
-    R3.sun.position.set(me.x + 220, 300, me.z + 140); R3.sun.target.position.set(me.x, 0, me.z); R3.sky.position.set(cam.position.x, 0, cam.position.z);
-    R3.renderer.render(R3.scene, cam);
-    // HUD
-    const run = this.run, pos = this.position(), MT = me.T;
-    $('hP').innerHTML = run.trial ? 'TT' : pos + '<small>/' + this.karts.length + '</small>';
-    $('hL').textContent = 'Lap ' + clamp(me.lap, 1, run.laps) + ' / ' + run.laps;
-    $('hC').textContent = fmtT(this.mode === 'count' ? 0 : me.done != null ? me.laps[me.laps.length - 1] : this.clock - me.lapStart);
-    const best = me.laps.length ? Math.min(...me.laps) : null, rec = store.get('best.' + T.key + '.' + run.kid, null);
-    $('hS').textContent = 'Best ' + fmtT(best) + (rec ? ' · Record ' + fmtT(rec) : '');
-    $('hV').textContent = Math.round(au * 3.6);
-    $('hG').textContent = MT.gears > 1 ? (me.u < -.5 ? 'R' : String(me.gear)) : MT.eng === 'e' ? 'E' : 'D';
-    const rp = clamp((me.rpm - MT.rev[0]) / (MT.rev[1] - MT.rev[0]), 0, 1), ri = $('hRi'); ri.style.width = Math.round(rp * 100) + '%'; ri.style.background = rp > .93 ? '#ff3d3d' : rp > .8 ? '#ffb52e' : '#cfd8e0';
-    const p = T.P[me.idx]; if (this.mode === 'run' && au > 3 && Math.cos(wrapA(me.h - p.h)) < -.4 && me.u > 0) this.msg('Wrong way', '', .3);
-    if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) this.msg(''); }
-    this.drawMap();
-    Snd.engine(MT, me.rpm, this.mode === 'count' ? inp.thr : me.thr || 0, me.slip, live);
-    Song.update(live && !!MT.music);
+  },
+  // the position, lap, timing and speed boxes for one player (player 2 has the second set, on the bottom half)
+  hudFor(me, vi) {
+    const run = this.run, T = this.T, pos = this.position(me), MT = me.T, au = Math.abs(me.u), q = (id, id2) => $(vi ? id2 : id);
+    q('hP', 'hP_2').innerHTML = run.trial && !run.two ? 'TT' : pos + '<small>/' + this.karts.length + '</small>';
+    q('hL', 'hL2').textContent = (run.two ? 'P' + (vi + 1) + ' · ' : '') + 'Lap ' + clamp(me.lap, 1, run.laps) + ' / ' + run.laps;
+    q('hC', 'hC2').textContent = fmtT(this.mode === 'count' ? 0 : me.done != null ? me.laps[me.laps.length - 1] : this.clock - me.lapStart);
+    const best = me.laps.length ? Math.min(...me.laps) : null, rec = store.get('best.' + T.key + '.' + me.id, null);
+    q('hS', 'hS2').textContent = 'Best ' + fmtT(best) + (rec ? ' · Record ' + fmtT(rec) : '');
+    q('hV', 'hV2').textContent = Math.round(au * 3.6);
+    q('hG', 'hG2').textContent = MT.gears > 1 ? (me.u < -.5 ? 'R' : String(me.gear)) : MT.eng === 'e' ? 'E' : 'D';
+    const rp = clamp((me.rpm - MT.rev[0]) / (MT.rev[1] - MT.rev[0]), 0, 1), ri = q('hRi', 'hRi2'); ri.style.width = Math.round(rp * 100) + '%'; ri.style.background = rp > .93 ? '#ff3d3d' : rp > .8 ? '#ffb52e' : '#cfd8e0';
+    const p = T.P[me.idx]; if (this.mode === 'run' && me.done == null && au > 3 && Math.cos(wrapA(me.h - p.h)) < -.4 && me.u > 0) this.msg('Wrong way', '', .3, vi);
   },
   // the track map: a timing-screen style map, drawn once per track (casing, track, sectors, the start line and the direction),
   // then the karts on top as numbered markers in race order; you are the orange one with the pulse
@@ -961,13 +1047,15 @@ const Game = {
     const F = this._map.F; x.clearRect(0, 0, w, w); x.drawImage(this._map.bg, 0, 0);
     const ord = this.order(), lum = (h) => { const n = parseInt(h.slice(1), 16); return (.299 * (n >> 16) + .587 * (n >> 8 & 255) + .114 * (n & 255)) / 255; };
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    for (let i = ord.length - 1; i >= 0; i--) { const k = ord[i]; if (k === this.player) continue; const [u, v] = F(k), col = k.T.col[0];
+    for (let i = ord.length - 1; i >= 0; i--) { const k = ord[i]; if (k.hum != null) continue; const [u, v] = F(k), col = k.T.col[0];
       x.beginPath(); x.arc(u, v, 12.5, 0, 7); x.fillStyle = col; x.fill(); x.lineWidth = 2.5; x.strokeStyle = i === 0 ? '#ffd36b' : 'rgba(0,0,0,.7)'; x.stroke();
       x.fillStyle = lum(col) > .55 ? '#10161c' : '#ffffff'; x.font = '800 14px Inter, system-ui, sans-serif'; x.fillText(String(i + 1), u, v + .5); }
-    const me = this.player, [u, v] = F(me), pos = ord.indexOf(me) + 1, ph = (performance.now() / 1000) % 1.2 / 1.2;
-    x.beginPath(); x.arc(u, v, 15 + ph * 13, 0, 7); x.strokeStyle = 'rgba(255,107,61,' + (.6 * (1 - ph)).toFixed(3) + ')'; x.lineWidth = 3; x.stroke();
-    x.beginPath(); x.arc(u, v, 15, 0, 7); x.fillStyle = '#ff6b3d'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#ffffff'; x.stroke();
-    x.fillStyle = '#ffffff'; x.font = '800 16px Inter, system-ui, sans-serif'; x.fillText(this.run && this.run.trial ? 'TT' : String(pos), u, v + .5);
+    // you (orange, with the pulse); a second player on this screen is blue
+    const ph = (performance.now() / 1000) % 1.2 / 1.2, two = this.run && this.run.two;
+    for (const me of (this.humans || [this.player]).slice().reverse()) { const [u, v] = F(me), pos = ord.indexOf(me) + 1, rgb = me.hum === 1 ? '61,165,255' : '255,107,61';
+      x.beginPath(); x.arc(u, v, 15 + ph * 13, 0, 7); x.strokeStyle = 'rgba(' + rgb + ',' + (.6 * (1 - ph)).toFixed(3) + ')'; x.lineWidth = 3; x.stroke();
+      x.beginPath(); x.arc(u, v, 15, 0, 7); x.fillStyle = 'rgb(' + rgb + ')'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#ffffff'; x.stroke();
+      x.fillStyle = '#ffffff'; x.font = '800 16px Inter, system-ui, sans-serif'; x.fillText(this.run && this.run.trial ? (two ? 'P' + (me.hum + 1) : 'TT') : String(pos), u, v + .5); }
 
   },
 };
