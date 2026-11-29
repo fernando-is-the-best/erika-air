@@ -353,7 +353,7 @@ B.buildCourse = function (key) {
       : rad * (rocky ? .55 + r() * .3 : land === 'green' ? .25 + r() * .2 : .16 + r() * .12);
     islands.push({ x, z, r: rad, h, rocky });
   }
-  return { key, name: C.name, calm: C.calm, wind: C.wind != null ? C.wind : (key.length * 1.37) % 6.283, sky: C.sky, land: C.land || 'palm', P: S, N, L, ds, gates, islands, laneW: C.lane || 46, buoy: C.buoy || 1, assist: !!C.assist };
+  return { key, name: C.name, calm: C.calm, wind: C.wind != null ? C.wind : (key.length * 1.37) % 6.283, sky: C.sky, land: C.land || 'palm', P: S, N, L, ds, gates, islands, laneW: C.lane || 46, buoy: C.buoy || 1, assist: !!C.assist, ramps: B.placeRamps(S, N, ds, gates, C) };
 };
 B.locate = function (c, x, z, hint) {
   const P = c.P, N = c.N; let best = -1, bd = 1e18;
@@ -362,6 +362,86 @@ B.locate = function (c, x, z, hint) {
   const p = P[best]; return { i: best, d: (x - p.x) * p.rx + (z - p.z) * p.rz, p };
 };
 B.at = function (c, s) { const N = c.N, f = ((s / c.ds) % N + N) % N, i = Math.floor(f) % N, u = f - Math.floor(f), a = c.P[i], b = c.P[(i + 1) % N]; let dh = b.h - a.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI; const h = a.h + dh * u; return { x: lerp(a.x, b.x, u), z: lerp(a.z, b.z, u), h, rx: -Math.sin(h), rz: Math.cos(h), k: lerp(a.k, b.k, u), i }; };
+
+// ---------------------------------------------------------------- stunts
+// Jump ramps float on the straights (off to one side, so you can take them or go round). Off a ramp or a big wave you fly: in the
+// air ◀ ▶ do a barrel roll and BACK does a backflip. Land level (wheel the boat round to upright) for points and a speed boost;
+// land on your side or upside down and you wipe out.
+B.STUNT = { rollRate: 7.5, flipRate: 6, level: .62, boost: 5 };
+B.placeRamps = function (S, N, ds, gates, C) {
+  const q = C.buoy || 1, len = 13 * q, w = 9 * q, ht = 2.3 * q, cand = [];
+  for (let g = 1; g < gates.length; g++) {
+    const a = gates[g], b = g + 1 < gates.length ? gates[g + 1] : N, mid = Math.round((a + b) / 2), span = Math.ceil(45 / ds);
+    if ((b - a) * ds < 120) continue;
+    let straight = true; for (let k = -span; k <= span && straight; k++) if (Math.abs(S[(mid + k + N) % N].k) > 1 / 300) straight = false;
+    if (straight) cand.push(mid);
+  }
+  const pick = cand.length <= 3 ? cand : [0, 1, 2].map((k) => cand[Math.floor((k + .5) * cand.length / 3)]);
+  return pick.map((i, k) => {
+    const p = S[i], sd = (k % 2 ? 1 : -1) * (C.lane || 46) * .2, f = [Math.cos(p.h), Math.sin(p.h)];
+    const x = p.x + p.rx * sd - f[0] * len / 2, z = p.z + p.rz * sd - f[1] * len / 2;
+    return { i, x, z, h: p.h, fx: f[0], fz: f[1], sx: p.rx, sz: p.rz, len, w, ht, ang: Math.atan2(ht, len), cx: p.x + p.rx * sd, cz: p.z + p.rz * sd, sd };
+  });
+};
+// where a boat at (x, z) is on ramp r: a along it (0 at the water, len at the lip), s across it
+B.onRamp = function (r, x, z) { const dx = x - r.x, dz = z - r.z; return { a: dx * r.fx + dz * r.fz, s: dx * r.sx + dz * r.sz }; };
+B.rampY = function (r, t, calm) { return B.waveAt(r.cx, r.cz, t, calm) * .6; };
+// ramps for a boat you drive: ride up, fly off the lip. Hit one from the side and it's a wall. Returns 'launch' on take-off
+B.rampStep = function (b, c, t) {
+  if (!c.ramps || b.T.len > 30) return null;
+  let hit = null;
+  for (const r of c.ramps) {
+    const L = B.onRamp(r, b.x, b.z);
+    if (Math.abs(L.s) > r.w / 2 + b.T.beam * .3 || L.a < -1 || L.a > r.len + 1) { if (b.ramp === r) b.ramp = null; continue; }
+    const dirOk = Math.cos(b.h - r.h) > .5 && b.u > 2, y0 = B.rampY(r, t, c.calm);
+    if (b.ramp !== r && !(dirOk && L.a < 3) && !(b.air && b.y > y0 + r.ht + .3)) {   // a side or the back: knocked off it
+      if (L.a > 0 && L.a < r.len) { const out = Math.sign(L.s || 1) * (r.w / 2 + b.T.beam * .3 + .2) - L.s; b.x += r.sx * out; b.z += r.sz * out; b.u *= .9; b.v *= .3; }
+      continue;
+    }
+    if (b.air && b.y > y0 + r.ht * clamp(L.a / r.len, 0, 1) + .2) continue;   // flying over it
+    hit = r; b.ramp = r;
+    if (L.a >= r.len) {   // off the lip
+      b.ramp = null; b.air = true; b.y = y0 + r.ht; b.vy = clamp(b.u * .3, 2.5, 12); b.pitch = r.ang; return 'launch';
+    }
+    b.air = false; b.y = y0 + r.ht * clamp(L.a / r.len, 0, 1) + .15; b.vy = b.u * Math.sin(r.ang); b.pitch = r.ang; b.roll *= .8; b.v *= .9;
+    b.h += clamp(((r.h - b.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI, -1, 1) * .02;   // the ramp's rails line you up
+  }
+  return hit;
+};
+// tricks for racer R (player 1 or 2): spin in the air, judged when you land
+B.stuntStep = function (game, R, inp, dt, wasAir) {
+  const b = R.player, S = B.STUNT;
+  if (b.air) {
+    const s = R.stunt || (R.stunt = { roll: 0, flip: 0, rv: 0, fv: 0, t: 0, armed: false, ramp: !!R._rampLaunch });
+    R._rampLaunch = false; s.t += dt;
+    if (!s.armed && Math.abs(inp.steer) < .3 && inp.brk < .3) s.armed = true;   // let go once first, so a held turn off a wave doesn't spin you
+    const wantR = s.armed ? clamp(inp.steer, -1, 1) * S.rollRate : 0, wantF = s.armed && inp.brk > .4 ? S.flipRate : 0;
+    s.rv += (wantR - s.rv) * Math.min(1, dt * 7); s.fv += (wantF - s.fv) * Math.min(1, dt * 6);
+    // no buttons: settle to the nearest upright, so a small wobble still lands
+    const TW = Math.PI * 2, nr = Math.round(s.roll / TW) * TW, nf = Math.round(s.flip / TW) * TW;
+    if (!wantR) s.rv += (nr - s.roll) * dt * 14 - s.rv * dt * 4;
+    if (!wantF) s.fv += (nf - s.flip) * dt * 14 - s.fv * dt * 4;
+    s.roll += s.rv * dt; s.flip += s.fv * dt;
+    b.tRoll = s.roll; b.tFlip = s.flip;
+    return;
+  }
+  const s = R.stunt; if (!s) return;
+  R.stunt = null; b.tRoll = 0; b.tFlip = 0;
+  if (s.t < .35) return;   // a little hop off a wave
+  const TW = Math.PI * 2, offR = Math.abs(s.roll - Math.round(s.roll / TW) * TW), offF = Math.abs(s.flip - Math.round(s.flip / TW) * TW);
+  const rolls = Math.round(Math.abs(s.roll) / TW), flips = Math.round(Math.abs(s.flip) / TW);
+  if (offR > S.level || offF > S.level) {
+    b.u *= .35; b.v = 0; b.splash = 1; b.landing = 8;
+    R.flash('Wipe out!', 1.4, 'Land level: let go of the keys before you hit the water'); return;
+  }
+  const names = []; if (rolls) names.push(rolls > 1 ? rolls + 'x Barrel roll' : 'Barrel roll'); if (flips) names.push(flips > 1 ? flips + 'x Backflip' : 'Backflip');
+  const pts = Math.round((s.t * 120 + rolls * 500 + flips * 800) * (rolls && flips ? 1.5 : 1) / 10) * 10;
+  R.stuntPts = (R.stuntPts || 0) + pts;
+  if (names.length || s.ramp) {
+    if (names.length) b.u = Math.min(b.u + S.boost * (rolls + flips), Math.max(b.u, b.T.top * 1.12));
+    R.flash(names.length ? names.join(' + ') + '!' : 'Big air!', 1.5, '+' + pts.toLocaleString('en-US') + ' stunt points' + (names.length ? ' · speed boost' : ''));
+  }
+};
 
 // ---------------------------------------------------------------- boats
 // top: top speed (m/s), acc: launch acceleration cap (m/s2), lat: cornering limit (m/s2), turnR: tightest turn at low speed (m).
@@ -467,7 +547,7 @@ B.spec = function (type, lv) {
 };
 B.Boat = function (type, lv) { this.T = B.spec(type, lv); this.type = type; this.reset(0, 0, 0); };
 B.Boat.prototype.reset = function (x, z, h) {
-  Object.assign(this, { x, z, h, y: 0, vy: 0, u: 0, v: 0, r: 0, thr: 0, steer: 0, pitch: 0, roll: 0, air: false, plane: 0, foilUp: 0, speed: 0, splash: 0, idx: null });
+  Object.assign(this, { x, z, h, y: 0, vy: 0, u: 0, v: 0, r: 0, thr: 0, steer: 0, pitch: 0, roll: 0, air: false, plane: 0, foilUp: 0, speed: 0, splash: 0, idx: null, tRoll: 0, tFlip: 0, ramp: null });
 };
 // thrust (power-limited), displacement-hull drag hump before planing, quadratic drag, keel grip, rudder yaw
 B.Boat.prototype.step = function (dt, inp, t, calm) {
@@ -848,6 +928,24 @@ B.World.prototype.build = function (c) {
       const ck = document.createElement('canvas'); ck.width = 256; ck.height = 32; const kx = ck.getContext('2d'); for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { kx.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f2'; kx.fillRect(i * 8, j * 8, 8, 8); }
       const ban = new THREE.Mesh(new THREE.BoxGeometry(.3 * q, 1.6 * q, c.laneW + 6 * q), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(ck), roughness: .7 })); ban.position.y = 8.4 * q; gt.add(ban);
     }
+  });
+  // jump ramps: yellow floating wedges with black chevrons up the slope and red-and-white side rails
+  this.ramps = (c.ramps || []).map((r) => {
+    const g = new THREE.Group(); g.userData.r = r; g.position.set(r.x, 0, r.z); g.rotation.y = -r.h;
+    const sh = new THREE.Shape(); sh.moveTo(0, -.6); sh.lineTo(r.len, r.ht); sh.lineTo(r.len, -.6); sh.lineTo(0, -.6);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: r.w, bevelEnabled: false }); geo.translate(0, 0, -r.w / 2);
+    const body = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xffc21a, roughness: .55 })); g.add(body);
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = '#ffc21a'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#16181c';
+    for (let k = 0; k < 4; k++) { const x0 = 20 + k * 60; x.beginPath(); x.moveTo(x0, 14); x.lineTo(x0 + 30, 64); x.lineTo(x0, 114); x.lineTo(x0 + 16, 114); x.lineTo(x0 + 46, 64); x.lineTo(x0 + 16, 14); x.fill(); }
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(Math.hypot(r.len, r.ht), r.w * .96), new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), roughness: .6 }));
+    const tilt = new THREE.Group(); tilt.rotation.z = r.ang; tilt.add(top); top.rotation.x = -Math.PI / 2; top.position.set(Math.hypot(r.len, r.ht) / 2, .03, 0); g.add(tilt);
+    for (const sd of [-1, 1]) for (let k = 0; k < 6; k++) {
+      const a0 = k / 6, rail = new THREE.Mesh(new THREE.BoxGeometry(r.len / 6 / Math.cos(r.ang), .35, .3), new THREE.MeshStandardMaterial({ color: k % 2 ? 0xffffff : 0xe8202a, roughness: .5 }));
+      rail.position.set((a0 + 1 / 12) * r.len, (a0 + 1 / 12) * r.ht + .45, sd * (r.w / 2 - .15)); rail.rotation.z = r.ang; g.add(rail);
+    }
+    for (const sd of [-1, 1]) { const fl = new THREE.Mesh(new THREE.CylinderGeometry(.7, .7, r.len * .9, 12), new THREE.MeshStandardMaterial({ color: 0xff6a1a, roughness: .6 })); fl.rotation.z = Math.PI / 2; fl.position.set(r.len * .5, -.3, sd * (r.w / 2 + .5)); g.add(fl); }
+    this.root.add(g); return g;
   });
   this.boats = [];
 };
@@ -2173,10 +2271,10 @@ B.Game = function () {
     const c = this.course, slot = (k) => { const s = -s0 - Math.floor(k / 2) * gap, q = B.at(c, s), off = (k % 2 ? 1 : -1) * side; return { x: q.x + q.rx * off, z: q.z + q.rz * off, h: q.h, s, o: off }; };
     const order = this.rc.online ? this.rc.players.map((q) => q.id) : null, mySlot = order ? Math.max(0, order.indexOf(this.net && this.net.id)) : 4;
     const me = slot(mySlot); this.player.reset(me.x, me.z, me.h);
-    if (this.p2) { const q = slot(5); this.p2.player.reset(q.x, q.z, q.h); Object.assign(this.p2, { pIdx: null, prevI: null, nextGate: 1, lap: 0, lapStart: null, lastLap: null, bestLap: null, penalty: 0, finished: false, finishT: null }); }
+    if (this.p2) { const q = slot(5); this.p2.player.reset(q.x, q.z, q.h); Object.assign(this.p2, { pIdx: null, prevI: null, nextGate: 1, lap: 0, lapStart: null, lastLap: null, bestLap: null, penalty: 0, finished: false, finishT: null, stuntPts: 0, stunt: null }); }
     for (const X of this.remotes) { const q = slot(Math.max(0, order.indexOf(X.id))); X.boat.reset(q.x, q.z, q.h); }
     (this.p2 ? [0, 1, 2, 3] : [0, 1, 2, 3, 5]).forEach((k, n) => { const A = this.ai[n], q = slot(k); if (!A) return; A.s = q.s; A.o = q.o; A.v = 0; A.lap = 0; A.done = null; A.missed = 0; A.boat.reset(q.x, q.z, q.h); });
-    this.pIdx = null; this.prevI = null; this.nextGate = 1; this.lap = 0; this.lapStart = null; this.lastLap = null; this.bestLap = null; this.penalty = 0; this.finished = false;
+    this.pIdx = null; this.prevI = null; this.nextGate = 1; this.lap = 0; this.lapStart = null; this.lastLap = null; this.bestLap = null; this.penalty = 0; this.finished = false; this.stuntPts = 0; this.stunt = null;
   };
   // ev: a career event, or null for a quick race with the saved settings
   // opts: { split: true, boat2 } for two players on this computer; { online: true, course, laps, players } for an online race
@@ -2212,6 +2310,8 @@ B.Game = function () {
       steer = clamp(2 * u * Math.sin(e) / Ld / rMax, -1, 1);
     }
     b.step(dt, { thr: run ? inp.thr : 0, brk: run ? inp.brk : (R.finished ? .4 : 0), steer }, this.clock, c.calm);
+    if (B.rampStep(b, c, this.clock) === 'launch') R._rampLaunch = true;   // jump ramps and air tricks (see B.STUNT)
+    B.stuntStep(this, R, inp, dt);
     // islands: you run aground and stop hard, but you can still pivot off with the wheel
     for (const I of c.islands) { const dx = b.x - I.x, dz = b.z - I.z, d = Math.hypot(dx, dz), rr = I.r * 1.02 + 2; if (d < rr) { b.x = I.x + dx / d * rr; b.z = I.z + dz / d * rr; b.u *= .3; b.v = 0; b.h += inp.steer * .8 * dt; R.flash('Aground!', 1.2, R === this ? 'R to get back on course' : 'Enter to get back on course'); } }
     // buoys: a knock and a slowdown
@@ -2298,6 +2398,16 @@ B.Game = function () {
       if (b.T.foil) b.foilUp += (clamp((A.v - b.T.foil) / 6, 0, 1) - b.foilUp) * Math.min(1, dt * 1.2);
       const bank = b.T.bank || 1, lift = b.foilUp;
       b.y = w * (1 - lift * .6) + b.plane * .25 + lift * 1.3; b.pitch += (Math.atan2(wA - w, 3) * (1 - lift * .6) + (1 - b.plane) * .1 - b.pitch) * Math.min(1, dt * 4); b.roll += (clamp(b.r * A.v * .022 * bank, -.32 * bank, .32 * bank) - b.roll) * Math.min(1, dt * 3); b.speed = A.v;
+      // rivals ride the ramps too (no tricks): up the slope, then a jump
+      if (c.ramps && b.T.len <= 30) {
+        if (A.jy != null) { A.jvy -= 9.81 * dt; A.jy += A.jvy * dt; if (A.jy <= b.y) { A.jy = null; b.landing = 2; } else { b.y = A.jy; b.pitch += (.1 - b.pitch) * Math.min(1, dt * 1.5); } }
+        else for (const r of c.ramps) {
+          const Lr = B.onRamp(r, b.x, b.z), y0 = B.rampY(r, this.clock, c.calm);
+          if (Math.abs(Lr.s) < r.w / 2 && Lr.a > 0 && Lr.a < r.len) { b.y = y0 + r.ht * Lr.a / r.len + .15; b.pitch = r.ang; A.onR = r; }
+          else if (A.onR === r) { A.onR = null; if (Lr.a >= r.len) { A.jy = y0 + r.ht; A.jvy = clamp(A.v * .3, 2.5, 12); } }
+        }
+        b.air = A.jy != null;
+      }
     }
     // you bump rivals: push apart
     for (const A of this.ai) { const b = A.boat, dx = pl.x - b.x, dz = pl.z - b.z, d = Math.hypot(dx, dz), R = (pl.T.beam + b.T.beam) * .9; if (d < R && d > .01) { pl.x += dx / d * (R - d); pl.z += dz / d * (R - d); pl.u *= Math.exp(-dt * 2.5); A.v *= Math.exp(-dt * 1.2); A.o += (A.o >= B.locate(this.course, pl.x, pl.z, this.pIdx).d ? 1 : -1) * 8 * dt; } }
@@ -2316,7 +2426,7 @@ B.Game = function () {
       b.speed = b.u = st.v; b.thr = st.th; b.air = !!st.a; b.plane = clamp((st.v - 9) / 7, 0, 1); b.foilUp = b.T.foil ? clamp((st.v - b.T.foil) / 6, 0, 1) : 0; b.steer = st.st || 0;
     }
   };
-  P.resetToCourse = function (R) { R = R || this; const b = R.player, q = B.at(this.course, (R.pIdx || 0) * this.course.ds); b.reset(q.x, q.z, q.h); R.flash('Back on course', 1); };
+  P.resetToCourse = function (R) { R = R || this; const b = R.player, q = B.at(this.course, (R.pIdx || 0) * this.course.ds); b.reset(q.x, q.z, q.h); R.stunt = null; R.flash('Back on course', 1); };
 
   // ------------------------------------------------ frame
   P._loop = function (now) {
@@ -2414,7 +2524,7 @@ B.Game = function () {
       x.fillStyle = g; x.beginPath(); x.ellipse(d.x, d.y, d.r, d.r * (1 + Math.min(1.5, Math.abs(d.vy) * .02)), 0, 0, 7); x.fill();
     }
   };
-  P._place = function (mesh, b) { mesh.position.set(b.x, b.y, b.z); mesh.rotation.set(0, 0, 0); mesh.rotation.order = 'YZX'; mesh.rotation.y = -b.h; mesh.rotation.z = b.pitch; mesh.rotation.x = b.roll; };
+  P._place = function (mesh, b) { mesh.position.set(b.x, b.y, b.z); mesh.rotation.set(0, 0, 0); mesh.rotation.order = 'YZX'; mesh.rotation.y = -b.h; mesh.rotation.z = b.pitch + (b.tFlip || 0); mesh.rotation.x = b.roll + (b.tRoll || 0); };
   // a camera for one racer: the chase view or the driver's eyes. st holds that view's smoothing (the game object for player 1)
   P._camera = function (cam, b, m, st, dt, onb) {
     const f = [Math.cos(b.h), Math.sin(b.h)];
@@ -2450,6 +2560,7 @@ B.Game = function () {
       L.glows[0].opacity = .35 + .65 * pr; L.glows[1].opacity = .35 + .65 * pg; L.lamps[0].color.setRGB(1, .55 + .45 * pr, .6 + .4 * pr); L.lamps[1].color.setRGB(.6 + .4 * pg, 1, .7 + .3 * pg);
     }
     W.buoys.forEach((y) => { const k = Math.min(1, dt * .4); y.x += (y.x0 - y.x) * k; y.z += (y.z0 - y.z) * k; y.g.position.x = y.x; y.g.position.z = y.z; y.g.position.y = B.waveAt(y.x, y.z, this.clock, c.calm) - .4; y.g.rotation.z = Math.sin(this.clock * 1.3 + y.x) * .08; });
+    if (W.ramps) for (const m of W.ramps) m.position.y = B.rampY(m.userData.r, this.clock, c.calm);
     W.waterMat.uniforms.t.value = this.clock;
     // one view, or two side by side (player 1 left, player 2 right) when two play on this computer
     const onb = this.camMode === 1 && !this.preview, sz = R.getSize(B._v2 || (B._v2 = new THREE.Vector2()));
@@ -2485,7 +2596,7 @@ B.Game = function () {
     $('kn').textContent = Math.round(b.speed * 1.944); $('kmh').textContent = Math.round(b.speed * 3.6); $('thrFill').style.height = (b.thr * 100) + '%';
     $('tLap').textContent = 'LAP ' + clamp(this.lap, 1, this.rc.laps) + ' / ' + this.rc.laps;
     $('tCur').textContent = this.lapStart != null ? fmtT(this.clock - this.lapStart) : this.mode === 'count' ? 'START' : 'TO THE LINE';
-    $('tLast').textContent = 'Last ' + fmtT(this.lastLap); $('tBest').textContent = 'Best ' + fmtT(this.bestLap); $('tPen').textContent = this.penalty ? 'Penalty +' + this.penalty + ' s' : '';
+    $('tLast').textContent = 'Last ' + fmtT(this.lastLap); $('tBest').textContent = 'Best ' + fmtT(this.bestLap); $('tPen').textContent = [this.penalty ? 'Penalty +' + this.penalty + ' s' : '', this.stuntPts ? 'Stunts ' + this.stuntPts.toLocaleString('en-US') : ''].filter(Boolean).join(' · ');
     // arrow to the next gate, relative to the boat's heading
     const gi = c.gates[this.nextGate % c.gates.length], g = c.P[gi], ang = Math.atan2(g.z - b.z, g.x - b.x) - b.h;
     $('gateArrow').querySelector('svg').style.transform = `rotate(${ang * 180 / Math.PI + 90}deg)`;
