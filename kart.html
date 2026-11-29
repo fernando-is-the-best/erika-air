@@ -283,7 +283,7 @@ function buildWorld(T) {
   // ground
   const gcol = '#' + S.ground.toString(16).padStart(6, '0'), gcol2 = '#' + S.ground2.toString(16).padStart(6, '0');
   const grassT = canvasTex(256, 256, (x, w, h) => { x.fillStyle = gcol; x.fillRect(0, 0, w, h); x.fillStyle = gcol2; for (let i = 0; i < 8; i += 2) x.fillRect(i * 32, 0, 32, h); noiseFill(x, 0, 0, 'transparent', 0, 0, 1); const r = rng(9); for (let i = 0; i < 3000; i++) { x.fillStyle = r() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.05)'; x.fillRect(r() * w, r() * h, 2, 2); } }, [140, 140]);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ map: grassT })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; ground.receiveShadow = true; g.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000, 40, 40), new THREE.MeshLambertMaterial({ map: grassT }));   // in small squares: one huge square can poke through the road when the camera rises over a jump ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; ground.receiveShadow = true; g.add(ground);
   // the track ribbon, the run-off and the kerbs
   const P = T.P, N = T.N;
   const asph = canvasTex(256, 256, (x, w, h) => { noiseFill(x, w, h, S.night ? '#2b2f36' : '#3b3f46', .16, 9000, 3); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h); }, [1, 1]);
