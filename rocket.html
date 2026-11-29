@@ -928,6 +928,7 @@ const World = {
   setRocket(id) {
     const g = this.rocket; while (g.children.length) g.remove(g.children[0]);
     this.parts = buildRocket(id); this.parts.forEach((p) => g.add(p.obj)); this.rid = id; this.H = rocketHeight(id);
+    g.visible = true;   // a crash hides the rocket: show it again for the next flight
     this.debris.forEach((d) => R3.scene.remove(d.obj)); this.debris = [];
   },
   // a part falls away: it becomes debris with its own path
@@ -1540,7 +1541,7 @@ const Game = {
     World.rocket.visible = false; },
   // ---------------------------------------------------------------- drawing the 3D view
   renderMenu(dt) {
-    const c = this.menuCraft; if (!c) return; this.mt = (this.mt || 0) + dt;
+    const c = this.menuCraft; if (!c) return; this.mt = (this.mt || 0) + dt; World.rocket.visible = true;
     const H = World.H; this.place(c, dt, true);
     const U = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(0, 0, 1), E = new THREE.Vector3(1, 0, 0), a = Math.sin(this.mt * .05) * .5 + .3, d = Math.max(48, H * 2.5);
     const tgt = new THREE.Vector3(0, H * .5, 0);
