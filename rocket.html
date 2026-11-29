@@ -178,7 +178,7 @@ select option { background: #11151c }
   <canvas class="hp" id="hMap" width="600" height="600" title="Orbit map (M to enlarge)"></canvas>
   <div id="hTip"></div>
   <div id="hMsg"></div>
-  <div id="hBtns"><button type="button" id="bPause">Pause</button><button type="button" id="bCam">Camera</button><button type="button" id="bMap">Map</button><button type="button" id="bAssist">Assist</button><button type="button" id="bWarpD">&laquo;</button><button type="button" id="bWarpU">&raquo;</button><button type="button" id="bBoost" hidden>Booster</button></div>
+  <div id="hBtns"><button type="button" id="bPause">Pause</button><button type="button" id="bCam">Camera</button><button type="button" id="bMap">Map</button><button type="button" id="bAssist" hidden>Assist</button><button type="button" id="bWarpD">&laquo;</button><button type="button" id="bWarpU">&raquo;</button><button type="button" id="bBoost" hidden>Booster</button></div>
 </div>
 <div id="touchR" hidden>
   <div class="t" data-k="left" style="left:max(16px,env(safe-area-inset-left));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px)">&#8634;</div>
@@ -186,7 +186,7 @@ select option { background: #11151c }
   <div class="t" data-k="up" style="right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px)">THR<br>+</div>
   <div class="t" data-k="down" style="right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px)">THR<br>&minus;</div>
   <div class="t" data-k="stage" style="right:calc(max(16px,env(safe-area-inset-right)) + 76px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);background:rgba(120,40,10,.6)">STAGE</div>
-  <div class="t" data-k="assist" style="right:calc(max(16px,env(safe-area-inset-right)) + 76px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px)">ASSIST</div>
+  <div class="t" data-k="assist" style="display:none">ASSIST</div>
 </div>
 
 <section id="menu">
@@ -213,8 +213,8 @@ select option { background: #11151c }
       <div class="grid" id="hRockets"></div>
       <div class="box" id="hDetail"></div>
     </div>
-    <div class="row" id="mAssistRow"><div><div class="lbl">Assist</div><div class="seg" id="mAssist"><button type="button" data-v="manual">Manual</button><button type="button" data-v="steer">Steering help</button><button type="button" data-v="auto">Autopilot</button></div></div></div>
-    <div class="keys"><b>1 &ndash; 9 &middot; 0</b><span>Throttle 10% to 90% &middot; 0 full (lights the engine if it is off)</span><b>Shift / W &middot; Ctrl / S</b><span>Throttle up and down (Z full, X off)</span><b>A / D</b><span>Turn the rocket (it holds where it points when you let go)</span><b>Space</b><span>Light the engines, then drop each empty stage</span><b>T &middot; M &middot; C &middot; B</b><span>Assist &middot; orbit map &middot; camera &middot; watch the booster fly home</span><b>, / .</b><span>Time warp down and up (when coasting in space)</span></div>
+    <div class="row" id="mAssistRow" hidden><div><div class="lbl">Assist</div><div class="seg" id="mAssist"><button type="button" data-v="manual">Manual</button><button type="button" data-v="steer">Steering help</button><button type="button" data-v="auto">Autopilot</button></div></div></div>
+    <div class="keys"><b>1 &ndash; 9 &middot; 0</b><span>Throttle 10% to 90% &middot; 0 full (lights the engine if it is off)</span><b>Shift / W &middot; Ctrl / S</b><span>Throttle up and down (Z full, X off)</span><b>A / D</b><span>Turn the rocket (it holds where it points when you let go)</span><b>Space</b><span>Light the engines, then drop each empty stage</span><b>M &middot; C &middot; B</b><span>Orbit map &middot; camera &middot; watch the booster fly home</span><b>, / .</b><span>Time warp down and up (when coasting in space)</span></div>
     <div class="foot"><button class="btn" id="mGo" type="button">Launch</button><span class="links"><a href="#" class="msgF" title="Send Fernando a message">Message Fernando</a><a href="./" title="Back to the game choice">&larr; All games</a></span></div>
   </div>
 </section>
@@ -1352,7 +1352,7 @@ const Game = {
     $('mWallet').textContent = fmtN(Cr.credits()) + ' credits'; $('mLic').innerHTML = '<b>' + rk.name + '</b>' + (rk.next ? ' &middot; ' + fmtN(rk.pts) + ' / ' + fmtN(rk.next[1]) + ' points' : '');
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === this.tab ? 'true' : 'false'));
     $('pMissions').hidden = this.tab !== 'missions'; $('pChal').hidden = this.tab !== 'chal'; $('pFree').hidden = this.tab !== 'free'; $('pHangar').hidden = this.tab !== 'hangar';
-    $('mAssistRow').hidden = this.tab === 'hangar'; $('mGo').hidden = this.tab === 'hangar';
+    $('mAssistRow').hidden = true;   // no assists: every rocket is flown by hand $('mGo').hidden = this.tab === 'hangar';
     document.querySelectorAll('#mAssist button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === c.assist ? 'true' : 'false'); b.onclick = () => { c.assist = b.dataset.v; this.saveCfg(); this.menu(); }; });
     const stars = (n) => '<span class="stars">' + '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s></span>';
     let preview = c.rocket, site = c.site;
@@ -1409,7 +1409,7 @@ const Game = {
     const site = free ? c.site : (SITE_OF[ch ? ch.base : M.id] || 'cape');
     const craft = startState(M, M.rocket);
     World.setSite(site, M.rocket === 'f9booster' ? 'falcon9' : M.rocket, M); World.setRocket(M.rocket); World.fx.list = [];
-    this.run = { M, c: craft, mem: {}, free, site, assist: c.assist, warp: 0, thrSet: 1, count: M.type === 'land' ? 0 : 10, live: M.type === 'land', t: 0, msgs: [], said: {}, maxTilt: 0, maxV: 0,
+    this.run = { M, c: craft, mem: {}, free, site, assist: 'manual', warp: 0, thrSet: 1, count: M.type === 'land' ? 0 : 10, live: M.type === 'land', t: 0, msgs: [], said: {}, maxTilt: 0, maxV: 0,
       done: null, endT: 0, fairing: false, tower: false, b: null, watch: false };
     Boost.clear(); $('bBoost').hidden = true;
     if (M.type === 'land') { craft.on = false; craft.thr = 0; this.run.thrSet = 0; }
@@ -1419,7 +1419,8 @@ const Game = {
     this.msg(M.type === 'land' ? (M.planet ? 'Falling towards Mars' : 'Booster falling') : ROCKETS[M.rocket].name, M.type === 'land' ? (M.planet ? 'Keep it engine-first, then light the engines to land' : 'Turn it engine-first and do an entry burn') : 'T-10 seconds: press Space to launch now', 3);
     if (M.type !== 'land') Snd.say('T minus 10');
   },
-  cycleAssist() { if (!this.run) return; const o = ['manual', 'steer', 'auto'], r = this.run; r.assist = o[(o.indexOf(r.assist) + 1) % 3]; r.usedAssist = r.usedAssist === 'auto' || r.assist === 'auto' ? 'auto' : r.usedAssist === 'steer' || r.assist === 'steer' ? 'steer' : (r.usedAssist || 'manual'); this.msg(ASSIST_NAME[r.assist], '', 1.2); },
+  cycleAssist() { return;   // the assists are switched off (Fernando, 2026-11-29)
+    if (!this.run) return; const o = ['manual', 'steer', 'auto'], r = this.run; r.assist = o[(o.indexOf(r.assist) + 1) % 3]; r.usedAssist = r.usedAssist === 'auto' || r.assist === 'auto' ? 'auto' : r.usedAssist === 'steer' || r.assist === 'steer' ? 'steer' : (r.usedAssist || 'manual'); this.msg(ASSIST_NAME[r.assist], '', 1.2); },
   nextCam() { this.cam = (this.cam + 1) % 4; this.msg(['Chase camera', 'Tracking camera', 'Onboard camera', 'Far view'][this.cam], '', 1); },
   warp(d) { const r = this.run; if (!r) return; const nw = clamp(r.warp + d, 0, WARPS.length - 1); if (nw > 2 && !this.canWarp()) { this.msg('No fast warp now', 'Time warp above 4× works when the engines are off and you are above 70 km', 2); r.warp = Math.min(nw, 2); return; } r.warp = nw; },
   canWarp() { const c = this.run.c, b = this.run.b; return !c.on && alt(c) > 70e3 && !c.landed && !(b && !b.result && (b.on || alt(b) < 70e3)); },
