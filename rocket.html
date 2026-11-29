@@ -419,8 +419,8 @@ function step(c, dt, ctl) {
 // land (bring a falling booster down on the drone ship)
 const KARMAN = 100e3, GEO = 35786e3, MOON = 384400e3;
 const MISSIONS = [
-  { id: 'hop', name: 'Grasshopper hop', rocket: 'grasshopper', type: 'hop', alt: 150, padD: 0, zone: 40, landV: 6, pay: 300, rank: 0,
-    brief: 'Lift off, climb to 150 m and come back down on the pad, slower than 6 m/s. The tips at the bottom of the screen tell you what to do. Number keys set the throttle: 6 is 60%, about enough to hover.' },
+  { id: 'hop', name: 'Grasshopper hop', rocket: 'grasshopper', type: 'hop', alt: 250, padD: 0, zone: 40, landV: 6, pay: 300, rank: 0,
+    brief: 'Lift off, climb to 250 m and come back down on the pad, slower than 6 m/s. The tips at the bottom of the screen tell you what to do. Number keys set the throttle: 6 is 60%, about enough to hover.' },
   { id: 'v2', name: 'The first rocket in space', rocket: 'v2', type: 'space', pay: 400, rank: 0,
     brief: 'Fly the V-2 straight up past 100 km, the edge of space. It has no throttle, so it is all about pointing it the right way.' },
   { id: 'ns', name: 'Space tourists', rocket: 'newshepard', type: 'spaceland', padD: -1500, zone: 300, pay: 700, rank: 0,
