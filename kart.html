@@ -283,7 +283,7 @@ function buildWorld(T) {
   // ground
   const gcol = '#' + S.ground.toString(16).padStart(6, '0'), gcol2 = '#' + S.ground2.toString(16).padStart(6, '0');
   const grassT = canvasTex(256, 256, (x, w, h) => { x.fillStyle = gcol; x.fillRect(0, 0, w, h); x.fillStyle = gcol2; for (let i = 0; i < 8; i += 2) x.fillRect(i * 32, 0, 32, h); noiseFill(x, 0, 0, 'transparent', 0, 0, 1); const r = rng(9); for (let i = 0; i < 3000; i++) { x.fillStyle = r() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.05)'; x.fillRect(r() * w, r() * h, 2, 2); } }, [140, 140]);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000, 40, 40), new THREE.MeshLambertMaterial({ map: grassT }));   // in small squares: one huge square can poke through the road when the camera rises over a jump ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; ground.receiveShadow = true; g.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ map: grassT })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; ground.receiveShadow = true; g.add(ground);
   // the track ribbon, the run-off and the kerbs
   const P = T.P, N = T.N;
   const asph = canvasTex(256, 256, (x, w, h) => { noiseFill(x, w, h, S.night ? '#2b2f36' : '#3b3f46', .16, 9000, 3); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h); }, [1, 1]);
@@ -1024,7 +1024,7 @@ const Game = {
       cam.position.set(me.x + f[0] * ex - f[1] * ez, ey, me.z + f[1] * ex + f[0] * ez); cam.lookAt(me.x + f[0] * 10 - f[1] * ez, ey - 1.7, me.z + f[1] * 10 + f[0] * ez); }
     else { const back = this.camMode === 1 ? 8.5 : 4.6, up = this.camMode === 1 ? 3.2 : 1.9, slipA = au > 3 ? clamp(Math.atan2(me.v, me.u), -.7, .7) : 0, hd = me.h + slipA * .6, tx = me.x - Math.cos(hd) * back, tz = me.z - Math.sin(hd) * back;
       this.cp = this.cp || { x: tx, z: tz }; const k2 = 1 - Math.exp(-dt * 10); this.cp.x += (tx - this.cp.x) * k2; this.cp.z += (tz - this.cp.z) * k2;
-      this.cy = lerp(this.cy || 0, me.y, 1 - Math.exp(-dt * 6)); cam.position.set(this.cp.x, up + this.cy, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8 + me.y, me.z + f[1] * 4); }   // the camera rises with you over a jump, a little behind
+      this.cy = lerp(this.cy || 0, me.y, 1 - Math.exp(-dt * 14)); cam.position.set(this.cp.x, up + this.cy, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8 + me.y, me.z + f[1] * 4); }   // the camera rises with you over a jump, a little behind
     cam.fov += ((66 + Math.min(16, au * .32) + (me.boost > 0 ? 8 : 0)) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
     R3.sun.position.set(me.x + 220, 300, me.z + 140); R3.sun.target.position.set(me.x, 0, me.z); R3.sky.position.set(cam.position.x, 0, cam.position.z);
     R3.renderer.render(R3.scene, cam);
