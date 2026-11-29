@@ -36,6 +36,16 @@
     background:none;text-shadow:0 2px 8px #000;opacity:0;transition:opacity .25s;white-space:nowrap}
   #banner.show{opacity:1}
   #banner.warn{color:#ff4d4d}
+  /* wheelie tricks (bikes): the balance meter */
+  #trick{left:50%;top:31%;transform:translateX(-50%);text-align:center;min-width:230px;padding:8px 14px}
+  #trick .tname{font-size:20px;font-weight:800;letter-spacing:.06em}
+  #trick .tmeter{position:relative;height:12px;margin:6px 0 4px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden}
+  #trick .tzone{position:absolute;top:0;bottom:0;background:rgba(47,211,107,.55)}
+  #trick .tmeter b{position:absolute;top:-2px;bottom:-2px;width:5px;margin-left:-2px;border-radius:3px;background:#fff;box-shadow:0 0 6px #fff}
+  #trick.danger .tmeter b{background:#ff4d4d;box-shadow:0 0 8px #ff4d4d}
+  #trick.zone .tname{color:#2fd36b}
+  #trick .tpts{font-size:13px;opacity:.85}
+  @media (max-height:600px){#trick{top:34%;transform:translateX(-50%) scale(.75);transform-origin:top center}}
   kbd{display:inline-block;background:#2a313c;border:1px solid #3a4352;border-bottom-width:2px;
     border-radius:4px;padding:0 5px;font:600 11px/1.6 ui-monospace,monospace;color:#fff}
   #menu{position:fixed;inset:0;display:flex;align-items:flex-start;justify-content:flex-start;overflow:auto;
@@ -446,6 +456,9 @@ table.records{width:100%;border-collapse:collapse;font-size:13px}table.records t
   #touch .sm{width:46px;height:46px;font-size:18px;top:max(12px,env(safe-area-inset-top))}
   #touch #tcP{left:calc(50% + 4px)}
   #touch #tcC{left:calc(50% - 50px)}
+  #touch #tcW{display:none}
+  body.bike #touch #tcW{display:grid;right:max(16px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 108px);width:96px;height:58px;border-radius:29px;font-size:14px}
+  @media (min-height:700px){body.bike #touch #tcW{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 136px);width:124px}}
   body.touch #speed{bottom:auto!important;top:16px}
   /* tablets: bigger buttons */
   @media (min-height:700px){#touch .big{width:108px;height:108px;font-size:34px}#touch #tcR{left:calc(max(16px,env(safe-area-inset-left)) + 122px)}#touch #tcG{width:124px;height:124px;font-size:20px}#touch #tcB{right:calc(max(16px,env(safe-area-inset-right)) + 138px);font-size:17px}}
@@ -460,11 +473,12 @@ table.records{width:100%;border-collapse:collapse;font-size:13px}table.records t
   <div id="info" class="panel"></div>
   <div id="speed" class="panel"><div id="gear">N</div><div id="gmode">MANUAL</div><div class="val" id="spd">0</div><div class="unit">KM/H</div><div id="tach"><div id="tachFill"></div><div id="redline"></div></div><div id="rpm">0 rpm</div><div id="aids"></div></div>
   <div id="keys" class="panel">
-    <kbd>W</kbd> gas &nbsp;·&nbsp; <kbd>S</kbd> brake &nbsp;·&nbsp; <kbd>A</kbd><kbd>D</kbd> steer (hold = more) &nbsp;·&nbsp; <kbd>V</kbd> mouse steering &nbsp;·&nbsp; <kbd>H</kbd> handbrake<br>
+    <kbd>W</kbd> gas &nbsp;·&nbsp; <kbd>S</kbd> brake &nbsp;·&nbsp; <kbd>A</kbd><kbd>D</kbd> steer (hold = more) &nbsp;·&nbsp; <kbd>V</kbd> mouse steering &nbsp;·&nbsp; <span id="hbKey"><kbd>H</kbd> handbrake</span><br>
     <kbd id="gearKeys">1–6</kbd> gears &nbsp;·&nbsp; <kbd>0</kbd> reverse &nbsp;·&nbsp; <kbd>N</kbd> neutral &nbsp;·&nbsp; <kbd>T</kbd> auto/manual<br>
     <kbd>R</kbd> restart &nbsp;·&nbsp; <kbd>C</kbd> camera &nbsp;·&nbsp; <kbd>F</kbd> fullscreen &nbsp;·&nbsp; <kbd>M</kbd> sound &nbsp;·&nbsp; <kbd>Esc</kbd> menu
   </div>
   <div id="banner" class="panel"></div>
+  <div id="trick" class="panel hidden"><div class="tname" id="trickName"></div><div class="tmeter"><i class="tzone" id="trickZone"></i><b id="trickMark"></b></div><div class="tpts" id="trickPts"></div></div>
   <div id="tele" class="panel" aria-label="Telemetry"><div class="th">TELEMETRY <small>I</small></div>
     <div class="tcar"><b id="tFL"></b><b id="tFR"></b><i></i><b id="tRL"></b><b id="tRR"></b></div>
     <div class="trow"><span>Brakes</span><span id="tBrk"></span></div><div class="tbar"><i id="tBrkBar"></i></div>
@@ -477,6 +491,7 @@ table.records{width:100%;border-collapse:collapse;font-size:13px}table.records t
   <div class="t big" id="tcR" data-code="ArrowRight">&#9654;</div>
   <div class="t big" id="tcB" data-code="ArrowDown">BRAKE</div>
   <div class="t big" id="tcG" data-code="ArrowUp">GAS</div>
+  <div class="t" id="tcW" data-code="Space">WHEELIE</div>
   <div class="t sm" id="tcC" data-code="KeyC" title="Camera">&#128247;</div>
   <div class="t sm" id="tcP" data-code="Escape" title="Pause">II</div>
 </div>
@@ -1502,6 +1517,7 @@ class Car {
     this.slide = 0; this.latSat = 0;
     this.wImp = 0; this.yawRate = 0; this.yawT = 0; this.spinning = false;   // extra spin from collisions (rad/s), damped by the tyres
     this.gear = 1; this.shiftT = 0; this.rpm = this.spec.idle; this.wheelspin = 0; this.limiter = false; this.shifted = false;
+    this.wh = 0; this.whV = 0;   // bikes: wheelie (+) or stoppie (-) angle
   }
   get speed() { return Math.hypot(this.vx, this.vy); }
   get slipAngle() { return Math.atan2(Math.abs(this.vL), Math.abs(this.vF) + 0.001); }
@@ -3688,7 +3704,12 @@ function syncCarObject(obj, pose, steer, spin, braking) {
     const lg = pose.latG ?? (pose.v || pose.vF || 0) * (pose.yawRate || 0) / 9.81;
     obj.lean = (obj.lean || 0) + (clamp(Math.atan(lg || 0), -1.05, 1.05) - (obj.lean || 0)) * .22; lean = obj.lean; pose.leanNow = lean;
   }
-  obj.group.rotation.set((pose.roll || 0) + lean, -pose.h, pose.pitch || 0);
+  let wh = 0;
+  if (obj.model === 'moto' && pose.wh && !REPLAY.on) {   // a wheelie turns the bike about its back wheel, a stoppie about its front one
+    wh = pose.wh; const px = wh > 0 ? -.73 : .72, dx = px - px * Math.cos(wh), dy = -px * Math.sin(wh);
+    obj.group.position.x += Math.cos(pose.h) * dx; obj.group.position.z += Math.sin(pose.h) * dx; obj.group.position.y += dy;
+  }
+  obj.group.rotation.set((pose.roll || 0) + lean, -pose.h, (pose.pitch || 0) + wh);
   // body on its springs: nose dives under braking, squats under power, leans out in corners (stiffer on race cars)
   const body = obj.group.children[0], stiff = (obj.cls === 'road' ? 1 : obj.cls === 'gt' ? .55 : .25) * (1 - .15 * (pose.spec && pose.spec.stiff || 0));
   const axS = pose.axS ?? -(pose.acc || 0), latG = pose.latG ?? (pose.v || 0) * (pose.yawRate || 0) / 9.81;
@@ -5894,7 +5915,7 @@ class Race {
     const penNote = this.penLog.length ? `<tr><td colspan="4" style="color:#ff9a8a;font-size:.85em;padding-top:10px">Penalties: ${this.penLog.map(p => `+${p.sec} s ${p.why}`).join(' · ')}</td></tr>` : '';
     const careerNote = game.cfg && game.cfg.challenge ? Challenges.raceDone(st) : game.cfg && game.cfg.career && game.cfg.career.event ? Career.raceDone(game.cfg, st) : '';
     $('resultsTitle').textContent = `${this.world.name} — ${this.spec.pid === 'road_rick' ? 'Rickshaw' : isBike(this.spec.pid) ? 'GP Bike' : this.cls === 'f1' ? 'F1' : this.cls === 'gt' ? 'GT3' : 'Road car'} race, ${this.laps} lap${this.laps > 1 ? 's' : ''}`;
-    $('resultsTable').innerHTML = `<tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>` + rows + penNote + careerNote;
+    $('resultsTable').innerHTML = `<tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>` + rows + penNote + Tricks.resultsRow() + careerNote;
     Menu.show('results'); setPaused(true, true);
   }
   showNetResults(st) {   // finished players by time, then those still racing (by distance), then anyone who left
@@ -5908,7 +5929,7 @@ class Race {
     }).join('');
     const me = st.findIndex(r => r.player), mine = me >= 0 && st[me].finished ? `<tr><td colspan="4" style="padding-top:10px;font-weight:700">You finished ${['1st', '2nd', '3rd', '4th', '5th', '6th'][me] || me + 1 + 'th'} of ${st.length}</td></tr>` : '';
     $('resultsTitle').textContent = `🌐 ${this.world.name} — online race, ${st.length} players, ${this.laps} lap${this.laps > 1 ? 's' : ''}`;
-    $('resultsTable').innerHTML = `<tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>` + rows + mine;
+    $('resultsTable').innerHTML = `<tr><th>Pos</th><th>Driver</th><th>Time</th><th>Best lap</th></tr>` + rows + mine + Tricks.resultsRow();
     const keep = Menu.screen === 'results' ? Menu.sel : 0; Menu.show('results'); Menu.sel = keep; Menu.highlight(); setPaused(true, true);
   }
 }
@@ -7634,6 +7655,9 @@ function startSession(cfg) {
   game.car.spec = tunedSpec(cfg.car, undefined, cfg.variant || cfg.car);   // your car model + garage setup (AI cars use the standard one)
   game.car.length = game.car.spec.length; game.car.width = game.car.spec.width; game.car.wheelbase = game.car.spec.wheelbase;
   const model = modelOf(cfg.car, cfg.variant);
+  game.car.isBike = model === 'moto'; Tricks.reset(game.car);
+  document.body.classList.toggle('bike', game.car.isBike);
+  $('hbKey').innerHTML = game.car.isBike ? '<kbd>Space</kbd> wheelie (with <kbd>S</kbd>: stoppie)' : '<kbd>H</kbd> handbrake';
   // your car (with its interior), on its own layer so the mirror camera can't see it
   GFX.carsRoot.clear();
   const myTeam = cfg.career && !model ? Career.team() : null;   // in a career race your team's livery
@@ -7847,6 +7871,94 @@ function tryOvertake(car) {
   }
   E.ot = 8; E.otLap = lap; E.soc = Math.min(1, E.soc + .25); banner('⚡ OVERTAKE MODE');
 }
+/* ============================ WHEELIE TRICKS (bikes) ============================
+   On a bike, Space (or H, ✕/A on a controller, WHEELIE on a phone) is the trick button. It works in every race and in free rides.
+   - Hold it with the gas on (above 20 km/h) and the front wheel comes up. Let go and it comes back down.
+   - Keep the meter in the green zone for double points. Past the zone the bike wants to tip over by itself:
+     let go, or tap the brake, or you loop out (and lose most of your speed).
+   - Hold it while braking hard (above 45 km/h) for a stoppie: the back wheel comes up and balances until you let go or stop.
+   - With a wheel in the air you can only steer a little. Points get bigger the faster you go.             */
+const TRICK = {
+  minV: 5.5, stopV: 12.5,         // m/s needed for a wheelie / a stoppie
+  up: .6, down: .8, drop: 2.2,  // rad/s: lifting, coming down on its own, coming down with the brake on (or no gas)
+  zone: [.38, .68], tip: .72, loop: 1.0,   // wheelie angles (rad): the green zone, where it starts to tip over, where you loop out
+  sUp: .75, sDown: 1.3, sHold: -.3, sZone: [-.38, -.18],   // stoppie (back wheel up): how fast, and where it balances
+  steer: .35,                     // how much you can steer with a wheel in the air
+};
+const TRICK_BEST = 'erikamoto.v1.trickBest';
+const Tricks = {
+  cur: null, total: 0, count: 0, bestRun: 0, msg: '',
+  reset(car) { if (car) { car.wh = 0; car.whV = 0; } this.cur = null; this.total = 0; this.count = 0; this.bestRun = 0; },
+  allBest() { const v = +load(TRICK_BEST); return isFinite(v) ? v : 0; },
+  // runs before the bike's physics step: moves the wheelie angle, scores it, and changes the controls while a wheel is up
+  step(car, inp, dt) {
+    const btn = !!inp.handbrake; inp = { ...inp, handbrake: false };   // on a bike the handbrake button is the trick button
+    const c = Math.cos(car.h), s = Math.sin(car.h), vF = car.vx * c + car.vy * s;
+    const a0 = car.wh || 0; let a = a0, rate, startStoppie = false;
+    if (a >= 0 && btn && inp.brake > .5 && vF > TRICK.stopV && a < .02) { rate = -TRICK.sUp; startStoppie = true; }   // start a stoppie
+    else if (a < 0) rate = btn && inp.brake > .5 && vF > 3 ? (a > TRICK.sHold ? -TRICK.sUp : 0) : TRICK.sDown;   // a stoppie rises to its balance point and stays there
+    else if (btn && inp.throttle > .3 && vF > TRICK.minV && car.gear > 0) rate = TRICK.up;
+    else rate = inp.brake > .3 ? -TRICK.drop : inp.throttle < .3 ? -TRICK.drop * .7 : -TRICK.down;
+    if (a > TRICK.tip && !(inp.brake > .3)) rate += (a - TRICK.tip) * 9;   // past the balance point it keeps going over
+    car.whV += (rate - car.whV) * Math.min(1, dt * 9);
+    a += car.whV * dt;
+    if ((a0 > 0 || (a0 === 0 && !startStoppie)) && a <= 0 || a0 < 0 && a >= 0) { a = 0; car.whV = 0; }   // wheel back on the ground
+    car.wh = a;
+    // looped out: too far over
+    if (a > TRICK.loop) {
+      car.wh = 0; car.whV = 0; car.vx *= .15; car.vy *= .15; this.cur = null;
+      game.shake = 1; banner('💥 LOOPED OUT! Trick lost', true);
+      return inp;
+    }
+    const up = Math.abs(a) > .09;
+    if (up) {
+      const stoppie = a < 0, z = stoppie ? TRICK.sZone : TRICK.zone, inZone = a >= z[0] && a <= z[1];
+      if (!this.cur) this.cur = { stoppie, t: 0, pts: 0, zoneT: 0 };
+      const T = this.cur; T.t += dt; if (inZone) T.zoneT += dt;
+      T.pts += dt * (20 + Math.max(0, vF) * 3.6 * .5) * (inZone ? 2 : 1);
+      T.inZone = inZone;
+      inp.steer *= TRICK.steer;   // front wheel in the air (or loaded up in a stoppie): only a little steering
+      if (!stoppie) inp.brake = Math.min(inp.brake, .25);   // the front brake can't stop a wheel that's in the air
+    } else if (this.cur && a === 0) this.land();
+    return inp;
+  },
+  land() {
+    const T = this.cur; this.cur = null;
+    if (!T || T.t < .6) return;   // a little hop doesn't count
+    const pts = Math.round(T.pts / 5) * 5;
+    const name = T.stoppie ? (T.t > 2.5 ? 'LONG STOPPIE' : 'STOPPIE') : T.t > 10 ? 'MEGA WHEELIE' : T.t > 5 ? 'LONG WHEELIE' : 'WHEELIE';
+    this.total += pts; this.count++; this.bestRun = Math.max(this.bestRun, pts);
+    let txt = `🏍️ ${name} ${T.t.toFixed(1)} s  +${pts.toLocaleString()}`;
+    if (pts > this.allBest()) { store(TRICK_BEST, pts); if (pts >= 100) txt += '  ⭐ NEW BEST!'; }
+    banner(txt);
+  },
+  // the balance meter, under the banner
+  hud(car) {
+    const el = $('trick'), on = !!(car && car.isBike && this.cur && Math.abs(car.wh || 0) > .09);
+    el.classList.toggle('hidden', !on && !(car && car.isBike && this.total > 0));
+    if (!car || !car.isBike) return;
+    const T = this.cur, stoppie = T ? T.stoppie : false;
+    const lo = stoppie ? -.5 : 0, hi = stoppie ? 0 : TRICK.loop, pct = (v) => (stoppie ? (hi - v) / (hi - lo) : (v - lo) / (hi - lo)) * 100;
+    const z = stoppie ? TRICK.sZone : TRICK.zone;
+    const zl = Math.min(pct(z[0]), pct(z[1])), zr = Math.max(pct(z[0]), pct(z[1]));
+    const key = on ? `${stoppie}|${T.t.toFixed(1)}|${Math.round(T.pts)}|${T.inZone}|${Math.round(pct(car.wh) * 2)}` : 'tot' + this.total;
+    if (key === this.lastKey) return; this.lastKey = key;
+    $('trickName').textContent = on ? `${stoppie ? 'STOPPIE' : 'WHEELIE'} ${T.t.toFixed(1)} s${T.inZone ? '  ×2' : ''}` : `TRICKS ${this.total.toLocaleString()}`;
+    $('trickPts').textContent = on ? `${Math.round(T.pts).toLocaleString()} points · keep it in the green` : `${this.count} trick${this.count === 1 ? '' : 's'} · best ${this.bestRun.toLocaleString()}`;
+    el.querySelector('.tmeter').style.display = on ? '' : 'none';
+    if (on) {
+      $('trickZone').style.left = zl + '%'; $('trickZone').style.width = (zr - zl) + '%';
+      $('trickMark').style.left = clamp(pct(car.wh), 0, 100) + '%';
+    }
+    el.classList.toggle('zone', on && !!T.inZone);
+    el.classList.toggle('danger', on && !stoppie && car.wh > TRICK.tip);
+  },
+  resultsRow() {
+    if (!game.car || !game.car.isBike) return '';
+    const best = this.allBest();
+    return `<tr><td colspan="4" style="padding-top:10px;font-weight:700">🏍️ Trick points: ${this.total.toLocaleString()}${this.count ? ` <small style="opacity:.7">(${this.count} trick${this.count === 1 ? '' : 's'}, best ${this.bestRun.toLocaleString()})</small>` : ' <small style="opacity:.7">(hold Space with the gas on to pull a wheelie)</small>'}${best ? ` <small style="opacity:.7">· all-time best trick ${best.toLocaleString()}</small>` : ''}</td></tr>`;
+  },
+};
 function step(dt, inp) {
   const w = game.world, car = game.car;
   if (game.race && game.race.playerFinished) { inp = { steer: inp.steer, throttle: 0, brake: 0.25, handbrake: false, up: false, down: false }; }
@@ -7864,6 +7976,7 @@ function step(dt, inp) {
   tg *= DMG.apply(car, dt);
   car.tyreGripNow = tg;
   inp = driverAids(car, inp, dt);
+  if (car.isBike) inp = Tricks.step(car, inp, dt);
   if (game.chal) game.chal.vmax = Math.max(game.chal.vmax, car.speed * 3.6);
   if (car.fuel != null) { FUEL.update(car, dt, inp.throttle); if (car.fuel <= 0) inp = { ...inp, throttle: 0 }; }
   car.update(dt, w.pitLimit ? w.pitLimit(car, inp) : inp, tg === 1 ? sf : Object.assign({}, sf, { grip: sf.grip * tg, traction: sf.traction * tg }));
@@ -8964,6 +9077,7 @@ function updateHUD(dt) {
   // hint for manual reverse
   if (!game.race && !car.auto && car.gear > 0 && Input.is('down') && car.speed < 0.5) { game.revHint = (game.revHint || 0) + dt; if (game.revHint > 1.2) { banner('Press 0 for reverse'); game.revHint = -3; } }
   else if ((game.revHint || 0) > 0) game.revHint = 0;
+  Tricks.hud(car);
   const html = game.world.hudHTML(game);
   if (html !== lastHud) { $('info').innerHTML = html; lastHud = html; }
   const audioBlocked = Sound.ctx && Sound.ctx.state !== 'running' && !Sound.muted;
