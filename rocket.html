@@ -420,7 +420,7 @@ function step(c, dt, ctl) {
 const KARMAN = 100e3, GEO = 35786e3, MOON = 384400e3;
 const MISSIONS = [
   { id: 'hop', name: 'Grasshopper hop', rocket: 'grasshopper', type: 'hop', alt: 250, padD: 0, zone: 40, landV: 6, pay: 300, rank: 0,
-    brief: 'Lift off, climb to 250 m and come back down on the pad, slower than 6 m/s. The tips at the bottom of the screen tell you what to do. Number keys set the throttle: 6 is 60%, about enough to hover.' },
+    brief: 'Lift off, climb to 250 m and come back down on the pad, slower than 6 m/s. Number keys set the throttle: 6 is 60%, about enough to hover.' },
   { id: 'v2', name: 'The first rocket in space', rocket: 'v2', type: 'space', pay: 400, rank: 0,
     brief: 'Fly the V-2 straight up past 100 km, the edge of space. It has no throttle, so it is all about pointing it the right way.' },
   { id: 'ns', name: 'Space tourists', rocket: 'newshepard', type: 'spaceland', padD: -1500, zone: 300, pay: 700, rank: 0,
@@ -1671,6 +1671,7 @@ const Game = {
     else if (s && s.left <= 0 && c.k < c.st.length - 1) tip = 'Stage empty: press <b>Space</b> to drop it';
     else if (!c.on && s && s.left > 0 && M.type === 'land' && r.assist !== 'auto') tip = r.mem.ph === 'burn' ? '' : h > 30e3 ? 'Turn engine-first (A/D) and press <b>Space</b> for the entry burn' : h < 4000 ? 'Light the landing burn: <b>Space</b>, then throttle to land softly' : '';
     else if (r.assist === 'manual' && c.flown && h < 2000 && M.type !== 'land' && M.type !== 'hop' && L.vr > 0) tip = 'Tip over east: hold <b>D</b> a little, then follow the green guide';
+    tip = '';   // no tips: Fernando switched them off with the assists (2026-11-29)
     $('hTip').innerHTML = tip;
     this.drawAtt(); if (slow || $('hMap').classList.contains('big')) this.drawMap();
   },
