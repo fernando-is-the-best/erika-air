@@ -367,7 +367,7 @@ B.at = function (c, s) { const N = c.N, f = ((s / c.ds) % N + N) % N, i = Math.f
 // Jump ramps float on the straights (off to one side, so you can take them or go round). Off a ramp or a big wave you fly: in the
 // air ◀ ▶ do a barrel roll and BACK does a backflip. Land level (wheel the boat round to upright) for points and a speed boost;
 // land on your side or upside down and you wipe out.
-B.STUNT = { rollRate: 7.5, flipRate: 6, level: .62, boost: 5 };
+B.STUNT = { rollRate: 7.5, flipRate: 6, level: .75, boost: 5 };
 B.placeRamps = function (S, N, ds, gates, C) {
   const q = C.buoy || 1, len = 13 * q, w = 9 * q, ht = 2.3 * q, cand = [];
   for (let g = 1; g < gates.length; g++) {
@@ -419,8 +419,8 @@ B.stuntStep = function (game, R, inp, dt, wasAir) {
     s.rv += (wantR - s.rv) * Math.min(1, dt * 7); s.fv += (wantF - s.fv) * Math.min(1, dt * 6);
     // no buttons: settle to the nearest upright, so a small wobble still lands
     const TW = Math.PI * 2, nr = Math.round(s.roll / TW) * TW, nf = Math.round(s.flip / TW) * TW;
-    if (!wantR) s.rv += (nr - s.roll) * dt * 14 - s.rv * dt * 4;
-    if (!wantF) s.fv += (nf - s.flip) * dt * 14 - s.fv * dt * 4;
+    if (!wantR) s.rv += (nr - s.roll) * dt * 30 - s.rv * dt * 11;
+    if (!wantF) s.fv += (nf - s.flip) * dt * 30 - s.fv * dt * 11;
     s.roll += s.rv * dt; s.flip += s.fv * dt;
     b.tRoll = s.roll; b.tFlip = s.flip;
     return;

@@ -4055,10 +4055,12 @@ class FlatWorld {
       if (x > this.ice.x - 10 && x < this.ice.x + this.ice.w + 10 && y > this.ice.y - 10 && y < this.ice.y + this.ice.h + 10) continue;
       if (Math.hypot(x - this.pad.x, y - this.pad.y) < this.pad.r + 15) continue;
       if (Math.hypot(x - 190, y - 150) < 50 || (y > -85 && y < -55 && x > 40 && x < 280)) continue;
+      if (y < -245) continue;   // the stunt strip
       this.obstacles.push({ x, y, r: 1.0, kind: 'tires', dynamic: false });
     }
     this.combo = 0; this.idle = 0; this.drifting = false; this.total = 0;
     this.best = load('cargame.v1.flat.bestDrift') || 0;
+    this.ramps = stuntRamps(); this.stuntTotal = 0; this.stuntBest = load(STUNT.key) || 0;
   }
   addCone(x, y) { this.obstacles.push({ x, y, r: .35, kind: 'cone', dynamic: true, vx: 0, vy: 0 }); }
   spawn() { return { x: 0, y: 0, h: -Math.PI / 2 }; }
@@ -4102,10 +4104,87 @@ class FlatWorld {
       <div class="row"><span>Surface</span><b>${this.surfaceFor(game.car).name}</b></div>
       <div class="row"><span>Drift</span><b>${this.drifting ? Math.round(this.combo) : '–'}</b></div>
       <div class="row"><span>Total</span><b>${this.total}</b></div>
-      <div class="row"><span>Best drift</span><b>${this.best}</b></div>`;
+      <div class="row"><span>Best drift</span><b>${this.best}</b></div>
+      <div class="row"><span>Stunts</span><b>${(this.stuntTotal || 0).toLocaleString()}</b></div>
+      <div class="row"><span>Best stunt</span><b>${(this.stuntBest || 0).toLocaleString()}</b></div>`;
   }
 }
-registerWorld({ id: 'flat', name: 'Flat World', desc: 'Huge open lot with a slalom, cone ring, skidpad and an ice patch. Drift for points.', make: () => new FlatWorld() });
+registerWorld({ id: 'flat', name: 'Flat World', desc: 'Huge open lot with a slalom, cone ring, skidpad, an ice patch and stunt ramps. Drift and do stunts for points.', make: () => new FlatWorld() });
+
+/* ---------------------------- STUNT RAMPS ----------------------------
+   Flat World's stunt strip: a small, a big and a mega ramp each way along the south end of the lot.
+   Drive up one and you fly. In the air ◀ ▶ do a barrel roll and the brake does a backflip; let go and
+   the car settles upright. Land on your wheels for stunt points and a speed boost; land on your roof
+   or your side and you crash. Hit a ramp from the side or the back and it's a wall.                  */
+const STUNT = { rollRate: 7, flipRate: 5.5, level: .75, boost: 4, maxVz: 11, key: (MOTO ? 'erikamoto.v1' : 'cargame.v1') + '.flat.bestStunt' };
+function stuntRamps() {
+  const R = (x, y, h, len, ht, w, name) => ({ x, y, h, len, ht, w, name, ang: Math.atan2(ht, len), c: Math.cos(h), s: Math.sin(h) });
+  return [
+    R(-280, -300, 0, 8, 1.2, 8, 'small'), R(-60, -300, 0, 11, 2.4, 9, 'big'), R(170, -300, 0, 15, 3.8, 10, 'mega'),
+    R(280, -355, Math.PI, 8, 1.2, 8, 'small'), R(60, -355, Math.PI, 11, 2.4, 9, 'big'), R(-170, -355, Math.PI, 15, 3.8, 10, 'mega'),
+  ];
+}
+const Stunt = {
+  // in the air: no tyres, just gravity. Spins come from the keys (once you've let go of them after take-off)
+  fly(car, w, inp, dt) {
+    const S = STUNT, s = car.stunt;
+    car.x += car.vx * dt; car.y += car.vy * dt; car.vz -= 9.81 * dt; car.z += car.vz * dt; s.t += dt;
+    car.yawRate = 0; car.slide = 0; car.wheelspin = 0; car.braking = false; car.throttle = inp.throttle;
+    const E = car.spec; if (car.gear > 0) car.rpm += ((inp.throttle > .1 ? E.limit * .96 : E.idle) - car.rpm) * Math.min(1, dt * 3);
+    // the keys themselves (keyboard steering eases in and out, which would make spins hard to stop), or a stick / trigger pushed well over
+    const kb = (Input.is('right') ? 1 : 0) - (Input.is('left') ? 1 : 0), st = kb || (Math.abs(inp.steer) > .5 ? inp.steer : 0), br = Input.is('down') || inp.brake > .4;
+    if (!s.armed && !st && !br) s.armed = true;
+    const wantR = s.armed ? clamp(st, -1, 1) * S.rollRate : 0, wantF = s.armed && br ? S.flipRate : 0, TW = Math.PI * 2;
+    s.rv += (wantR - s.rv) * Math.min(1, dt * 7); s.fv += (wantF - s.fv) * Math.min(1, dt * 6);
+    if (!wantR) s.rv += (Math.round(s.roll / TW) * TW - s.roll) * dt * 30 - s.rv * dt * 11;
+    if (!wantF) s.fv += (Math.round(s.flip / TW) * TW - s.flip) * dt * 30 - s.fv * dt * 11;
+    s.roll += s.rv * dt; s.flip += s.fv * dt;
+    s.p0 += (0 - s.p0) * Math.min(1, dt * 1.2);   // the nose drops from the ramp angle as you fly
+    car.roll = s.roll; car.pitch = s.p0 + s.flip; car.stuntZ = car.z;
+    if (car.z <= 0) { car.z = 0; car.air = false; this.land(car, w); }
+  },
+  // on the ground: ride a ramp up to the lip and take off; bump into its sides
+  ground(car, w, dt) {
+    car.stuntZ = 0;
+    for (const r of w.ramps) {
+      const dx = car.x - r.x, dy = car.y - r.y, a = dx * r.c + dy * r.s, sd = -dx * r.s + dy * r.c, hw = r.w / 2 + car.width * .3;
+      if (Math.abs(sd) > hw || a < -.5 || a > r.len + .3) { if (car.ramp === r) car.ramp = null; continue; }
+      const vA = car.vx * r.c + car.vy * r.s;
+      if (car.ramp !== r) {
+        if (a < 2.5 && vA > 1 && Math.cos(car.h - r.h) > .4) car.ramp = r;
+        else {   // the side or the back of the ramp: a wall
+          const penS = hw - Math.abs(sd), penB = r.len + .3 - a;
+          if (penS < penB) { const sg = Math.sign(sd || 1), nx = -r.s * sg, ny = r.c * sg; car.x += nx * penS; car.y += ny * penS; const v = hitStatic(car, car.x, car.y, nx, ny, .15, .4); if (v > 4) game.shake = Math.max(game.shake, Math.min(1, v / 18)); }
+          else { car.x += r.c * penB; car.y += r.s * penB; const v = hitStatic(car, car.x, car.y, r.c, r.s, .15, .4); if (v > 4) game.shake = Math.max(game.shake, Math.min(1, v / 18)); }
+          continue;
+        }
+      }
+      if (a >= r.len) {   // off the lip
+        car.ramp = null; car.air = true; car.z = r.ht;
+        car.vz = clamp(Math.max(vA, 0) * Math.sin(r.ang) * 1.15, 1.5, STUNT.maxVz);
+        car.stunt = { t: 0, roll: 0, flip: 0, rv: 0, fv: 0, armed: false, p0: r.ang, ramp: r.name };
+        car.stuntZ = car.z; return;
+      }
+      const f = clamp(a / r.len, 0, 1); car.z = r.ht * f; car.pitch = r.ang * Math.cos(car.h - r.h); car.roll = 0; car.stuntZ = car.z;
+    }
+  },
+  land(car, w) {
+    const s = car.stunt, S = STUNT, TW = Math.PI * 2; car.stunt = null; car.roll = 0; car.pitch = 0; car.stuntZ = 0;
+    const offR = Math.abs(s.roll - Math.round(s.roll / TW) * TW), offF = Math.abs(s.flip - Math.round(s.flip / TW) * TW);
+    const rolls = Math.round(Math.abs(s.roll) / TW), flips = Math.round(Math.abs(s.flip) / TW);
+    game.shake = Math.max(game.shake, Math.min(1, .25 + s.t * .2));
+    if (offR > S.level || offF > S.level) {
+      car.vx *= .3; car.vy *= .3; car.yawRate = (Math.random() < .5 ? -1 : 1) * 3; game.shake = 1; Sound.impact && Sound.impact(14);
+      banner('💥 Crash! Let go of the keys to land on your wheels', true); return;
+    }
+    const names = []; if (rolls) names.push(rolls > 1 ? rolls + 'x Barrel roll' : 'Barrel roll'); if (flips) names.push(flips > 1 ? flips + 'x Backflip' : 'Backflip');
+    const pts = Math.round((s.t * 100 + rolls * 500 + flips * 800) * (rolls && flips ? 1.5 : 1) * (s.ramp === 'mega' ? 1.5 : 1) / 10) * 10;
+    if (names.length) { const v = Math.hypot(car.vx, car.vy) || 1, k = (v + S.boost * (rolls + flips)) / v; car.vx *= k; car.vy *= k; }
+    w.stuntTotal = (w.stuntTotal || 0) + pts;
+    const best = pts > (w.stuntBest || 0); if (best) { w.stuntBest = pts; store(S.key, pts); }
+    banner((names.length ? '🤸 ' + names.join(' + ') + '!' : s.ramp === 'mega' ? '🚀 Mega air!' : '✈️ Big air!') + ' +' + pts.toLocaleString() + (best ? ' · new best!' : ''));
+  },
+};
 
 /* ------------------------------ CIRCUITS ------------------------------
    Real circuits. Centrelines from the TUMFTM racetrack-database (LGPL-3.0)
@@ -5443,6 +5522,17 @@ FlatWorld.prototype.build3D = function (root) {
     m.use('metal').box(x, 0, z, .45, 18, .45, hex('#8d939a'));
     m.use('glow').box(x, 18, z, 2.4, .5, 1.2, hex('#fff6d8'));
   }
+  // stunt ramps: yellow-and-black top, coloured sides (green small, blue big, red mega), a dashed run-up line on the ground
+  for (const r of this.ramps || []) {
+    const P = (a, sd, y) => [r.x + r.c * a - r.s * sd, y, r.y + r.s * a + r.c * sd], hw = r.w / 2, side = hex({ small: '#2f9e44', big: '#1f5fbf', mega: '#d63a2f' }[r.name]);
+    m.use('props');
+    const n = Math.max(4, Math.round(r.len / 1.6));
+    for (let k = 0; k < n; k++) { const a0 = k / n * r.len, a1 = (k + 1) / n * r.len; m.quad(P(a0, -hw, r.ht * a0 / r.len), P(a0, hw, r.ht * a0 / r.len), P(a1, hw, r.ht * a1 / r.len), P(a1, -hw, r.ht * a1 / r.len), hex(k % 2 ? '#1b1d22' : '#f2c21a')); }
+    for (const sg of [-1, 1]) m.tri(P(0, sg * hw, .01), P(r.len, sg * hw, r.ht), P(r.len, sg * hw, 0), side);
+    m.quad(P(r.len, -hw, 0), P(r.len, -hw, r.ht), P(r.len, hw, r.ht), P(r.len, hw, 0), side);
+    m.use('paint');
+    for (let a = -130; a < -4; a += 8) m.quad(P(a, -.25, .02), P(a, .25, .02), P(a + 4, .25, .02), P(a + 4, -.25, .02), hex('#f4f4f4'));
+  }
   root.add(...m.meshes());
   // tyre stacks and cones
   const Pr = propGeos();
@@ -6292,7 +6382,7 @@ function trackSVG(key, cls = '') {
   return `<svg viewBox="0 0 100 70" class="${cls}"><path d="${T.d}" class="trk-line"/><circle cx="${T.sx.toFixed(1)}" cy="${T.sy.toFixed(1)}" r="2.6" class="trk-start"/></svg>`;
 }
 function trackFacts(key) {
-  if (key === 'flat') return { kind: 'Open lot', stats: [['Size', '600 m'], ['Features', 'Slalom · skidpad · ice']] };
+  if (key === 'flat') return { kind: 'Open lot', stats: [['Size', '600 m'], ['Features', 'Slalom · skidpad · ice · stunt ramps']] };
   const t = TRACK_DATA[key], el = ELEVATION[key], corners = (CORNERS[key] || []).length;
   const rise = el ? Math.round(Math.max(...el.map(e => e[1])) - Math.min(...el.map(e => e[1]))) : 0;
   const st = [['Length', t.km.toFixed(3) + ' km'], ['Named corners', corners || '—'], ['Elevation', rise ? rise + ' m' : 'flat']];
@@ -7371,7 +7461,7 @@ const Menu = {
   },
   previewTrack(k) {
     if (this.previewed === k && $('trackPreview').innerHTML) return; this.previewed = k;
-    const t = k === 'flat' ? { name: 'Flat World', country: 'Open test area — slalom, skidpad and an ice patch' } : TRACK_DATA[k], f = trackFacts(k);
+    const t = k === 'flat' ? { name: 'Flat World', country: 'Open test area — slalom, skidpad, an ice patch and stunt ramps' } : TRACK_DATA[k], f = trackFacts(k);
     $('trackPreview').innerHTML = `${trackSVG(k)}<div><h2>${t.name}</h2><div class="ctry">${t.country} · ${f.kind}</div><div class="stats">${f.stats.map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>`;
   },
   renderSetup() {
@@ -7865,10 +7955,14 @@ function step(dt, inp) {
   inp = driverAids(car, inp, dt);
   if (game.chal) game.chal.vmax = Math.max(game.chal.vmax, car.speed * 3.6);
   if (car.fuel != null) { FUEL.update(car, dt, inp.throttle); if (car.fuel <= 0) inp = { ...inp, throttle: 0 }; }
+  const flying = w.ramps && car.air;   // off a stunt ramp: no tyres in the air (see Stunt)
+  if (flying) Stunt.fly(car, w, inp, dt);
+  else {
   car.update(dt, w.pitLimit ? w.pitLimit(car, inp) : inp, tg === 1 ? sf : Object.assign({}, sf, { grip: sf.grip * tg, traction: sf.traction * tg }));
   tyreUpdate(car, dt);
   brakeUpdate(car, dt, inp.brake || 0);
   slipstream(car, dt);
+  }
   // hills: gravity pulls you back going uphill and speeds you up going down
   if (GFX.hWorld) {
     groundPose(car, car.length, car.width);
@@ -7878,7 +7972,8 @@ function step(dt, inp) {
     const gl = 9.81 * Math.sin(car.roll) * dt * .6;
     car.vx += -Math.sin(car.h) * gl; car.vy += Math.cos(car.h) * gl;
     car.bankAssist = 9.81 * Math.abs(Math.sin(car.roll)) * 1.4;
-  } else { car.z = 0; car.pitch = 0; car.roll = 0; }
+  } else if (!flying) { car.z = 0; car.pitch = 0; car.roll = 0; }
+  if (w.ramps && !flying) Stunt.ground(car, w, dt);
   const impact = collideCar(car, w.obstacles);
   if (impact > 0) { game.shake = Math.max(game.shake, Math.min(1, impact / 18)); w.onImpact && w.onImpact(impact); game.impactV = Math.max(game.impactV || 0, impact); }
   if (coneHit > 1) game.coneV = Math.max(game.coneV || 0, coneHit);
@@ -7995,7 +8090,7 @@ function cameraView(force) {
         if (off > 0 && Math.abs(lat) > off - 0.6 && Math.abs(lat) < off + 30) { const t = w.tan[i], pen = Math.abs(lat) - (off - 0.6); eye[0] -= -t.y * sg * pen; eye[2] -= t.x * sg * pen; }
       }
     }
-    return { eye, tgt: [car.x + fx * 4, 0.9 + GFX.heightAt(car.x + fx * 4, car.y + fz * 4), car.y + fz * 4], up: upv, fov: (64 + 10 * sp) * DEG, near: .3 };
+    return { eye, tgt: [car.x + fx * 4, 0.9 + (car.stuntZ || 0) + GFX.heightAt(car.x + fx * 4, car.y + fz * 4), car.y + fz * 4], up: upv, fov: (64 + 10 * sp) * DEG, near: .3 };
   }
   const hgt = 45 + 40 * sp;
   return { eye: [car.x + jitter(), hgt + (car.z || 0), car.y + jitter()], tgt: [car.x + fx * .01, car.z || 0, car.y + fz * .01], up: [fx, 0, fz], fov: 55 * DEG, near: 1 };
