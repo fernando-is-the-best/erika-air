@@ -187,8 +187,8 @@ const TRACKS = {
   hairpins: { name: 'Neon Hairpins', blurb: 'The tightest track of all, at night: hairpin after hairpin', R: 130, sx: 1.2, h: [[3, .15, .2], [5, .09, 1.7], [7, .05, .9], [9, .025, .3]], sky: 'night', seed: 71 },
 };
 const TRACK_ORDER = Object.keys(TRACKS);
-// boost pads and jumps: only on the fun tracks, the real kart circuits stay like real kart tracks
-const STUNT_TRACKS = ['park', 'harbour', 'canyon', 'night'];
+// boost pads, jumps, bounce pads and the wall ride: on every track (each gets what fits)
+const STUNT_TRACKS = Object.keys(TRACKS);   // every track (Fernando's choice, 2026-11-30)
 const PAD_LEN = 6, PAD_W = 3.4, BOOST_T = 1.3, BOOST_ACC = 7, BOOST_TOP = 7, JUMP_LEN = 5, JUMP_H = .65, JUMP_VY = 3.8;
 const TRICK_T = .42, HOP_VY = 3.4, HOP_LEN = 3, MEGA_LEN = 9, MEGA_H = 1.6, MEGA_VY = 6, GAP0 = 3, GAP1 = 13, BANK_IN = 11 / 2 + 1.1, BANK_OUT = 11 / 2 + 7 - .3, BANK_A = .5;   // tricks, bounce pads, the mega jump and its water gap, the wall ride (bank angle in radians)
 // put the pads just after corners (where you want speed) and the jumps on the long straights, away from the start grid
@@ -616,7 +616,7 @@ function stepKart(k, inp, dt, Tk) {
   let bst = 0; if (k.boost > 0) { k.boost -= dt; if (!air && u > 0 && u < T.top + BOOST_TOP && inp.thr > .2 && !(inp.brk > 0)) bst = BOOST_ACC; }   // lifting off or braking cancels the push
   const cd = Math.cos(k.delta), sd = Math.sin(k.delta);
   const du = (Fxr + Fxf * cd - Fyf * sd - drag) / m + bst + k.v * k.r, dv = (Fyf * cd + Fxf * sd + Fyr) / m - u * k.r - (air || !bk ? 0 : bk * Tk.bank.side * G0 * Math.sin(BANK_A) * .6), dr = (AX * (Fyf * cd + Fxf * sd) - BX * Fyr) / T.Iz - 5 * k.r * Math.min(1, au / 6);   // the solid rear axle scrubs and resists yaw
-  if (air) { k.u -= drag / m * dt; k.r = lerp(k.r, inp.steer * .55, Math.min(1, dt * 6)); } else { k.u += du * dt; k.v += dv * dt; k.r += dr * dt; }   // in the air you can turn a little (arcade air control), and the kart keeps flying where it points k.ax = du - k.v * k.r; k.axS = (k.axS || 0) + (k.ax - (k.axS || 0)) * Math.min(1, dt * 10);   // the chassis takes a moment to pitch
+  if (air) { k.u -= drag / m * dt; k.r = lerp(k.r, inp.steer * .55, Math.min(1, dt * 6)); } else { k.u += du * dt; k.v += dv * dt; k.r += dr * dt; } k.ax = du - k.v * k.r; k.axS = (k.axS || 0) + (k.ax - (k.axS || 0)) * Math.min(1, dt * 10);   // in the air you can turn a little (arcade air control), and the kart keeps flying where it points   // the chassis takes a moment to pitch
   if (au < .6 && !(inp.thr > 0) && Math.abs(drive) < 1) { k.v *= Math.exp(-dt * 8); k.r *= Math.exp(-dt * 8); if (au < .15 && inp.brk > 0 && u >= 0) k.u = 0; }
   k.h = wrapA(k.h + k.r * dt);
   const ch = Math.cos(k.h), sh = Math.sin(k.h); k.x += (ch * k.u - sh * k.v) * dt; k.z += (sh * k.u + ch * k.v) * dt;
@@ -627,13 +627,14 @@ function stepKart(k, inp, dt, Tk) {
       if (inp.trick && k.trick == null) k.trick = 0;   // a trick: a full barrel roll, only in the air
       if (k.trick != null && k.trick < 1) k.trick = Math.min(1, k.trick + dt / TRICK_T);
       if (k.y <= gh) { k.land = Math.max(k.land || 0, -k.vy); k.y = gh; k.vy = 0; k.air = false; k.mega = false;
-        if (k.trick != null) { if (k.trick >= 1) { k.trickLand = 1; k.boost = BOOST_T; } else { k.trickLand = -1; k.u *= .5; k.r += (Math.random() - .5) * 3; } k.trick = null; }   // land it straight: a free boost; land mid-roll: a big wobble
+        if (k.trick != null) { if (k.trick >= 1) { k.trickLand = 1; if (!k.ai) k.boost = BOOST_T; } else { k.trickLand = -1; k.u *= .5; k.r += (Math.random() - .5) * 3; } k.trick = null; }   // land it straight: a free boost; land mid-roll: a big wobble
         for (const j of Tk.jumps) if (j.mega && Math.abs(k.d) < HW + 1) { const r = relAlong(Tk, k, j.i) - j.len; if (r > GAP0 && r < GAP1) { k.splash = 1; k.u = Math.min(k.u, 5); k.v = 0; k.r = 0; } } } }   // short of the far bank: into the water
     else if (gh >= y0 - .02 || (k.bank && y0 - gh < .4) || (!k.lastRamp && y0 - gh < .15)) { k.vy = clamp((gh - y0) / dt, -4, k.ramp ? k.ramp.vmax : 4); k.y = gh; }   // up a ramp the climb is capped so the fastest karts don't fly right past the landing
     else { k.air = true; k.vy = Math.max(0, k.vy); k.y = y0 + k.vy * dt; k.noTrick = k.ai && Math.random() > .45; k.mega = !!(k.lastRamp && k.lastRamp.mega); if (k.mega && !k.ai) k.megaShow = true; }
     if (k.ramp) k.lastRamp = k.ramp; else if (!k.air) k.lastRamp = null;
     if (!k.air) for (const q of Tk.hops) { const r = relAlong(Tk, k, q.i); if (r >= 0 && r <= q.len && Math.abs(k.d - q.o) < q.w / 2 && k.u > 4) { k.air = true; k.vy = HOP_VY; k.y += .02; k.noTrick = k.ai && Math.random() > .45; k.hopHit = true; } }
-    if (!k.air) for (const q of Tk.pads) { const r = relAlong(Tk, k, q.i); if (r >= 0 && r <= q.len && Math.abs(k.d - q.o) < q.w / 2 + .3) { if (!(k.boost > .2)) k.boostHit = true; k.boost = BOOST_T; } } }
+    if (!k.air && !(k.ai && T.top > 40)) for (const q of Tk.pads) {   // the very fastest computer karts can't handle the extra speed, so pads don't push them
+     const r = relAlong(Tk, k, q.i); if (r >= 0 && r <= q.len && Math.abs(k.d - q.o) < q.w / 2 + .3) { if (!(k.boost > .2)) k.boostHit = true; k.boost = BOOST_T; } } }
   // engine revs and gears (direct drive karts rev with road speed above the clutch's bite; shifters change up and down by themselves)
   const [r0, r1] = T.rev;
   if (T.gears > 1) { let g = k.gear; if (!k.manual) { if (au > gTop(g) * .97 && g < T.gears) g++; else if (g > 1 && au < gTop(g - 1) * .7) g--; } k.gear = g; k.rpm = clamp(au / gTop(g) * r1, r0, r1); }
