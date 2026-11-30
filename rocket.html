@@ -108,7 +108,7 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
    top left: the mission and its goals; top right: the mission clock, time warp and assist; left: the flight numbers; bottom left: throttle
    and the stages with their fuel; bottom centre: the attitude dial (horizon, where the nose points, the path and the guide); bottom right:
    the orbit map. */
-#hMis { left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); min-width: 250px; max-width: 340px; border-left: 3px solid var(--accent) }
+#hMis { left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); min-width: 250px; max-width: 340px; border-left: 3px solid var(--accent); z-index: 4 }
 #hMis .k { font: 700 10.5px var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim) }
 #hMis .n { font: 700 23px/1.05 var(--disp); letter-spacing: .02em; margin: 2px 0 6px }
 #hMis .g { display: grid; grid-template-columns: 16px 1fr auto; gap: 3px 8px; font-size: 12.5px; align-items: center; font-variant-numeric: tabular-nums }
