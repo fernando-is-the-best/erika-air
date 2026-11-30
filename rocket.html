@@ -1649,6 +1649,7 @@ const Game = {
         $('hS').innerHTML = (r.usedAssist === 'auto' ? '<span class="medal none">autopilot: no medal</span>' : md ? '<span class="medal ' + md + '">' + MEDAL_NAME[md] + ' by ' + fmtRace(M.ch.medals[MEDALS.indexOf(md)]) + '</span>' : '<span class="medal none">too slow for a medal</span>'); }
       const vs = Math.hypot(L.vr, L.ve), vo = Math.hypot(c.vx, c.vy), apo = o.apo === Infinity ? 'escape' : o.apo < -RE * .5 ? '-' : fmtAlt(o.apo), peri = o.peri < -RE * .5 ? '-' : fmtAlt(o.peri);
       const dPad = M.padD != null ? Math.abs(L.d - M.padD) : null;
+      if (window.innerHeight <= 520) $('hFly').style.top = Math.round($('hMis').getBoundingClientRect().bottom + 6) + 'px'; else $('hFly').style.top = '';   // short screens: the flight numbers go under the mission panel, not over it
       $('hFly').innerHTML = '<span>Altitude</span><b>' + fmtAlt(h) + '</b><span>' + (h < 60e3 ? 'Speed' : 'Orbit speed') + '</span><b>' + kmh(h < 60e3 ? vs : vo) + ' km/h</b><span>Climb</span><b>' + fmtN(L.vr) + ' m/s</b><hr>' +
         '<span>High point</span><b' + (M.apo2 && o.apo >= M.apo2 ? ' class="ok"' : '') + '>' + apo + '</b><span>Low point</span><b' + (M.peri && o.peri >= M.peri ? ' class="ok"' : '') + '>' + peri + '</b><hr>' +
         (dPad != null ? '<span>To the ' + (M.type === 'land' ? (M.planet ? 'landing spot' : 'ship') : 'pad') + '</span><b>' + fmtN(dPad) + ' m</b>' : '<span>Downrange</span><b>' + fmtAlt(Math.abs(L.d)) + '</b>') +
