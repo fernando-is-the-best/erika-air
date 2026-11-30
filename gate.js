@@ -81,12 +81,41 @@
   const say = (t, kind) => { const m = $('gateMsg'); m.textContent = t || ''; m.className = 'msg' + (kind ? ' ' + kind : ''); };
   const busy = (b) => { $('gateGo').disabled = b; $('gateCode').disabled = b; };
 
+  // ---- Erika Offline: with no internet, a game this device already unlocked still opens (and the admin's own device
+  // always does). The code is checked again as soon as the internet is back. 'erika.offline.v1' remembers, per game,
+  // the code that opened it, including the other games on that code, so they open offline too.
+  const OFF = 'erika.offline.v1';
+  const offMap = () => { try { return JSON.parse(localStorage.getItem(OFF) || '{}') || {}; } catch (e) { return {}; } };
+  const offSave = (m) => { try { localStorage.setItem(OFF, JSON.stringify(m)); } catch (e) { /* storage unavailable */ } };
+  const offRemember = (games, hash) => { const m = offMap(); games.forEach((g) => { m[g] = hash; }); offSave(m); };
+  const offForget = (hash) => { const m = offMap(); Object.keys(m).forEach((g) => { if (g === GAME || m[g] === hash) delete m[g]; }); offSave(m); };
+  const offAdmin = () => { try { return localStorage.getItem('erika.admin.device') === '1'; } catch (e) { return false; } };
+  const canOffline = () => !!(store.get() || offMap()[GAME] || offAdmin());
+  let settled = false, offlineOpen = false;
+  function openOffline() {
+    if (settled || offlineOpen || !gate || !gate.isConnected) return;
+    offlineOpen = true; gate.remove(); release();
+    const n = document.createElement('div'); n.id = 'erikaOffline'; n.setAttribute('role', 'status');
+    n.innerHTML = '<b>No internet</b> Playing offline. Your code is checked again when the internet is back.';
+    const st = document.createElement('style');
+    st.textContent = '#erikaOffline{position:fixed;z-index:950;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(520px,calc(100vw - 32px));'
+      + 'padding:10px 16px;border-radius:12px;background:rgba(13,22,32,.94);border:1px solid rgba(70,217,138,.55);color:#e8f0f6;font:500 14px/1.4 system-ui,sans-serif;'
+      + 'box-shadow:0 12px 40px rgba(0,0,0,.45);transition:opacity .5s;pointer-events:none}#erikaOffline b{color:#46d98a;margin-right:6px}';
+    document.head.appendChild(st); document.body.appendChild(n);
+    setTimeout(() => { n.style.opacity = '0'; }, 6000); setTimeout(() => n.remove(), 7000);
+  }
+  if (canOffline()) {
+    if (navigator.onLine === false) openOffline();
+    else setTimeout(openOffline, 8000);   // the internet says it's there but the access server doesn't answer
+  }
+
   async function sha256(text) {
     const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
   }
 
   const cfg = window.ERIKA_FIREBASE || {};
+  if (!window.firebase && canOffline()) { openOffline(); return; }
   if (!window.firebase || !cfg.apiKey || /PASTE_/.test(cfg.apiKey + cfg.projectId)) {
     busy(true); say('The access system is not set up yet. Ask Fernando to finish the setup.', 'bad');
     return;
@@ -254,7 +283,7 @@
 
   function unlock(hash, once) {
     if (!once) store.set(hash);   // a one-time code is good for this visit only
-    codeHash = hash;
+    codeHash = hash; settled = true;
     gate.remove();
     release();
     // log this flight for the admin desk (last flew + flight count)
@@ -262,7 +291,8 @@
     // if the admin turns the code off or hands it to someone else, lock the game again
     unwatch = db.collection('codes').doc(hash).onSnapshot((d) => {
       const c = d.exists ? d.data() : null;
-      if (!c || c.revoked || c.claimedBy !== uid || !gamesOf(c).includes(GAME)) { store.set(null); location.reload(); return; }
+      if (!c || c.revoked || c.claimedBy !== uid || !gamesOf(c).includes(GAME)) { store.set(null); offForget(hash); location.reload(); return; }
+      if (!c.once) offRemember(gamesOf(c), hash);
       const b = c[field(c, 'blocked')];
       statusField = field(c, 'status');
       ctl = { grants: c[field(c, 'grants')] || {}, blocked: Array.isArray(b) ? b : [] };
@@ -308,7 +338,7 @@
     const c = snap.exists ? snap.data() : null;
     if (c && !c.revoked && !c.once && gamesOf(c).includes(GAME) && c.claimedBy === uid) return true;
     if (quiet) return false;
-    store.set(null);
+    settled = true; store.set(null); offForget(hash);
     say(!c ? 'Your code no longer exists. Enter a new one.' : c.revoked ? 'Your code has been turned off by Fernando.' : 'Your code is now assigned to someone else.', 'bad');
     return false;
   }
@@ -390,13 +420,15 @@
 
   busy(true); say('Checking access…');
   firstUser.then(async (u) => {
-    if (await isAdmin(u)) { selfMode = true; gate.remove(); release(); adminButton(); syncControl(); return null; }
+    if (await isAdmin(u)) { selfMode = true; settled = true; gate.remove(); release(); adminButton(); syncControl(); return null; }
     return u || (await auth.signInAnonymously()).user;
   }).then(async (user) => {
     if (!user) return;
     uid = user.uid;
     const saved = store.get();
-    if (saved && await checkSaved(saved).catch(() => false)) { unlock(saved); return; }
+    // no internet: the catch below opens the game offline instead of asking for the code again
+    const netDown = (e) => e && (e.code === 'unavailable' || e.code === 'auth/network-request-failed' || /offline/i.test(e.message || ''));
+    if (saved && await checkSaved(saved).catch((e) => { if (netDown(e) && canOffline()) throw e; return false; })) { unlock(saved); return; }
     // no code saved for this game yet: a code already entered in another game may cover this one too
     if (!saved) {
       for (const g of Object.keys(GAMES)) {
@@ -405,8 +437,11 @@
       }
       say('');
     }
-    busy(false); $('gateCode').focus();
-  }).catch((e) => { say(explain(e, 'Could not reach the access server. Check your connection and reload.'), 'bad'); });
+    settled = true; busy(false); $('gateCode').focus();
+  }).catch((e) => {
+    if (canOffline()) { openOffline(); return; }
+    settled = true; say(explain(e, 'Could not reach the access server. Check your connection and reload.'), 'bad');
+  });
 
   $('gateForm').addEventListener('submit', async (e) => {
     e.preventDefault();

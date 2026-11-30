@@ -9,6 +9,11 @@
   // old links like index.html?fly went straight to the flight game: send them to air.html
   if (/[?&]fly\b/.test(location.search)) location.replace('air.html' + location.search + location.hash);
 </script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#04060a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<script src="offline.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Saira:wdth,wght@100..125,600..800&family=Inter:wght@400;500;600;700&display=swap">
 <style>
@@ -138,6 +143,27 @@ footer a:hover { color: #fff; border-color: #fff; }
   .card b { font-size: 28px; }
   .chips { display: none; }
 }
+/* Erika Offline: the games saved on this device, plus the Install button */
+.offline { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px 22px; padding: 20px 22px; border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .02)); border: 1px solid var(--line); }
+.offline .badge { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: rgba(70, 217, 138, .12); color: #46d98a; }
+.offline .badge svg { width: 28px; height: 28px; }
+.offline h2 { margin: 0; font: 800 24px/1 var(--wide); font-stretch: 118%; font-variation-settings: "wdth" 118; text-transform: uppercase; letter-spacing: .02em; }
+.offline h2 span { color: #46d98a; }
+.offline .net { margin-left: 10px; vertical-align: 4px; font: 700 10.5px var(--body); letter-spacing: .14em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px;
+  color: #46d98a; background: rgba(70, 217, 138, .12); }
+.offline .net.off { color: #ffb52e; background: rgba(255, 181, 46, .14); }
+.offline .state { margin: 6px 0 8px; color: #c4ceda; font-size: 14px; }
+.offline .games { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.offline .games li { font: 600 12px var(--body); padding: 4px 10px; border-radius: 999px; color: var(--dim); border: 1px dashed rgba(255, 255, 255, .18); }
+.offline .games li.on { color: #dff7e9; border: 1px solid rgba(70, 217, 138, .45); background: rgba(70, 217, 138, .1); }
+.offline .games li.on::before { content: "\2713  "; color: #46d98a; }
+.offline .side { display: grid; justify-items: end; gap: 6px; }
+.offline .install { border: 0; cursor: pointer; padding: 12px 18px; border-radius: 12px; background: #46d98a; color: #03170b; font: 700 15px var(--disp); letter-spacing: .14em; text-transform: uppercase; }
+.offline .install:hover { filter: brightness(1.08); }
+.offline .install:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.offline .tip { margin: 0; max-width: 30ch; text-align: right; color: var(--dim); font-size: 12.5px; }
+@media (max-width: 720px) { .offline { grid-template-columns: auto 1fr; } .offline .side { grid-column: 1 / -1; justify-items: stretch; } .offline .tip { text-align: left; max-width: none; } }
 @media (prefers-reduced-motion: reduce) { body::before { animation: none; } .card, .card::after { transition: none; } a.card:hover { transform: none; } }
 </style>
 </head>
@@ -162,6 +188,19 @@ footer a:hover { color: #fff; border-color: #fff; }
     <a class="card rocket" id="rockets" href="rocket.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c3 2.2 4.5 5.6 4.5 9.5v4.5h-9V12c0-3.9 1.5-7.3 4.5-9.5z"/><circle cx="12" cy="10" r="1.7"/><path d="M7.5 13.5 4.5 17v2.5l3-1.5M16.5 13.5l3 3.5v2.5l-3-1.5"/><path d="M10.3 19.5c.3 1.2.9 1.9 1.7 2.5.8-.6 1.4-1.3 1.7-2.5"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c3 2.2 4.5 5.6 4.5 9.5v4.5h-9V12c0-3.9 1.5-7.3 4.5-9.5z"/><circle cx="12" cy="10" r="1.7"/><path d="M7.5 13.5 4.5 17v2.5l3-1.5M16.5 13.5l3 3.5v2.5l-3-1.5"/><path d="M10.3 19.5c.3 1.2.9 1.9 1.7 2.5.8-.6 1.4-1.3 1.7-2.5"/></svg></span>
       <span class="kick">Spaceflight</span><b>Erika <i>Rockets</i></b><span class="desc">Real rockets: the V-2, Falcon 9, Soyuz, the Space Shuttle, Saturn V and Starship. Fly to orbit and to the Moon, and land the booster on a drone ship.</span><span class="meta">13 rockets &middot; 13 missions</span><em>Launch &rsaquo;</em></a>
   </main>
+
+  <section class="offline" id="offline" aria-labelledby="offlineTitle">
+    <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span>
+    <div>
+      <h2 id="offlineTitle">Erika <span>Proxy</span><span class="net">Online</span></h2>
+      <p class="state" role="status">Saving the games on this device…</p>
+      <ul class="games" aria-label="Games saved by Erika Proxy for no internet"></ul>
+    </div>
+    <div class="side">
+      <button class="install" type="button" hidden>Install Erika</button>
+      <p class="tip">Play with no internet: open Erika once with internet, then it works offline. To add an Erika icon: on iPhone tap Share, then Add to Home Screen.</p>
+    </div>
+  </section>
 
   <section class="trophies" id="trophies" aria-labelledby="trophyTitle">
     <div class="head">
