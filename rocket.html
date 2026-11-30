@@ -131,7 +131,7 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
 #hThrTxt { font: 700 12px var(--ui); color: #ffd36b; text-align: center; margin-top: 4px }
 #hMap { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: 250px; height: 250px; padding: 0; border-top: 3px solid var(--accent) }
 #hMap.big { width: min(86vw, 86vh); height: min(86vw, 86vh); right: 50%; bottom: 50%; transform: translate(50%, 50%); z-index: 3 }
-#hTip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 230px); font: 600 14px var(--ui); color: #fff; text-align: center; background: rgba(8,11,15,.75); border: 1px solid var(--line2); border-radius: 999px; padding: 7px 16px; pointer-events: none; white-space: nowrap }
+#hTip { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 40px); font: 600 14px var(--ui); color: #fff; text-align: center; background: rgba(8,11,15,.75); border: 1px solid var(--line2); border-radius: 999px; padding: 7px 16px; pointer-events: none; white-space: nowrap }
 #hTip:empty { display: none } #hTip b { color: var(--accent) }
 #hMsg { top: 22% }
 #touchR .t { position: absolute; width: 66px; height: 66px; border-radius: 50%; background: rgba(8, 11, 15, .6); border: 1px solid var(--line2); display: grid; place-items: center; font: 700 12px var(--disp); letter-spacing: .06em; color: #dfe6ec; touch-action: none; text-align: center; line-height: 1 }
@@ -178,7 +178,7 @@ select option { background: #11151c }
   <canvas class="hp" id="hMap" width="600" height="600" title="Orbit map (M to enlarge)"></canvas>
   <div id="hTip"></div>
   <div id="hMsg"></div>
-  <div id="hBtns"><button type="button" id="bPause">Pause</button><button type="button" id="bCam">Camera</button><button type="button" id="bMap">Map</button><button type="button" id="bAssist">Assist</button><button type="button" id="bWarpD">&laquo;</button><button type="button" id="bWarpU">&raquo;</button><button type="button" id="bBoost" hidden>Booster</button></div>
+  <div id="hBtns"><button type="button" id="bPause">Pause</button><button type="button" id="bCam">Camera</button><button type="button" id="bMap">Map</button><button type="button" id="bAssist" hidden>Assist</button><button type="button" id="bWarpD">&laquo;</button><button type="button" id="bWarpU">&raquo;</button><button type="button" id="bBoost" hidden>Booster</button></div>
 </div>
 <div id="touchR" hidden>
   <div class="t" data-k="left" style="left:max(16px,env(safe-area-inset-left));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px)">&#8634;</div>
@@ -186,7 +186,8 @@ select option { background: #11151c }
   <div class="t" data-k="up" style="right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px)">THR<br>+</div>
   <div class="t" data-k="down" style="right:max(16px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px)">THR<br>&minus;</div>
   <div class="t" data-k="stage" style="right:calc(max(16px,env(safe-area-inset-right)) + 76px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);background:rgba(120,40,10,.6)">STAGE</div>
-  <div class="t" data-k="assist" style="right:calc(max(16px,env(safe-area-inset-right)) + 76px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px)">ASSIST</div>
+  <div class="t" data-k="assist" style="display:none">ASSIST</div>
+  <div class="t" data-k="drop" style="right:calc(max(16px,env(safe-area-inset-right)) + 76px);bottom:calc(max(16px,env(safe-area-inset-bottom)) + 80px);background:rgba(120,40,10,.6)">DROP</div>
 </div>
 
 <section id="menu">
@@ -213,8 +214,8 @@ select option { background: #11151c }
       <div class="grid" id="hRockets"></div>
       <div class="box" id="hDetail"></div>
     </div>
-    <div class="row" id="mAssistRow"><div><div class="lbl">Assist</div><div class="seg" id="mAssist"><button type="button" data-v="manual">Manual</button><button type="button" data-v="steer">Steering help</button><button type="button" data-v="auto">Autopilot</button></div></div></div>
-    <div class="keys"><b>1 &ndash; 9 &middot; 0</b><span>Throttle 10% to 90% &middot; 0 full (lights the engine if it is off)</span><b>Shift / W &middot; Ctrl / S</b><span>Throttle up and down (Z full, X off)</span><b>A / D</b><span>Turn the rocket (it holds where it points when you let go)</span><b>Space</b><span>Light the engines, then drop each empty stage</span><b>T &middot; M &middot; C &middot; B</b><span>Assist &middot; orbit map &middot; camera &middot; watch the booster fly home</span><b>, / .</b><span>Time warp down and up (when coasting in space)</span></div>
+    <div class="row" id="mAssistRow" hidden><div><div class="lbl">Assist</div><div class="seg" id="mAssist"><button type="button" data-v="manual">Manual</button><button type="button" data-v="steer">Steering help</button><button type="button" data-v="auto">Autopilot</button></div></div></div>
+    <div class="keys"><b>1 &ndash; 9 &middot; 0</b><span>Throttle 10% to 90% &middot; 0 full (lights the engine if it is off)</span><b>Shift / W &middot; Ctrl / S</b><span>Throttle up and down (Z full, X off)</span><b>A / D</b><span>Turn the rocket (it holds where it points when you let go)</span><b>Space</b><span>Light the engines, then drop each empty stage</span><b>F</b><span>Drop the stage now, even if it still has fuel</span><b>M &middot; C &middot; B</b><span>Orbit map &middot; camera &middot; watch the booster fly home</span><b>, / .</b><span>Time warp down and up (when coasting in space)</span></div>
     <div class="foot"><button class="btn" id="mGo" type="button">Launch</button><span class="links"><a href="#" class="msgF" title="Send Fernando a message">Message Fernando</a><a href="./" title="Back to the game choice">&larr; All games</a></span></div>
   </div>
 </section>
@@ -255,7 +256,7 @@ const press = (h) => h > PL.top ? 0 : PL.p * Math.exp(-h / PL.Hp);
 // look: what to draw, from the bottom up: 'core' segments stacked, 'side' boosters around the first core segment, a 'cone' or 'fairing' on top
 const ROCKETS = {
   grasshopper: { name: 'SpaceX Grasshopper', maker: 'SpaceX', cls: 'Test vehicle', dia: 3.7, Cd: .5, rate: 12, legs: true, payload: 0,
-    stages: [{ dry: 20000, prop: 6000, Tsl: 420e3, Tvac: 470e3, IspSl: 282, IspVac: 311, minThr: .4, relight: 9 }],
+    stages: [{ dry: 20000, prop: 10000, Tsl: 420e3, Tvac: 470e3, IspSl: 282, IspVac: 311, minThr: .4, relight: 9 }],
     look: [{ st: 0, kind: 'core', len: 32, dia: 3.7, col: '#f4f4f2', band: '#1b1b1b' }], price: 0, rank: 0,
     blurb: 'A Falcon 9 first-stage tank with one Merlin engine and steel legs: it went up 744 m and landed back on its pad in 2012' },
   v2: { name: 'V-2 (A4)', maker: 'Peenemuende', cls: 'Sounding rocket', dia: 1.65, Cd: .32, rate: 6, payload: 1000,
@@ -419,8 +420,8 @@ function step(c, dt, ctl) {
 // land (bring a falling booster down on the drone ship)
 const KARMAN = 100e3, GEO = 35786e3, MOON = 384400e3;
 const MISSIONS = [
-  { id: 'hop', name: 'Grasshopper hop', rocket: 'grasshopper', type: 'hop', alt: 250, padD: 0, zone: 20, pay: 300, rank: 0,
-    brief: 'Lift off, climb to 250 m and come back down on the pad, slower than 4 m/s. Hover with a light touch on the throttle.' },
+  { id: 'hop', name: 'Grasshopper hop', rocket: 'grasshopper', type: 'hop', alt: 250, padD: 0, zone: 40, landV: 6, pay: 300, rank: 0,
+    brief: 'Lift off, climb to 250 m and come back down on the pad, slower than 6 m/s. Number keys set the throttle: 6 is 60%, about enough to hover.' },
   { id: 'v2', name: 'The first rocket in space', rocket: 'v2', type: 'space', pay: 400, rank: 0,
     brief: 'Fly the V-2 straight up past 100 km, the edge of space. It has no throttle, so it is all about pointing it the right way.' },
   { id: 'ns', name: 'Space tourists', rocket: 'newshepard', type: 'spaceland', padD: -1500, zone: 300, pay: 700, rank: 0,
@@ -605,7 +606,7 @@ function judge(c, M, mem) {
   const where = () => M.type === 'land' ? (M.planet ? 'Missed the landing spot by ' : 'Missed the drone ship by ') + Math.round(off - M.zone) + ' m' : 'Landed ' + Math.round(off) + ' m from the pad';
   switch (M.type) {
     case 'hop': if (h >= M.alt) mem.top = true;
-      if (touched) { if (!mem.top) { c.touch = null; return null; } return off < M.zone && c.touch.v < 4 ? { done: true } : { fail: off >= M.zone ? where() : 'Landed too hard: ' + c.touch.v.toFixed(1) + ' m/s' }; }
+      if (touched) { if (!mem.top) { c.touch = null; return null; } return off < M.zone && c.touch.v < (M.landV || 4) ? { done: true } : { fail: off >= M.zone ? where() : 'Landed too hard: ' + c.touch.v.toFixed(1) + ' m/s (land slower than ' + (M.landV || 4) + ')' }; }
       return null;
     case 'space': return mem.space ? { done: true } : (c.flown && local(c).vr < -5 && h < KARMAN ? { fail: 'It came back down from ' + fmtAlt(c.maxH) + ': not high enough' } : null);
     case 'spaceland':
@@ -928,6 +929,7 @@ const World = {
   setRocket(id) {
     const g = this.rocket; while (g.children.length) g.remove(g.children[0]);
     this.parts = buildRocket(id); this.parts.forEach((p) => g.add(p.obj)); this.rid = id; this.H = rocketHeight(id);
+    g.visible = true;   // a crash hides the rocket: show it again for the next flight
     this.debris.forEach((d) => R3.scene.remove(d.obj)); this.debris = [];
   },
   // a part falls away: it becomes debris with its own path
@@ -1240,7 +1242,7 @@ const Input = {
     o.turn = ((k.KeyD || k.ArrowRight || t.right) ? 1 : 0) - ((k.KeyA || k.ArrowLeft || t.left) ? 1 : 0);
     o.thrUp = (k.ShiftLeft || k.ShiftRight || k.KeyW || k.ArrowUp || t.up) ? 1 : 0; o.thrDn = (k.ControlLeft || k.ControlRight || k.KeyS || k.ArrowDown || t.down) ? 1 : 0;
     for (let i = 0; i <= 9; i++) if (p['Digit' + i] || p['Numpad' + i]) o.set = i ? i / 10 : 1;   // number keys: 1 = 10% ... 9 = 90%, 0 = full
-    if (p.KeyZ) o.full = true; if (p.KeyX) o.cut = true; if (p.Space || p.T_stage) o.stage = true; if (p.KeyC) o.cam = true; if (p.KeyB) o.boost = true; if (p.KeyM || p.Tab) o.map = true;
+    if (p.KeyZ) o.full = true; if (p.KeyX) o.cut = true; if (p.Space || p.T_stage) o.stage = true; if (p.KeyF || p.T_drop) o.drop = true; if (p.KeyC) o.cam = true; if (p.KeyB) o.boost = true; if (p.KeyM || p.Tab) o.map = true;
     if (p.Escape || p.KeyP) o.pause = true; if (p.KeyN) o.mute = true; if (p.KeyT || p.T_assist) o.assist = true; if (p.Period || p.NumpadAdd) o.warpUp = true; if (p.Comma || p.NumpadSubtract) o.warpDn = true;
     const gps = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const g of gps) { if (!g || !g.connected) continue; const bt = (i) => g.buttons[i] && g.buttons[i].pressed, edge = (i, n) => { const b = bt(i), e = b && !this.prev[n]; this.prev[n] = b; return e; };
@@ -1267,7 +1269,7 @@ const Cr = {
 // (or at once for the falling booster) and stops when the goal is done. Gold, silver and bronze times; the best time is kept. No autopilot.
 // Gold is about what the autopilot manages (measured with it), silver 25% slower, bronze 60% slower.
 const CHALLENGES = [
-  { id: 'hopdash', name: 'Hop and back', base: 'hop', rocket: 'grasshopper', medals: [50, 63, 80], goal: 'Up to 250 m and back down on the pad, as fast as you can (still under 4 m/s at touchdown).' },
+  { id: 'hopdash', name: 'Hop and back', base: 'hop', rocket: 'grasshopper', m: { alt: 250, zone: 20, landV: 4 }, medals: [50, 63, 80], goal: 'Up to 250 m and back down on the pad, as fast as you can (still under 4 m/s at touchdown).' },
   { id: 'spacerace', name: 'Race to space', base: 'v2', rocket: 'v2', medals: [127, 145, 175], goal: 'Get the V-2 past 100 km as fast as you can. Straight up is quickest!' },
   { id: 'erikaorbit', name: 'Erika rocket to orbit', base: 'electron', rocket: 'erika', rank: 0, m: { peri: 150e3, apo: 400e3 }, medals: [390, 485, 620], goal: 'Get the Erika rocket into orbit (low point above 150 km) in the shortest time.' },
   { id: 'quickorbit', name: 'Quickest orbit', base: 'electron', rocket: 'electron', medals: [415, 520, 660], goal: 'Rocket Lab Electron to orbit, low point above 150 km, against the clock.' },
@@ -1351,7 +1353,7 @@ const Game = {
     $('mWallet').textContent = fmtN(Cr.credits()) + ' credits'; $('mLic').innerHTML = '<b>' + rk.name + '</b>' + (rk.next ? ' &middot; ' + fmtN(rk.pts) + ' / ' + fmtN(rk.next[1]) + ' points' : '');
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === this.tab ? 'true' : 'false'));
     $('pMissions').hidden = this.tab !== 'missions'; $('pChal').hidden = this.tab !== 'chal'; $('pFree').hidden = this.tab !== 'free'; $('pHangar').hidden = this.tab !== 'hangar';
-    $('mAssistRow').hidden = this.tab === 'hangar'; $('mGo').hidden = this.tab === 'hangar';
+    $('mAssistRow').hidden = true;   // no assists: every rocket is flown by hand $('mGo').hidden = this.tab === 'hangar';
     document.querySelectorAll('#mAssist button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === c.assist ? 'true' : 'false'); b.onclick = () => { c.assist = b.dataset.v; this.saveCfg(); this.menu(); }; });
     const stars = (n) => '<span class="stars">' + '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s></span>';
     let preview = c.rocket, site = c.site;
@@ -1408,7 +1410,7 @@ const Game = {
     const site = free ? c.site : (SITE_OF[ch ? ch.base : M.id] || 'cape');
     const craft = startState(M, M.rocket);
     World.setSite(site, M.rocket === 'f9booster' ? 'falcon9' : M.rocket, M); World.setRocket(M.rocket); World.fx.list = [];
-    this.run = { M, c: craft, mem: {}, free, site, assist: c.assist, warp: 0, thrSet: 1, count: M.type === 'land' ? 0 : 10, live: M.type === 'land', t: 0, msgs: [], said: {}, maxTilt: 0, maxV: 0,
+    this.run = { M, c: craft, mem: {}, free, site, assist: 'manual', warp: 0, thrSet: 1, count: M.type === 'land' ? 0 : 10, live: M.type === 'land', t: 0, msgs: [], said: {}, maxTilt: 0, maxV: 0,
       done: null, endT: 0, fairing: false, tower: false, b: null, watch: false };
     Boost.clear(); $('bBoost').hidden = true;
     if (M.type === 'land') { craft.on = false; craft.thr = 0; this.run.thrSet = 0; }
@@ -1418,7 +1420,8 @@ const Game = {
     this.msg(M.type === 'land' ? (M.planet ? 'Falling towards Mars' : 'Booster falling') : ROCKETS[M.rocket].name, M.type === 'land' ? (M.planet ? 'Keep it engine-first, then light the engines to land' : 'Turn it engine-first and do an entry burn') : 'T-10 seconds: press Space to launch now', 3);
     if (M.type !== 'land') Snd.say('T minus 10');
   },
-  cycleAssist() { if (!this.run) return; const o = ['manual', 'steer', 'auto'], r = this.run; r.assist = o[(o.indexOf(r.assist) + 1) % 3]; r.usedAssist = r.usedAssist === 'auto' || r.assist === 'auto' ? 'auto' : r.usedAssist === 'steer' || r.assist === 'steer' ? 'steer' : (r.usedAssist || 'manual'); this.msg(ASSIST_NAME[r.assist], '', 1.2); },
+  cycleAssist() { return;   // the assists are switched off (Fernando, 2026-11-29)
+    if (!this.run) return; const o = ['manual', 'steer', 'auto'], r = this.run; r.assist = o[(o.indexOf(r.assist) + 1) % 3]; r.usedAssist = r.usedAssist === 'auto' || r.assist === 'auto' ? 'auto' : r.usedAssist === 'steer' || r.assist === 'steer' ? 'steer' : (r.usedAssist || 'manual'); this.msg(ASSIST_NAME[r.assist], '', 1.2); },
   nextCam() { this.cam = (this.cam + 1) % 4; this.msg(['Chase camera', 'Tracking camera', 'Onboard camera', 'Far view'][this.cam], '', 1); },
   warp(d) { const r = this.run; if (!r) return; const nw = clamp(r.warp + d, 0, WARPS.length - 1); if (nw > 2 && !this.canWarp()) { this.msg('No fast warp now', 'Time warp above 4× works when the engines are off and you are above 70 km', 2); r.warp = Math.min(nw, 2); return; } r.warp = nw; },
   canWarp() { const c = this.run.c, b = this.run.b; return !c.on && alt(c) > 70e3 && !c.landed && !(b && !b.result && (b.on || alt(b) < 70e3)); },
@@ -1480,6 +1483,7 @@ const Game = {
       if (c.on && r.thrSet < minT - .02) { if (!cutoff(c)) r.thrSet = 1; }
       if (!c.on && (inp.thrUp || inp.full || inp.set != null) && s && s.left > 0) { r.thrSet = Math.max(r.thrSet, .02); light(); }
       if (inp.stage) { if (!c.on && s && s.left > 0) light(); else this.doStage(); }
+      if (inp.drop && !inp.stage) { if (c.k >= c.st.length - 1) this.msg('Last stage', 'There is nothing left to drop', 1.4); else this.doStage(); }   // F: drop the stage now, even with fuel left
       if (r.assist === 'steer') { rate = steerTo(c, ap.want); if (ap.stage && (!s || s.left <= 0)) this.doStage(); }
       if (inp.turn) rate = -inp.turn * c.R.rate * Math.PI / 180;
       thr = r.thrSet;
@@ -1540,12 +1544,12 @@ const Game = {
     World.rocket.visible = false; },
   // ---------------------------------------------------------------- drawing the 3D view
   renderMenu(dt) {
-    const c = this.menuCraft; if (!c) return; this.mt = (this.mt || 0) + dt;
+    const c = this.menuCraft; if (!c) return; this.mt = (this.mt || 0) + dt; World.rocket.visible = true;
     const H = World.H; this.place(c, dt, true);
     const U = new THREE.Vector3(0, 1, 0), N = new THREE.Vector3(0, 0, 1), E = new THREE.Vector3(1, 0, 0), a = Math.sin(this.mt * .05) * .5 + .3, d = Math.max(48, H * 2.5);
     const tgt = new THREE.Vector3(0, H * .5, 0);
     R3.cam.position.copy(tgt).addScaledVector(N, Math.cos(a) * d).addScaledVector(E, Math.sin(a) * d).addScaledVector(U, d * .05);
-    R3.cam.up.copy(U); R3.cam.lookAt(tgt.clone().addScaledVector(E.clone().applyAxisAngle(U, a), -d * .32)); R3.cam.fov = 50; R3.cam.updateProjectionMatrix();
+    R3.cam.up.copy(U); R3.cam.lookAt(tgt.clone().addScaledVector(E.clone().applyAxisAngle(U, a), -d * .32)); R3.cam.fov = 50; R3.cam.clearViewOffset(); Game._oy = null; R3.cam.updateProjectionMatrix();
     R3.renderer.render(R3.scene, R3.cam);
   },
   // put everything in place around the rocket: the ground, the Earth, the sky, the flames and the smoke
@@ -1595,24 +1599,36 @@ const Game = {
     World.fx.update(F.x, F.y, dt);
     return U;
   },
+  // the open part of the screen down the middle, between the panels and buttons: the rocket is framed there so nothing covers it
+  freeBand() {
+    const now = performance.now(); if (this._band && now - this._band.t < 500) return this._band;
+    const W = window.innerWidth, H = window.innerHeight, cx = W / 2, rs = [];
+    document.querySelectorAll('#hud .hp, #hBtns, #touchR:not([hidden]) .t').forEach((el) => { if (el.offsetParent === null) return; const b = el.getBoundingClientRect(); if (b.width > 0 && b.right > cx - 40 && b.left < cx + 40 && b.height < H * .6) rs.push([Math.max(0, b.top), Math.min(H, b.bottom)]); });
+    rs.sort((a, b) => a[0] - b[0]); let y = 0, best = [0, H], bestH = -1;
+    for (const [t, bt] of rs.concat([[H, H]])) { if (t - y > bestH) { bestH = t - y; best = [y, t]; } y = Math.max(y, bt); }
+    if (bestH < H * .25) best = [0, H];
+    this._band = { t: now, top: best[0], bot: best[1], W, H }; return this._band;
+  },
   render(dt) {
     const r = this.run, c0 = r.c, c = this.focus(), h = alt(c), up = upAng(c), U = this.place(c0, dt);
+    const band = this.freeBand(), bk = clamp(band.H / Math.max(1, band.bot - band.top), 1, 4);   // how much smaller the open part is than the screen
     const Hs = c === c0 ? this.stackH() : c.B.len, A = new THREE.Vector3(Math.cos(c.ang), Math.sin(c.ang), 0), N = new THREE.Vector3(0, 0, 1), E = new THREE.Vector3(Math.sin(up), -Math.cos(up), 0);
     const tgt = A.clone().multiplyScalar(Hs * .5), cam = R3.cam; let fov = 55;
     if (this.cam === 0 || this.cam === 3) {   // chase: a camera that circles the rocket (drag to turn it, wheel to zoom)
-      const d = Math.max(30, Hs * 2.1) * this.view.zoom * (this.cam === 3 ? 6 : 1), y = this.view.yaw, p = this.view.pitch;
+      const d = Math.max(30, Hs * 2.1) * this.view.zoom * (this.cam === 3 ? 6 : 1) * (this.cam === 0 ? bk : 1), y = this.view.yaw, p = this.view.pitch;
       cam.position.copy(tgt).addScaledVector(N, Math.cos(p) * Math.cos(y) * d).addScaledVector(E, Math.cos(p) * Math.sin(y) * d).addScaledVector(U, Math.sin(p) * d);
       cam.up.copy(U); cam.lookAt(tgt);
     } else if (this.cam === 1) {   // a tracking camera on the ground 2 km from the pad with a long lens; once the rocket is far it hands over to the chase camera
       const pa = padAng(c), gp = new THREE.Vector3(RE * Math.cos(pa) - c.x, RE * Math.sin(pa) - c.y, 0), gu = new THREE.Vector3(Math.cos(pa), Math.sin(pa), 0), ge = new THREE.Vector3(Math.sin(pa), -Math.cos(pa), 0);
       const spot = gp.addScaledVector(ge, -900).addScaledVector(N, 2100).addScaledVector(gu, 22), dist = spot.distanceTo(tgt);
-      if (dist > 120e3) { this.cam = 0; } else { cam.position.copy(spot); cam.up.copy(gu); cam.lookAt(tgt); fov = clamp(2 * Math.atan(Math.max(Hs * 1.6, 40) / dist) * 180 / Math.PI, 1.2, 55); }
+      if (dist > 120e3) { this.cam = 0; } else { cam.position.copy(spot); cam.up.copy(gu); cam.lookAt(tgt); fov = clamp(2 * Math.atan(Math.max(Hs * .95, 24) * bk / dist) * 180 / Math.PI, 1.2, 70); }
     } else if (this.cam === 2) {   // onboard: a camera on the side looking back down the rocket
       const side = N.clone(), rr = (c.R.dia / 2 + 1.2) * (c.R.shuttle ? 2.2 : 1) * (c.B && c.B.n > 1 ? 1.6 : 1), at = A.clone().multiplyScalar(Hs * .72);
       cam.position.copy(at).addScaledVector(side, rr); cam.up.copy(side.clone().multiplyScalar(-1)).cross(A).cross(A).negate(); cam.up.copy(N); cam.lookAt(A.clone().multiplyScalar(-60)); fov = 70;
       cam.up.copy(A); cam.lookAt(A.clone().multiplyScalar(-80).addScaledVector(side, rr));
     }
-    if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const oy = Math.round(band.H / 2 - (band.top + band.bot) / 2);   // slide the picture so the rocket sits in the middle of the open part
+    if (Math.abs(cam.fov - fov) > .01 || this._oy !== oy || this._ow !== band.W) { cam.fov = fov; if (oy) cam.setViewOffset(band.W, band.H, 0, oy, band.W, band.H); else cam.clearViewOffset(); this._oy = oy; this._ow = band.W; cam.updateProjectionMatrix(); }
     World.stars.position.copy(cam.position);
     // the sound follows the thrust, the air and the camera
     const q = c.q, airK = press(h) / P0;
@@ -1633,6 +1649,7 @@ const Game = {
         $('hS').innerHTML = (r.usedAssist === 'auto' ? '<span class="medal none">autopilot: no medal</span>' : md ? '<span class="medal ' + md + '">' + MEDAL_NAME[md] + ' by ' + fmtRace(M.ch.medals[MEDALS.indexOf(md)]) + '</span>' : '<span class="medal none">too slow for a medal</span>'); }
       const vs = Math.hypot(L.vr, L.ve), vo = Math.hypot(c.vx, c.vy), apo = o.apo === Infinity ? 'escape' : o.apo < -RE * .5 ? '-' : fmtAlt(o.apo), peri = o.peri < -RE * .5 ? '-' : fmtAlt(o.peri);
       const dPad = M.padD != null ? Math.abs(L.d - M.padD) : null;
+      if (window.innerHeight <= 520) $('hFly').style.top = Math.round($('hMis').getBoundingClientRect().bottom + 6) + 'px'; else $('hFly').style.top = '';   // short screens: the flight numbers go under the mission panel, not over it
       $('hFly').innerHTML = '<span>Altitude</span><b>' + fmtAlt(h) + '</b><span>' + (h < 60e3 ? 'Speed' : 'Orbit speed') + '</span><b>' + kmh(h < 60e3 ? vs : vo) + ' km/h</b><span>Climb</span><b>' + fmtN(L.vr) + ' m/s</b><hr>' +
         '<span>High point</span><b' + (M.apo2 && o.apo >= M.apo2 ? ' class="ok"' : '') + '>' + apo + '</b><span>Low point</span><b' + (M.peri && o.peri >= M.peri ? ' class="ok"' : '') + '>' + peri + '</b><hr>' +
         (dPad != null ? '<span>To the ' + (M.type === 'land' ? (M.planet ? 'landing spot' : 'ship') : 'pad') + '</span><b>' + fmtN(dPad) + ' m</b>' : '<span>Downrange</span><b>' + fmtAlt(Math.abs(L.d)) + '</b>') +
@@ -1651,13 +1668,31 @@ const Game = {
     $('hThrTxt').textContent = c.on ? Math.round(c.thr * 100) + '%' : 'OFF';
     // a hint for what to do next
     let tip = '';
-    if (!r.live) tip = 'Press <b>Space</b> to light the engines';
+    if (!r.live) tip = this.touch ? 'Press <b>STAGE</b> to light the engines' : 'Press <b>Space</b> to light the engines';
     else if (r.done) tip = '';
+    else if (M.type === 'hop' && r.assist !== 'auto') tip = this.hopTip(r, c, h, L, s);
     else if (s && s.left <= 0 && c.k < c.st.length - 1) tip = 'Stage empty: press <b>Space</b> to drop it';
     else if (!c.on && s && s.left > 0 && M.type === 'land' && r.assist !== 'auto') tip = r.mem.ph === 'burn' ? '' : h > 30e3 ? 'Turn engine-first (A/D) and press <b>Space</b> for the entry burn' : h < 4000 ? 'Light the landing burn: <b>Space</b>, then throttle to land softly' : '';
     else if (r.assist === 'manual' && c.flown && h < 2000 && M.type !== 'land' && M.type !== 'hop' && L.vr > 0) tip = 'Tip over east: hold <b>D</b> a little, then follow the green guide';
+    tip = '';   // no tips: Fernando switched them off with the assists (2026-11-29)
     $('hTip').innerHTML = tip;
     this.drawAtt(); if (slow || $('hMap').classList.contains('big')) this.drawMap();
+  },
+  // step by step help for the Grasshopper hop: what to do with the throttle right now
+  hopTip(r, c, h, L, s) {
+    const T = this.touch, key = (n, d) => T ? ((d || (n * .1 > (c.on ? c.thr : 0) ? 1 : -1)) > 0 ? '<b>THR +</b>' : '<b>THR &minus;</b>') : '<b>' + n + '</b>', up = r.mem.top || c.maxH >= r.M.alt, fall = -L.vr;
+    if (!c.on && s && s.left > 0 && c.flown) return 'The engine is off! Press ' + (T ? '<b>THR +</b>' : '<b>6</b>') + ' to light it again';
+    if (Math.abs(L.d - (r.M.padD || 0)) > r.M.zone * .6 && h > 8) return 'You are drifting off the pad: ' + (T ? 'use the turn buttons' : 'tap <b>A</b> or <b>D</b>') + ' to lean back over it';
+    if (!up) {
+      if (L.vr > 30) return 'Climbing fast! Throttle down to about 60% (' + key(6, -1) + ')';
+      if (L.vr < 3 && h > 5) return 'Throttle up a little (' + key(7, 1) + ') to keep climbing to ' + r.M.alt + ' m';
+      return 'Climbing to ' + r.M.alt + ' m: ' + fmtN(Math.max(0, r.M.alt - h)) + ' m to go';
+    }
+    const want = clamp(h / 7, 2, 18);   // a good speed to come down at: slower and slower near the pad
+    if (L.vr > 2) return 'You made it to ' + r.M.alt + ' m! Throttle down to 40% (' + key(4, -1) + ') to come back down';
+    if (fall > want + 3) return 'Falling too fast: throttle UP (' + key(fall > want + 10 ? 9 : 8, 1) + ')';
+    if (fall < want - 3 && h > 12 && c.thr > (s ? s.minThr : 0) + .05) return 'Coming down too slowly: throttle down a bit (' + key(5, -1) + ')';
+    return h < 15 ? 'Nearly down: keep it under ' + (r.M.landV || 4) + ' m/s, about 60% throttle (' + key(6) + ')' : 'Good! Keep coming down at about ' + Math.round(want) + ' m/s';
   },
   goals(r) {
     const c = r.c, M = r.M, o = orbit(c), h = alt(c), L = local(c), km = (v) => fmtAlt(v);
@@ -1727,8 +1762,11 @@ const Game = {
     if (far && !onMars) { const mA = Math.PI / 2 - 2.2; x.fillStyle = '#bdbdb8'; x.beginPath(); x.arc(X(MOON * Math.cos(mA)), Y(MOON * Math.sin(mA)), Math.max(5, 1.737e6 * sc), 0, 7); x.fill(); x.strokeStyle = 'rgba(189,189,184,.25)'; x.setLineDash([4, 6]); x.beginPath(); x.arc(X(0), Y(0), MOON * sc, 0, 7); x.stroke(); x.setLineDash([]); }
     // high and low points
     const mark = (th, col, t) => { const rad = p / (1 + e * Math.cos(th)); if (!(rad > 0) || rad > span * 3) return; const a = w + th * dirS, px = X(rad * Math.cos(a)), py = Y(rad * Math.sin(a)); x.fillStyle = col; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.save(); x.translate(px, py); x.rotate(-(cxw ? ang : 0)); x.font = '600 17px Inter, sans-serif'; x.fillText(t, 8, -6); x.restore(); };
-    if (c.flown && e < 1 && o.apo > 0) mark(Math.PI, '#ffd36b', 'Ap ' + fmtAlt(o.apo));
-    if (c.flown && o.peri > -RE * .3 && e > .002) mark(0, '#7ec8ff', 'Pe ' + fmtAlt(o.peri));
+    // the goal: a dashed ring at the height the low point has to reach
+    if (M.peri && !cxw) { x.strokeStyle = 'rgba(126,200,255,.55)'; x.lineWidth = 2; x.setLineDash([6, 8]); x.beginPath(); x.arc(X(0), Y(0), (RE + M.peri) * sc, 0, 7); x.stroke(); x.setLineDash([]);
+      x.fillStyle = 'rgba(126,200,255,.8)'; x.font = '600 15px Inter, sans-serif'; x.textAlign = 'left'; x.fillText('low point goal', X(0) - (RE + M.peri) * sc + 12, Y(0) - 8); x.fillText(fmtAlt(M.peri), X(0) - (RE + M.peri) * sc + 12, Y(0) + 12); }
+    if (c.flown && e < 1 && o.apo > 0) mark(Math.PI, '#ffd36b', 'High point ' + fmtAlt(o.apo));
+    if (c.flown && o.peri > -RE * .3 && e > .002) mark(0, M.peri && o.peri >= M.peri ? '#46d98a' : '#7ec8ff', o.peri < 0 ? 'Low point: under the ground' : 'Low point ' + fmtAlt(o.peri));
     // the booster on its way home, then the rocket
     if (r.b && !r.b.gone) { x.fillStyle = '#ff9a5a'; x.beginPath(); x.arc(X(r.b.x), Y(r.b.y), 5, 0, 7); x.fill(); }
     x.fillStyle = '#fff'; x.beginPath(); x.arc(X(c.x), Y(c.y), 6, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke();
