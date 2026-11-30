@@ -1761,8 +1761,11 @@ const Game = {
     if (far && !onMars) { const mA = Math.PI / 2 - 2.2; x.fillStyle = '#bdbdb8'; x.beginPath(); x.arc(X(MOON * Math.cos(mA)), Y(MOON * Math.sin(mA)), Math.max(5, 1.737e6 * sc), 0, 7); x.fill(); x.strokeStyle = 'rgba(189,189,184,.25)'; x.setLineDash([4, 6]); x.beginPath(); x.arc(X(0), Y(0), MOON * sc, 0, 7); x.stroke(); x.setLineDash([]); }
     // high and low points
     const mark = (th, col, t) => { const rad = p / (1 + e * Math.cos(th)); if (!(rad > 0) || rad > span * 3) return; const a = w + th * dirS, px = X(rad * Math.cos(a)), py = Y(rad * Math.sin(a)); x.fillStyle = col; x.beginPath(); x.arc(px, py, 5, 0, 7); x.fill(); x.save(); x.translate(px, py); x.rotate(-(cxw ? ang : 0)); x.font = '600 17px Inter, sans-serif'; x.fillText(t, 8, -6); x.restore(); };
-    if (c.flown && e < 1 && o.apo > 0) mark(Math.PI, '#ffd36b', 'Ap ' + fmtAlt(o.apo));
-    if (c.flown && o.peri > -RE * .3 && e > .002) mark(0, '#7ec8ff', 'Pe ' + fmtAlt(o.peri));
+    // the goal: a dashed ring at the height the low point has to reach
+    if (M.peri && !cxw) { x.strokeStyle = 'rgba(126,200,255,.55)'; x.lineWidth = 2; x.setLineDash([6, 8]); x.beginPath(); x.arc(X(0), Y(0), (RE + M.peri) * sc, 0, 7); x.stroke(); x.setLineDash([]);
+      x.fillStyle = 'rgba(126,200,255,.8)'; x.font = '600 15px Inter, sans-serif'; x.textAlign = 'left'; x.fillText('low point goal', X(0) - (RE + M.peri) * sc + 12, Y(0) - 8); x.fillText(fmtAlt(M.peri), X(0) - (RE + M.peri) * sc + 12, Y(0) + 12); }
+    if (c.flown && e < 1 && o.apo > 0) mark(Math.PI, '#ffd36b', 'High point ' + fmtAlt(o.apo));
+    if (c.flown && o.peri > -RE * .3 && e > .002) mark(0, M.peri && o.peri >= M.peri ? '#46d98a' : '#7ec8ff', o.peri < 0 ? 'Low point: under the ground' : 'Low point ' + fmtAlt(o.peri));
     // the booster on its way home, then the rocket
     if (r.b && !r.b.gone) { x.fillStyle = '#ff9a5a'; x.beginPath(); x.arc(X(r.b.x), Y(r.b.y), 5, 0, 7); x.fill(); }
     x.fillStyle = '#fff'; x.beginPath(); x.arc(X(c.x), Y(c.y), 6, 0, 7); x.fill(); x.strokeStyle = '#000'; x.lineWidth = 2; x.stroke();
