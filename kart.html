@@ -607,6 +607,7 @@ const Snd = {
     this.o1.frequency.setTargetAtTime(Math.max(20, f), t, .03); this.o2.frequency.setTargetAtTime(Math.max(20, f * (T.eng === 'e' ? 1.5 : .5)), t, .03);
     this.lp.frequency.setTargetAtTime((T.eng === 4 ? 350 : 700) + thr * (T.eng === 4 ? 900 : 2600), t, .06);
     this.eg.gain.setTargetAtTime(live ? (T.eng === 'e' ? .03 + .03 * thr : .05 + .07 * thr) : 0, t, .06); this.dg.gain.setTargetAtTime(live ? Math.min(.09, slip * .12) : 0, t, .05); },
+  rumble(v) { if (!this.ac || !this.on) return; const a = this.ac, o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = 48 + Math.random() * 10; g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.09 * v, a.currentTime + .005); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .04); o.connect(g); g.connect(this.master); o.start(); o.stop(a.currentTime + .06); },
   beep(f, d) { if (!this.ac || !this.on) return; const a = this.ac, o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.3, a.currentTime + .01); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + d); o.connect(g); g.connect(this.master); o.start(); o.stop(a.currentTime + d + .05); },
   whoosh() { if (!this.ac || !this.on) return; const a = this.ac, t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.ns.buffer; f.type = 'bandpass'; f.Q.value = 1.4;
     f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(3200, t + .45); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.4, t + .04); g.gain.exponentialRampToValueAtTime(.0001, t + .7);
@@ -671,7 +672,9 @@ function stepLoop(k, dt, Tk) {
 function stepKart(k, inp, dt, Tk) {
   if (k.loop) { stepLoop(k, dt, Tk); return; }
   const T = k.T, Lc = locate(Tk, k.x, k.z, k.idx); k.idx = Lc.i; k.d = Lc.d;
-  const air = k.air, bk = k.bank || 0, pp = k.pipe, off = Math.abs(k.d) > HW + .25 && !air && !bk && !pp, mu = air ? 0 : T.mu * (off ? .62 : 1) * (1 + .5 * bk), m = T.m;   // on the banked wall the slope holds you in: more grip   // in the air the tyres have nothing to grip
+  const pk = Tk.P[k.idx].k, ad = Math.abs(k.d), kerb = !k.air && Math.abs(pk) >= 1 / 75 && Math.sign(k.d) === -Math.sign(pk) && ad > HW - .1 && ad < HW + 1.1; k.kerb = kerb;   // riding the kerb on the inside of a bend
+  if (!k.ai) k.temp = Math.min(1, (k.temp || 0) + dt * (Math.abs(k.u) / 900 + (k.slip || 0) * .25));   // your tyres start cold and grip a bit less until they warm up (sliding warms them faster)
+  const air = k.air, bk = k.bank || 0, pp = k.pipe, off = ad > HW + .25 && !air && !bk && !pp && !kerb, mu = air ? 0 : T.mu * (off ? .62 : kerb ? .94 : 1) * (1 + .5 * bk) * (k.ai ? 1 : .93 + .07 * (k.temp || 0)), m = T.m;   // on the banked wall the slope holds you in: more grip   // in the air the tyres have nothing to grip
   // steering: full lock (about 20 degrees) when slow; with keys or touch the lock tapers with speed like a careful driver's hands
   const u = k.u, au = Math.abs(u), sf = inp.analog ? 1 / (1 + au / 34) : 1 / (1 + au / 19), dT = inp.steer * .36 * sf;
   k.delta += clamp(dT - k.delta, -2.4 * dt, 2.4 * dt);
@@ -823,7 +826,7 @@ function makeKart(T, num) {
   add(rbox(.34, .05, .36, .02), seatM, .02, 0, 0, seat); add(rbox(.05, .44, .38, .02), seatM, -.15, .22, 0, seat);
   for (const sd of [-1, 1]) add(rbox(.3, .2, .04, .015), seatM, -.02, .1, sd * .19, seat);
   rod([.5, .2, 0], [.26, .5, 0], .015, tube);
-  const swg = new THREE.Group(); swg.position.set(.25, .52, 0); swg.rotation.z = .9 - Math.PI / 2; body.add(swg);
+  const swg0 = new THREE.Group(); swg0.position.set(.25, .52, 0); swg0.rotation.z = .9 - Math.PI / 2; body.add(swg0); const swg = new THREE.Group(); swg0.add(swg);
   const swr = add(new THREE.TorusGeometry(.14, .02, 8, 24), dark, 0, 0, 0, swg); swr.rotation.y = Math.PI / 2;
   for (const a of [0, 2.1, -2.1]) { const sp = add(new THREE.BoxGeometry(.012, .13, .022), alu, 0, Math.cos(a) * .065, Math.sin(a) * .065, swg); sp.rotation.x = -a; }
   // engine on the right: finned cylinder, air box, chain to the axle and a curved exhaust; the electric kart has a battery box
@@ -863,10 +866,10 @@ function makeKart(T, num) {
     const face = add(new THREE.CylinderGeometry(.078, .078, .01, 18), alu, 0, out * (wd / 2 - .02), 0, hub);
     for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2, sp = add(new THREE.BoxGeometry(.024, .014, .07), tube, Math.cos(a) * .04, out * (wd / 2 - .012), Math.sin(a) * .04, hub); sp.rotation.y = -a + Math.PI / 2; }
     add(new THREE.CylinderGeometry(.018, .018, .02, 6), trim, 0, out * (wd / 2 - .005), 0, hub);
-    wheels.push({ w, front });
+    wheels.push({ w, front, z, rear: !front });
   }
   if (T.sc) g.scale.setScalar(T.sc);   // a kid's kart
-  g.userData = { body, wheels }; return g;
+  g.userData = { body, wheels, swg }; return g;
 }
 
 // the driver's view: what you see from the seat (the kart's own model is hidden in this camera). The steering wheel sits
@@ -1196,11 +1199,14 @@ const Game = {
     for (const q of R3.rings || []) { q.t = Math.max(0, q.t - (dt || 0)); const sc = 1 + q.t * .6; q.m.scale.set(sc, sc, sc); q.m.material.emissive.setHex(q.t > 0 ? 0xb07000 : 0x6a4a00); }
     for (const k of this.karts) {
       const m = k.mesh, ud = m.userData, au = Math.abs(k.u); m.position.set(k.x, k.y, k.z); m.rotation.y = -k.h; m.visible = !(k === me && this.camMode === 2);
-      ud.body.rotation.x = clamp(-k.u * k.r * .006, -.06, .06) + (k.trick != null && k.trickType === 'roll' ? k.trick * Math.PI * 2 : 0) + (k.bank && T.bank ? -k.bank * BANK_A * T.bank.side : 0) + (k.pipe && !k.air ? -Math.sign(k.d) * k.pipe.f * Math.asin(Math.min(1, k.pipe.e / PIPE_R)) : 0); k.pitch = lerp(k.pitch || 0, k.y > .01 && !k.loop ? Math.atan2(k.vy, Math.max(6, Math.abs(k.u))) * .9 : 0, Math.min(1, (dt || 0) * 9)); ud.body.rotation.z = clamp(-(k.ax || 0) * .004, -.03, .03) + k.pitch + (k.trick != null && k.trickType === 'flip' ? k.trick * Math.PI * 2 : 0) + (k.loop ? k.loopTh : 0); ud.body.rotation.y = k.trick != null && k.trickType === 'spin' ? -k.trickDir * k.trick * Math.PI * 2 : 0;   // nose up off the ramp, nose down coming in to land; the trick poses: roll, backflip, spin
-      for (const w of ud.wheels) { if (w.front) w.w.rotation.y = -k.delta * 1.1; w.w.children.forEach((c) => { c.rotation.y += k.u * dt / .14; }); }
+      const ay = k.air || k.loop ? 0 : k.u * k.r, lift = clamp((Math.abs(ay) - 11) * .007, 0, .055), rough = k.air || k.loop ? 0 : k.kerb ? .03 : Math.abs(k.d) > HW + .25 && !k.pipe && !k.bank ? .018 : 0;   // hard in a bend the kart leans out and lifts its inside rear wheel; kerbs and grass shake it
+      ud.body.position.y = rough * (Math.random() - .5) * Math.min(1, Math.abs(k.u) / 6); if (ud.swg) ud.swg.rotation.x = -k.delta * 4;
+      ud.body.rotation.x = clamp(-ay * .007, -.09, .09) + Math.sign(ay) * lift * -.6 + (k.trick != null && k.trickType === 'roll' ? k.trick * Math.PI * 2 : 0) + (k.bank && T.bank ? -k.bank * BANK_A * T.bank.side : 0) + (k.pipe && !k.air ? -Math.sign(k.d) * k.pipe.f * Math.asin(Math.min(1, k.pipe.e / PIPE_R)) : 0); k.pitch = lerp(k.pitch || 0, k.y > .01 && !k.loop ? Math.atan2(k.vy, Math.max(6, Math.abs(k.u))) * .9 : 0, Math.min(1, (dt || 0) * 9)); ud.body.rotation.z = clamp(-(k.axS || 0) * .006, -.05, .05) + k.pitch + (k.trick != null && k.trickType === 'flip' ? k.trick * Math.PI * 2 : 0) + (k.loop ? k.loopTh : 0); ud.body.rotation.y = k.trick != null && k.trickType === 'spin' ? -k.trickDir * k.trick * Math.PI * 2 : 0;   // nose up off the ramp, nose down coming in to land; the trick poses: roll, backflip, spin
+      for (const w of ud.wheels) { if (w.front) w.w.rotation.y = -k.delta * 1.1; if (w.rear) w.w.position.y = .14 + (Math.sign(w.z) === Math.sign(ay) ? lift : 0); w.w.children.forEach((c) => { c.rotation.y += k.u * dt / .14; }); }
       if (!live || this.mode === 'count') continue;
       // tyre smoke when sliding, dust on the grass
       const f = [Math.cos(k.h), Math.sin(k.h)], s = [-f[1], f[0]];
+      if (k === me && live && this.mode === 'run' && (k.kerb || rough) && Math.abs(k.u) > 4) { this.rumT = (this.rumT || 0) - dt; if (this.rumT <= 0) { this.rumT = k.kerb ? .055 : .09; Snd.rumble(k.kerb ? 1 : .5); } }   // brrrr over the kerb
       if (k.boostHit) { k.boostHit = false; if (k === me) { Snd.whoosh(); this.msg('BOOST!', '', .7); } }
       if (k.boost > 0) for (let n = 0; n < 3; n++) emit(k.x - f[0] * 1.05 + s[0] * (Math.random() - .5) * .5, k.y + .32, k.z - f[1] * 1.05 + s[1] * (Math.random() - .5) * .5, -f[0] * 6 + (Math.random() - .5), .6 + Math.random(), -f[1] * 6 + (Math.random() - .5), new THREE.Color(1, .45 + Math.random() * .4, .1), .35);   // boost flames
       if (k.trickDone) { if (k === me) { const d = k.trickDone; this.msg(TRICKS[d.type].name + '!', '+' + d.pts + (d.combo > 1 ? ' · combo x' + d.combo : ''), .9); Snd.beep(660 + d.combo * 110, .1); } k.trickDone = null; }
@@ -1227,11 +1233,11 @@ const Game = {
     const f = [Math.cos(me.h), Math.sin(me.h)], au = Math.abs(me.u);
     if (this.cock) { this.cock.visible = this.camMode === 2; if (this.cock.visible) { this.cock.position.set(me.x, me.y, me.z); this.cock.rotation.y = -me.h; poseCockpit(this.cock, me); } }
     const near = this.camMode === 2 ? .06 : .3; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
-    if (this.camMode === 2) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98 + me.y;   // your head leans out in the corners
+    if (this.camMode === 2) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98 + me.y + (me.kerb && au > 4 ? (Math.random() - .5) * .03 : 0);   // your head leans out in the corners
       cam.position.set(me.x + f[0] * ex - f[1] * ez, ey, me.z + f[1] * ex + f[0] * ez); cam.lookAt(me.x + f[0] * 10 - f[1] * ez, ey - 1.7, me.z + f[1] * 10 + f[0] * ez); }
     else { const mg = me.mega || me.loop ? 1 : 0, back = (this.camMode === 1 ? 8.5 : 4.6) + mg * 4, up = (this.camMode === 1 ? 3.2 : 1.9) + mg * 1.5, slipA = au > 3 ? clamp(Math.atan2(me.v, me.u), -.7, .7) : 0, hd = me.h + slipA * .6, tx = me.x - Math.cos(hd) * back, tz = me.z - Math.sin(hd) * back;
       this.cp = this.cp || { x: tx, z: tz }; const k2 = 1 - Math.exp(-dt * 10); this.cp.x += (tx - this.cp.x) * k2; this.cp.z += (tz - this.cp.z) * k2;
-      this.cy = lerp(this.cy || 0, me.y, 1 - Math.exp(-dt * 14)); cam.position.set(this.cp.x, up + this.cy, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8 + me.y, me.z + f[1] * 4); }   // the camera rises with you over a jump, a little behind
+      this.cy = lerp(this.cy || 0, me.y, 1 - Math.exp(-dt * 14)); cam.position.set(this.cp.x, up + this.cy + (me.kerb && au > 4 ? (Math.random() - .5) * .04 : 0), this.cp.z); cam.lookAt(me.x + f[0] * 4, .8 + me.y, me.z + f[1] * 4); }   // the camera rises with you over a jump, a little behind
     cam.fov += ((66 + Math.min(16, au * .32) + (me.boost > 0 ? 8 : 0)) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
     R3.sun.position.set(me.x + 220, 300, me.z + 140); R3.sun.target.position.set(me.x, 0, me.z); R3.sky.position.set(cam.position.x, 0, cam.position.z);
     R3.renderer.render(R3.scene, cam);
