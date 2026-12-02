@@ -584,8 +584,35 @@ B.SKIES = { day: { top: '#3f86d6', hor: '#cfe7f5', sun: [600, 900, -400], sc: 0x
   desert: { top: '#2f6fc0', hor: '#f0d6b0', sun: [700, 800, 500], sc: 0xfff0d8, water: ['#173a32', '#3f8a66'] },              // green river water
   dusk: { top: '#141a40', hor: '#b47f86', sun: [-1400, 110, 500], sc: 0xff9466, water: ['#0b2030', '#2a6274'], near: 700, far: 5200 },
   mist: { top: '#8d9aa3', hor: '#d3d9dc', sun: [-400, 600, -800], sc: 0xe6ecf0, water: ['#15303a', '#4a7c80'], near: 140, far: 1500 },   // thick fog
+  tempest: { top: '#262d33', hor: '#5f686f', sun: [300, 500, -900], sc: 0x9aa3aa, water: ['#081a22', '#1f4d50'], near: 220, far: 2300 },   // storms at sea (see B.STORM)
   med: { top: '#2a74c6', hor: '#e2e7e4', sun: [-500, 900, 600], sc: 0xfff6e2, water: ['#063a5e', '#1a8cae'] } };
 B.SHALLOW = { palm: '#2fc8bd', green: '#3f8a76', rock: '#2f6a6a', ice: '#5fb3c2', mesa: '#4a8a66', city: '#26505a', sand: '#43dccb' };
+// ---------------------------------------------------------------- storms at sea: some races start in a storm (by surprise). Bigger
+// waves, a dark sky, gusts of wind that push your boat sideways, rain, and lightning with thunder you hear a few seconds later
+B.STORM = { chance: .25, waves: .8, maxCalm: 2.2, wind: 3.2, pay: 1.2 };
+B.Rain = function (scene, n) {
+  const base = new Float32Array(n * 6), end = new Float32Array(n * 2), r = rng(7);
+  for (let i = 0; i < n; i++) { const x = r(), y = r(), z = r(); base.set([x, y, z, x, y, z], i * 6); end[i * 2] = 0; end[i * 2 + 1] = 1; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(base, 3)); g.setAttribute('end', new THREE.BufferAttribute(end, 1));
+  this.u = { t: { value: 0 }, cam: { value: new THREE.Vector3() }, vel: { value: new THREE.Vector3(4, -16, 2) }, flash: { value: 0 } };
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: this.u,
+    vertexShader: `uniform float t; uniform vec3 cam, vel; attribute float end; varying float vA;
+      void main(){ vec3 BOX = vec3(70.0, 36.0, 70.0); vec3 q = mod(position * BOX + vel * t - cam + BOX * .5, BOX) + cam - BOX * .5;
+        q -= normalize(vel) * end * 1.1; vA = (1.0 - end * .7) * smoothstep(35.0, 8.0, length(q - cam));
+        gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); }`,
+    fragmentShader: 'uniform float flash; varying float vA; void main(){ gl_FragColor = vec4(vec3(.72, .78, .84) + flash * .3, vA * .42); }' });
+  this.mesh = new THREE.LineSegments(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; scene.add(this.mesh);
+};
+// a lightning bolt: a jagged ribbon from the clouds to the sea, facing the camera, with a branch or two
+B.bolt = function (from, to, side, r) {
+  const pts = [], n = 14; for (let i = 0; i <= n; i++) { const k = i / n, j = i && i < n ? (r() - .5) * 70 : 0; pts.push(new THREE.Vector3(from.x + (to.x - from.x) * k + side.x * j, from.y + (to.y - from.y) * k + (r() - .5) * 18, from.z + (to.z - from.z) * k + side.z * j)); }
+  const P = [], strip = (L, w) => { for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1], o = side.clone().multiplyScalar(w);
+    P.push(a.x - o.x, a.y, a.z - o.z, a.x + o.x, a.y, a.z + o.z, b.x + o.x, b.y, b.z + o.z, a.x - o.x, a.y, a.z - o.z, b.x + o.x, b.y, b.z + o.z, b.x - o.x, b.y, b.z - o.z); } };
+  strip(pts, 3.2);
+  for (let b = 0; b < 2; b++) { const s = 3 + Math.floor(r() * 6), L = [pts[s]]; for (let i = 1; i < 5; i++) L.push(L[i - 1].clone().add(new THREE.Vector3(side.x * (r() - .3) * 60 * (b ? -1 : 1), -40 - r() * 30, side.z * (r() - .3) * 60 * (b ? -1 : 1)))); strip(L, 1.6); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xeef2ff, transparent: true, fog: false, side: THREE.DoubleSide, depthWrite: false })); m.frustumCulled = false; return m;
+};
 const SEA_GLSL = `
   uniform float t; uniform vec4 W[6]; uniform vec4 W2[6];
   vec3 lin(vec3 c) { return pow(c, vec3(2.2)); }`;
@@ -613,6 +640,8 @@ B.World.prototype.sky = function (kind) {
   } catch (e) { this.envMap = null; }
   this.scene.fog = new THREE.Fog(new THREE.Color(S.hor).convertSRGBToLinear().multiplyScalar(1.1), S.near || 900, S.far || 6500);
   this.sun.position.set(...S.sun); this.sun.color.setHex(S.sc);
+  const dark = kind === 'tempest'; this.sun.intensity = dark ? .5 : 1; this.hemi.intensity = dark ? .5 : .7;
+  this.skyBase = { top: new THREE.Color(S.top), hor: new THREE.Color(S.hor), fog: this.scene.fog.color.clone(), hemi: this.hemi.intensity };
 };
 // the water: a polar grid centred under the camera (fine close by, coarse far out, reaching the horizon), displaced by the waves in
 // the vertex shader; per pixel: exact wave normals, two layers of scrolling ripples, sky reflection with Fresnel, sun glitter, light
@@ -1674,6 +1703,9 @@ B.Sound.prototype.init = function () {
     const len = c.sampleRate * 2, nb = c.createBuffer(1, len, c.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     const ns = c.createBufferSource(); ns.buffer = nb; ns.loop = true; this.wf = c.createBiquadFilter(); this.wf.type = 'bandpass'; this.wf.frequency.value = 600; this.wf.Q.value = .5;
     this.wg = c.createGain(); this.wg.gain.value = 0; ns.connect(this.wf); this.wf.connect(this.wg); this.wg.connect(this.out); ns.start();
+    this.nb = nb;   // storms: a hiss of rain and a howl of wind from the same noise (see storm and thunder below)
+    const loop = (type, f, Q) => { const s = c.createBufferSource(); s.buffer = nb; s.loop = true; const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = Q; const g = c.createGain(); g.gain.value = 0; s.connect(fl); fl.connect(g); g.connect(this.out); s.start(0, Math.random()); return g; };
+    this.rainG = loop('highpass', 2200, .5); this.howlG = loop('bandpass', 320, 2.5);
   } catch (e) { this.ctx = null; }
 };
 B.Sound.prototype.update = function (b, on) {
@@ -1681,6 +1713,19 @@ B.Sound.prototype.update = function (b, on) {
   const rpm = .25 + .75 * Math.min(1, Math.abs(b.u) / b.T.top) * .8 + b.thr * .25 + (b.air ? .25 * b.thr : 0), f = b.T.hum * (1 + rpm * 1.6);
   S(this.o1.frequency, f); S(this.o2.frequency, f * .501); S(this.lp.frequency, 400 + 1600 * b.thr); S(this.eg.gain, on && !b.T.silent ? .06 + .1 * b.thr : 0);
   S(this.wg.gain, on && !b.air ? Math.min(.28, b.speed / 120) : 0); S(this.wf.frequency, 300 + b.speed * 18);
+};
+
+B.Sound.prototype.storm = function (k) {
+  const c = this.ctx; if (!c || !this.rainG) return; const t = c.currentTime;
+  this.rainG.gain.setTargetAtTime(k > 0 ? .09 : 0, t, .3); this.howlG.gain.setTargetAtTime(k * .22, t, .4);
+};
+// thunder: a crack that rolls off into a low rumble, after the light (sound takes about 3 s to travel 1 km)
+B.Sound.prototype.thunder = function (delay, power) {
+  const c = this.ctx; if (!c || !this.nb) return; const t0 = c.currentTime + delay;
+  const s = c.createBufferSource(); s.buffer = this.nb; s.loop = true; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = .7; const g = c.createGain();
+  lp.frequency.setValueAtTime(1400, t0); lp.frequency.exponentialRampToValueAtTime(110, t0 + 1.2);
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.9 * power, t0 + .06); g.gain.exponentialRampToValueAtTime(.35 * power, t0 + .9); g.gain.exponentialRampToValueAtTime(.001, t0 + 4.5);
+  s.connect(lp); lp.connect(g); g.connect(this.out); s.start(t0, Math.random()); s.stop(t0 + 4.6);
 };
 
 // ---------------------------------------------------------------- the Apex 2000's song
@@ -1883,7 +1928,7 @@ B.Career = (function () {
       if (pos === 1 && d.events[ev.id] !== 1) bonus = r50(ev.purse * .5);   // first win in this event
       d.events[ev.id] = Math.min(d.events[ev.id] || 9, pos);
     } else { const q = C.quote(rc.course, rc.laps, rc.skill, rc.boat); credits = r50(q.credits * PAY[pos - 1]); pts = q.pts ? Math.max(1, Math.round(q.pts * PAY[pos - 1])) : 0; }
-    credits = r50(credits * C.perk('cr') * (ev ? 1 : C.perk('quick'))); bonus = r50(bonus * C.perk('bonus')); pts = Math.round(pts * C.perk('pts'));
+    credits = r50(credits * C.perk('cr') * (ev ? 1 : C.perk('quick')) * (rc.storm ? B.STORM.pay : 1)); bonus = r50(bonus * C.perk('bonus')); pts = Math.round(pts * C.perk('pts'));
     d.pts += pts; d.races++; if (pos === 1) d.wins++; store.set('licence', d); C.add(credits + bonus);
     const after = C.rank(d.pts), fun = B.TYPES[rc.boat] && B.TYPES[rc.boat].fun;
     return { pos, credits, bonus, pts, rank: after, rankUp: after.index > before ? after.name : null, team: fun ? null : C.teamRace(pos) };
@@ -1964,7 +2009,7 @@ B.Net.prototype.join = function (code) {
       conn.on('data', (m) => {
         if (!m || typeof m !== 'object') return;
         if (m.t === 'lobby' && Array.isArray(m.players)) { this.players = m.players.slice(0, 6).map((q) => B.Net.clean(q, String(q.id))); for (const X of this.g.remotes || []) if (!this.players.some((q) => q.id === X.id)) this.g.remoteGone(X.id); this.g._paintNet(); }
-        else if (m.t === 'start' && B.COURSES[m.course] && Array.isArray(m.players)) this.g.start(null, { online: true, course: m.course, laps: clamp(m.laps | 0, 1, 9), players: m.players.slice(0, 6).map((q) => B.Net.clean(q, String(q.id))) });
+        else if (m.t === 'start' && B.COURSES[m.course] && Array.isArray(m.players)) this.g.start(null, { online: true, storm: !!m.storm, course: m.course, laps: clamp(m.laps | 0, 1, 9), players: m.players.slice(0, 6).map((q) => B.Net.clean(q, String(q.id))) });
         else if (m.t === 's') this.recv(m);
         else if (m.t === 'full') this.say('That room is full (6 players).', true);
       });
@@ -1979,8 +2024,8 @@ B.Net.prototype.update = function () {   // your name or boat changed
 };
 B.Net.prototype.startRace = function () {
   if (this.role !== 'host') return; if (this.players.length < 2) return this.say('Wait for at least one more player to join.', true);
-  this.players[0] = this.me(); const m = { t: 'start', course: this.g.cfg.course, laps: this.g.cfg.laps, players: this.players };
-  for (const c of this.conns) if (c.open) c.send(m); this.g.start(null, { online: true, course: m.course, laps: m.laps, players: this.players });
+  this.players[0] = this.me(); const m = { t: 'start', course: this.g.cfg.course, laps: this.g.cfg.laps, players: this.players, storm: Math.random() < B.STORM.chance };
+  for (const c of this.conns) if (c.open) c.send(m); this.g.start(null, { online: true, course: m.course, laps: m.laps, players: this.players, storm: m.storm });
 };
 B.Net.prototype.recv = function (m) { const X = (this.g.remotes || []).find((q) => q.id === m.id); if (X && typeof m.x === 'number') { X.st = m; X.at = performance.now(); } };
 B.Net.prototype.sendState = function () {
@@ -2153,7 +2198,9 @@ B.Game = function () {
   P.remoteGone = function (id) { const X = (this.remotes || []).find((q) => q.id === id); if (X) { X.gone = true; if (this.mode !== 'menu') this.flash(X.name + ' left', 2); } };
   P.load = function () {
     const rc = this.rc;
-    this.course = B.buildCourse(rc.course); this.world.build(this.course); this.spray = new B.Spray(this.world.root); this.trails = new B.Trails(this.world.root, B.seaTex(this.world.renderer).foam);
+    this.course = B.buildCourse(rc.course);
+    if (rc.storm) Object.assign(this.course, { calm: Math.min(B.STORM.maxCalm, this.course.calm + B.STORM.waves), sky: 'tempest', storm: true });
+    this.world.build(this.course); this._stormSetup(); this.spray = new B.Spray(this.world.root); this.trails = new B.Trails(this.world.root, B.seaTex(this.world.renderer).foam);
     this.player = new B.Boat(rc.boat, Cr.owned(rc.boat) ? Cr.levels(rc.boat) : null); this.pMesh = this.world.makeBoat(rc.boat, Cr.colsFor(rc.boat), 7, true);
     const tm = Cr.team(), rivals = rc.online ? [] : B.TEAMS.filter((T) => !tm || T.id !== tm.id).slice(0, rc.split ? 4 : 5);   // one driver from each of the other teams, in team colours
     // player 2 on this computer (split screen), in their boat's colours, or a contrasting livery if both race the same boat in the same paint
@@ -2198,6 +2245,7 @@ B.Game = function () {
     else if (ev) { const boat = ev.allow.indexOf(this.cfg.boat) >= 0 && Cr.owned(this.cfg.boat) ? this.cfg.boat : ev.allow.filter((id) => Cr.owned(id)).pop(); if (!boat) return;
       this.rc = { boat, course: ev.course, laps: ev.laps, skill: ev.skill, event: ev }; }
     else this.rc = Object.assign({}, this.cfg, { event: null });
+    this.rc.storm = opts && opts.storm != null ? !!opts.storm : (this.forceStorm != null ? this.forceStorm : Math.random() < B.STORM.chance);   // online: the host decides for everyone
     this.load(); this.award = null;
     this.$('menu').hidden = true; this.$('results').hidden = true; this.$('mainCard').hidden = false; this.$('hud').hidden = false; this.$('touch').hidden = !this.touch;
     this.preview = false; this.paused = false; this.mode = 'count'; this.countT = 3.6; this.clock = 0;
@@ -2205,6 +2253,7 @@ B.Game = function () {
     if (this.rc.split) { this.flash('Player 1: WASD', 2.4, 'C camera · R back on course'); this.p2.flash('Player 2: arrow keys', 2.4, 'Enter back on course'); }
     if (this.rc.online) this.flash('Online race', 2.4, B.COURSES[this.rc.course].name + ' · ' + this.rc.laps + ' laps · ' + this.rc.players.length + ' players');
     if (ev) this.flash(ev.name, 2.4, B.COURSES[ev.course].name + ' · ' + ev.laps + ' laps');
+    if (this.rc.storm) { this.flash('Storm at sea!', 3.2, 'Big waves, strong wind and rain' + (this.rc.multi ? '' : ' · prize ×' + B.STORM.pay)); if (this.p2) this.p2.flash('Storm at sea!', 3.2, 'Big waves, strong wind and rain'); }
     if (window.ErikaAccess) window.ErikaAccess.flew('Boats: ' + B.TYPES[this.rc.boat].name);
   };
   P.toMenu = function () { this.mode = 'menu'; this.preview = true; this.$('menu').hidden = false; this.$('results').hidden = true; this.$('mainCard').hidden = false; this.$('hud').hidden = true; this.flash('', 0); this._paint(); this._show(this.tab === 'garage' ? this.gSel : this.cfg.boat); };
@@ -2224,6 +2273,8 @@ B.Game = function () {
       steer = clamp(2 * u * Math.sin(e) / Ld / rMax, -1, 1);
     }
     b.step(dt, { thr: run ? inp.thr : 0, brk: run ? inp.brk : (R.finished ? .4 : 0), steer }, this.clock, c.calm);
+    if (c.storm && !b.air) { const g = this._gust(), side = this._wind.x * -Math.sin(b.h) + this._wind.z * Math.cos(b.h);   // the wind on the beam pushes you sideways; light boats more
+      b.v += side * g * B.STORM.wind * clamp(Math.sqrt(2500 / b.T.mass), .3, 1.6) * dt; }
     // islands: you run aground and stop hard, but you can still pivot off with the wheel
     for (const I of c.islands) { const dx = b.x - I.x, dz = b.z - I.z, d = Math.hypot(dx, dz), rr = I.r * 1.02 + 2; if (d < rr) { b.x = I.x + dx / d * rr; b.z = I.z + dz / d * rr; b.u *= .3; b.v = 0; b.h += inp.steer * .8 * dt; R.flash('Aground!', 1.2, R === this ? 'R to get back on course' : 'Enter to get back on course'); } }
     // buoys: a knock and a slowdown
@@ -2243,7 +2294,7 @@ B.Game = function () {
   P._lapDone = function (R) {
     R = R || this; const now = this.clock;
     if (R.lapStart != null) { const t = now - R.lapStart; R.lastLap = t; if (R.bestLap == null || t < R.bestLap) R.bestLap = t;
-      if (R === this && !this.rc.multi) { const key = 'best.' + this.rc.course + '.' + this.rc.boat, old = store.get(key, null); if (old == null || t < old) { store.set(key, t); R.flash('Best lap', 1.8, fmtT(t)); } } }
+      if (R === this && !this.rc.multi) { const key = 'best.' + this.rc.course + '.' + this.rc.boat + (this.rc.storm ? '.storm' : ''), old = store.get(key, null); if (old == null || t < old) { store.set(key, t); R.flash('Best lap', 1.8, fmtT(t)); } } }
     R.lap++; R.lapStart = now;
     if (R.lap > this.rc.laps) this._finish(R); else if (R.lap === this.rc.laps) R.flash('Final lap', 1.6); else if (R.lap > 1) R.flash('Lap ' + R.lap + ' / ' + this.rc.laps, 1.2);
   };
@@ -2264,7 +2315,7 @@ B.Game = function () {
     const rows = this.standings(), tb = this.$('resTable'); tb.innerHTML = '';
     const w = this.award, ev = this.rc.event, sum = this.$('resSum'); sum.innerHTML = '';
     const line = (cls, t) => { const d = document.createElement('div'); d.className = cls; d.textContent = t; sum.appendChild(d); };
-    line('', (ev ? ev.name : this.rc.split ? '2-player race' : this.rc.online ? 'Online race' : 'Quick race') + ' \u00B7 ' + B.COURSES[this.rc.course].name + ' \u00B7 ' + B.TYPES[this.rc.boat].name);
+    line('', (ev ? ev.name : this.rc.split ? '2-player race' : this.rc.online ? 'Online race' : 'Quick race') + ' \u00B7 ' + B.COURSES[this.rc.course].name + ' \u00B7 ' + B.TYPES[this.rc.boat].name + (this.rc.storm ? ' \u00B7 Storm' : ''));
     if (this.rc.multi) line('big', rows[0].name + ' wins');
     if (w) {
       line('big', w.pos === 1 ? 'Winner' : 'Finished P' + w.pos);
@@ -2290,7 +2341,7 @@ B.Game = function () {
     const c = this.course, L = c.L, run = this.mode === 'run' || this.finished, pl = this.player;
     for (const A of this.ai) {
       if (!run) { A.boat.step(dt, { thr: 0, brk: 0, steer: 0 }, this.clock, c.calm); continue; }
-      const i = Math.floor(((A.s % L) + L) % L / c.ds) % c.N; let vt = this.profile[i] * this.rc.skill * (.97 + .03 * ((A.name.length * 7) % 5) / 4);
+      const i = Math.floor(((A.s % L) + L) % L / c.ds) % c.N; let vt = this.profile[i] * this.rc.skill * (c.storm ? .96 : 1) * (.97 + .03 * ((A.name.length * 7) % 5) / 4);
       if (A.done != null) vt = Math.min(vt, 12);
       // keep clear of the boat ahead (rivals and you)
       const myD = A.lap * L + A.s, others = this.ai.filter((o) => o !== A).map((o) => ({ d: o.lap * L + o.s, o: o.o })).concat([{ d: (this.lap - 1) * L + (this.pS || 0), o: B.locate(c, pl.x, pl.z, this.pIdx).d }]);
@@ -2348,10 +2399,39 @@ B.Game = function () {
     } else this.clock += dtF;
     if (this.net) this.net.tick(dtF);
     if (live) this._fx(dtF);
+    this._storm(dtF, live);
     this.spray.update(dtF); this.trails.update(this.clock);
     this._render(dtF); this._hud(dtF);
     this.sound.update(this.player, live && this.mode !== 'menu');
     B.music.update(live && this.rc && B.TYPES[this.rc.boat] && !!B.TYPES[this.rc.boat].music, this);   // the Apex 2000 and the Apex Colossus play the theme song
+  };
+  // ------------------------------------------------ storms (see B.STORM)
+  P._stormSetup = function () {
+    const W = this.world, c = this.course;
+    if (this.rain) { W.scene.remove(this.rain.mesh); this.rain = null; }
+    if (this._boltM) { W.scene.remove(this._boltM); this._boltM = null; }
+    this._fAge = 9; this._boltT = 2.5 + Math.random() * 4; this._wind = { x: Math.cos(c.wind + .5), z: Math.sin(c.wind + .5) };
+    if (c.storm) { this.rain = new B.Rain(W.scene, B.LITE ? 1500 : 3500); this.rain.u.vel.value.set(this._wind.x * 6, -17, this._wind.z * 6); }
+  };
+  P._gust = function () { const t = this.clock; return .6 + .25 * Math.sin(t * .31) + .3 * Math.sin(t * 1.13 + 1) * Math.sin(t * .17); };   // 0 .. about 1.1
+  P._storm = function (dt, live) {
+    const W = this.world, c = this.course, on = !!c.storm && this.mode !== 'menu';
+    this.sound.storm(on && live ? .4 + .6 * this._gust() : 0);
+    if (!c.storm) return;
+    const cam = W.cam, U = this.rain.u, r = Math.random; U.t.value = this.clock; U.cam.value.copy(cam.position);
+    if (on && live) this._wet = (this._wet || 0) + dt * (4 + this.player.speed * .12);   // rain on the windscreen (on board)
+    // lightning: somewhere ahead of you, 0.7 to 2 km away; the sky flashes twice, then the thunder comes
+    if (live) this._boltT -= dt;
+    if (this._boltT <= 0) {
+      this._boltT = 5 + r() * 9; const fw = cam.getWorldDirection(B._v3 || (B._v3 = new THREE.Vector3())), a = Math.atan2(fw.z, fw.x) + (r() - .5) * 1.3, d = 700 + r() * 1300;
+      const to = new THREE.Vector3(cam.position.x + Math.cos(a) * d, 0, cam.position.z + Math.sin(a) * d), from = to.clone().add(new THREE.Vector3((r() - .5) * 120, 560, (r() - .5) * 120));
+      if (this._boltM) W.scene.remove(this._boltM); this._boltM = B.bolt(from, to, new THREE.Vector3(-Math.sin(a), 0, Math.cos(a)), r); W.scene.add(this._boltM);
+      this._fAge = 0; if (on) this.sound.thunder(d / 343, clamp(1.5 - d / 1600, .35, 1));
+    }
+    this._fAge += live ? dt : 0; const f = this._fAge, L = Math.exp(-f * 7) + (f > .16 ? .8 * Math.exp(-(f - .16) * 6) : 0), S = W.skyBase, wh = B._wh || (B._wh = new THREE.Color(.85, .88, 1));
+    if (this._boltM) { this._boltM.visible = f < .5; this._boltM.material.opacity = clamp(L * 1.2, 0, 1); }
+    W.skyU.top.value.copy(S.top).lerp(wh, L * .55); W.skyU.hor.value.copy(S.hor).lerp(wh, L * .6); W.scene.fog.color.copy(S.fog).lerp(wh, L * .45);
+    W.hemi.intensity = S.hemi + L * 1.6; U.flash.value = L;
   };
   // wakes and spray, once per frame: a foam trail from every transom, sheets of spray off the chines, rooster tails from the props
   P._fx = function (dt) {
