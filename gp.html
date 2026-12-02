@@ -3362,20 +3362,38 @@ function buildMotoKit(kit, T, look = 'gp') {
   } else kit.add('chrome', tube([[0.15, .26, .12], [-0.2, .28, .14], [-0.5, .45, .14], [-0.72, .6, .13]], .045, 10), '#8a8f96');      // exhaust
   if (lights) { kit.add('trim', rbox(.02, .16, .06).translate(-0.95, .66, 0), '#1a1b1e'); kit.add('trim', rbox(.015, .1, .17).translate(-0.98, .56, 0), '#e8e8e8'); }
   kit.add('tail', rbox(.03, .05, .12).translate(-0.98, .8, 0));
-  // rider: tucked in, knees out, chin on the tank (leathers in the team colour)
-  kit.add('accent', loftGeo([[-0.44, .9, 1.06, .15, .15, 4], [-0.16, .95, 1.15, .18, .18, 4], [0.1, 1.0, 1.17, .17, .15, 4], [0.27, 1.03, 1.15, .11, .1, 3]], 18));   // torso
-  kit.add('accent', rbox(.2, .12, .13).translate(-0.38, 1.12, 0));                                                                      // aero hump
+  // rider: tucked in, knees out, chin on the tank. One-piece race leathers in the team colour with panels in the bike's colour,
+  // the aero hump on the back, elbows and knees out, gloves, race boots with toe sliders, and a full-face helmet
+  kit.add('accent', loftGeo([[-0.46, .9, 1.03, .15, .14, 4], [-0.3, .9, 1.08, .15, .16, 4], [-0.1, .93, 1.14, .16, .18, 4], [0.08, .96, 1.16, .18, .19, 4],
+    [0.2, .99, 1.15, .19, .17, 4], [0.29, 1.03, 1.12, .12, .1, 3], [0.33, 1.06, 1.1, .06, .06, 3]], 22));                                 // torso: hips, chest, shoulders
+  kit.add('accent', loftGeo([[-0.47, 1.0, 1.07, .07, .05, 3], [-0.38, 1.0, 1.2, .1, .07, 3], [-0.2, 1.02, 1.18, .1, .06, 3], [-0.04, 1.06, 1.12, .06, .04, 3]], 14));   // aero hump
+  kit.add('paint', loftGeo([[-0.36, 1.17, 1.205, .04, .03, 3], [-0.2, 1.15, 1.185, .04, .03, 3]], 8));                                    // a stripe over the hump
   for (const zs of [1, -1]) {
-    kit.add('accent', tube([[0.22, 1.1, .17 * zs], [0.36, .98, .25 * zs], [0.45, .9, .28 * zs]], .045, 6));                               // arms
-    kit.add('accent', tube([[-0.25, .93, .14 * zs], [-0.02, .74, .28 * zs], [0.08, .64, .29 * zs]], .07, 6));                              // thighs
-    kit.add('accent', tube([[0.08, .64, .29 * zs], [-0.1, .47, .22 * zs], [-0.14, .38, .2 * zs]], .055, 6));                              // shins
-    kit.add('trim', rbox(.22, .08, .08).translate(-0.12, .36, .2 * zs), '#141518');                                                       // boots
-    kit.add('trim', rbox(.06, .05, .06).translate(0.46, .88, .29 * zs), '#141518');                                                       // gloves
-    kit.add('trim', rbox(.06, .04, .1).translate(0.12, .55, .32 * zs), '#d8dce0');                                                        // knee sliders
+    kit.add('paint', new THREE.SphereGeometry(.075, 12, 8).scale(1.2, 1, 1).translate(0.2, 1.08, .19 * zs));                              // shoulder armour
+    kit.add('accent', tube([[0.2, 1.07, .19 * zs], [0.27, .97, .26 * zs], [0.31, .93, .27 * zs]], .047, 8));                              // upper arm
+    kit.add('paint', new THREE.SphereGeometry(.05, 10, 8).translate(0.31, .93, .27 * zs));                                               // elbow pad
+    kit.add('accent', tube([[0.31, .93, .27 * zs], [0.39, .91, .28 * zs], [0.45, .9, .285 * zs]], .041, 8));                              // forearm
+    kit.add('trim', rbox(.08, .055, .07).translate(0.47, .89, .29 * zs), '#141518');                                                     // glove
+    kit.add('accent', tube([[-0.27, .93, .14 * zs], [-0.1, .82, .24 * zs], [0.02, .7, .29 * zs], [0.08, .64, .29 * zs]], .072, 8));       // thigh
+    kit.add('paint', tube([[-0.22, .94, .2 * zs], [-0.06, .8, .3 * zs], [0.04, .7, .345 * zs]], .02, 5));                                // stripe down the thigh
+    kit.add('accent', tube([[0.08, .64, .29 * zs], [-0.02, .54, .25 * zs], [-0.1, .45, .22 * zs], [-0.13, .4, .2 * zs]], .055, 8));       // shin
+    kit.add('trim', loftGeo([[-0.22, .34, .44, .045, .045, 3, .2 * zs], [-0.1, .33, .43, .05, .045, 3, .2 * zs], [0.0, .33, .38, .04, .03, 3, .2 * zs]], 8), '#141518');   // boot
+    kit.add('trim', rbox(.07, .03, .05).translate(-0.01, .34, .23 * zs), '#d8dce0');                                                    // toe slider
+    kit.add('trim', rbox(.07, .045, .1).translate(0.12, .55, .32 * zs), '#d8dce0');                                                      // knee slider
   }
+  kit.add('trim', tube([[0.3, 1.08, 0], [0.36, 1.13, 0]], .05, 8), '#141518');                                                            // neck
+  // a bike's working parts you can see: the chain and sprockets, front mudguard, rear hugger, radiator through the fairing scoop
+  kit.add('trim', new THREE.TorusGeometry(.085, .012, 5, 18).translate(-0.73, .31, .13), '#55595f');                                       // rear sprocket
+  kit.add('trim', tube([[-0.71, .395, .13], [-0.1, .37, .13]], .008, 4), '#2a2c30'); kit.add('trim', tube([[-0.74, .225, .13], [-0.08, .3, .13]], .008, 4), '#2a2c30');   // chain runs
+  kit.add('paint2', loftGeo([[0.5, .56, .59, .07, .07, 3], [0.66, .62, .655, .075, .075, 3], [0.84, .6, .63, .07, .07, 3], [0.96, .5, .53, .06, .06, 3]], 10));   // front mudguard over the tyre
+  kit.add('carbon', loftGeo([[-0.85, .63, .66, .1, .1, 3], [-0.7, .65, .68, .11, .11, 3], [-0.5, .58, .61, .1, .1, 3]], 10), '#16171a');   // rear hugger
+  kit.add('trim', rbox(.04, .22, .3).translate(0.5, .45, 0), '#2a2d31');                                                                // radiator
   T.helmetGeo = mergeGeo([
-    { geo: new THREE.SphereGeometry(.15, 20, 14).scale(1.08, .95, .92).translate(0.4, 1.2, 0) },
-    { geo: new THREE.SphereGeometry(.152, 20, 6, Math.PI * .7, Math.PI * .6, Math.PI * .4, Math.PI * .22).rotateY(Math.PI).translate(0.4, 1.2, 0), color: '#101418' },
+    { geo: new THREE.SphereGeometry(.15, 22, 16).scale(1.12, .95, .9).translate(0.4, 1.2, 0) },
+    { geo: new THREE.SphereGeometry(.153, 22, 8, Math.PI * .68, Math.PI * .64, Math.PI * .38, Math.PI * .24).scale(1.1, 1, .92).translate(0.4, 1.2, 0), color: '#0b0f14' },   // tinted visor, on the front of the helmet
+    { geo: new THREE.SphereGeometry(.1, 14, 8).scale(.9, .5, .95).translate(0.46, 1.12, 0) },                                            // chin bar
+    { geo: rbox(.12, .035, .17).rotateZ(-.25).translate(0.27, 1.3, 0), color: '#16171a' },                                               // rear aero spoiler
+    { geo: new THREE.TorusGeometry(.149, .008, 4, 22, Math.PI * 1.2).rotateY(Math.PI / 2).rotateX(Math.PI * .1).translate(0.4, 1.2, 0), color: '#e8e8e8' },   // stripe over the top
   ]);
   T.wheel = wheelTemplate(.3, .12, { profile: .66, rimColor: '#1d1f23', caliper: '#3cc4ff', spokes: 5 });
   T.wheelRear = wheelTemplate(.31, .19, { profile: .62, rimColor: '#1d1f23', caliper: '#2b2d31', spokes: 5 });
