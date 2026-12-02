@@ -90,6 +90,16 @@ button { cursor: pointer; }
 .acfilter { margin: 0 0 6px; }
 .livrow { margin: 6px 0 2px; }
 .livrow .lbl em { color: var(--dim); font-style: normal; text-transform: none; letter-spacing: 0; }
+.paintbox { margin: 10px 0 4px; display: grid; gap: 10px; }
+.paintbox .prow { display: grid; gap: 6px; }
+.paintbox .pname { font: 600 12px var(--f-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+.paintbox .pname i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.4); }
+.paintbox .dots { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.paintbox .dot { width: 25px; height: 25px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.18); padding: 0; cursor: pointer; }
+.paintbox .dot[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.paintbox .wheel { position: relative; width: 25px; height: 25px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255,255,255,0.18); background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); cursor: pointer; }
+.paintbox .wheel[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.paintbox .wheel input { position: absolute; inset: -6px; width: 44px; height: 44px; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .ac .lock { font: 700 12px var(--f-mono); color: #ffd36b; margin-top: 2px; }
 .acbuy { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 2px; }
 .acbuy .btn { padding: 9px 16px; font-size: 15px; min-height: 0; }
@@ -328,7 +338,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
           <div class="hangar" id="hangar"></div>
           <p class="ac-blurb" id="acBlurb"></p>
           <div class="acbuy" id="acBuy" hidden></div>
-          <div class="livrow" id="livRow" hidden><div class="lbl">Livery <em id="livInfo"></em></div><select class="sel" id="selLivery" aria-label="Livery"></select></div>
+          <div class="livrow" id="livRow" hidden><div class="lbl">Livery <em id="livInfo"></em></div><select class="sel" id="selLivery" aria-label="Livery"></select><div class="paintbox" id="paintBox" hidden></div></div>
           <div class="lbl">Airfield <em id="apMeta"></em></div>
           <div style="display:flex;gap:8px;align-items:stretch"><select class="sel" id="selAirport" aria-label="Airfield" style="flex:1;min-width:0"></select><button class="btn ghost" id="btnGlobe" type="button" style="padding:0 16px;font-size:15px;letter-spacing:.1em;white-space:nowrap" title="Pick an airfield on the world map">World map</button></div>
           <p class="note" id="apBlurb"></p>
@@ -2810,17 +2820,34 @@ SIM.Liveries = (function () {
 
   // ---- selection (persisted)
   const key = 'liv';
-  L.load = function () { L.sel = (SIM.store && SIM.store.get(key, {})) || {}; };
+  L.load = function () { L.sel = (SIM.store && SIM.store.get(key, {})) || {}; L.custom = (SIM.store && SIM.store.get('livc', {})) || {}; };
+  // ---- "My own paint": the player picks body, stripe and tail colours for each plane (saved per plane)
+  const MINE = { id: 'custom', name: '\uD83C\uDFA8 My own paint', info: 'Pick your own colours below' };
+  L.PAINT = ['#f4f4f2', '#1a1d21', '#8d949b', '#b3202c', '#e8631a', '#f2c230', '#9fd13a', '#1f7a4a', '#2cb5b0', '#3fa7f5', '#1f3f8f', '#6a1b9a', '#e85d9e', '#8c5a2b', '#d4a62a', '#c0c6cc'];
+  L.custom = {};
+  L.paint = function (id) { return Object.assign({ body: '#f4f4f2', stripe: '#b3202c', tail: '#1f3f8f' }, L.custom[id] || {}); };
+  L.setPaint = function (id, part, col) { L.custom[id] = Object.assign(L.paint(id), { [part]: col }); if (SIM.store) SIM.store.set('livc', L.custom); };
+  const shade = (h, k) => { const n = hx(h); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + ((f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0'); };
+  function mine(spec) {
+    const p = L.paint(spec.id);
+    if (spec.airliner && !spec.supersonic) return Object.assign({}, A[0], MINE, { base: p.body, belly: shade(p.body, 0.86), bellyU: 0.33, stripes: [{ c: p.stripe, uc: 0.275, w: 0.016, z0: 0.05, z1: 0.93, rise: 0.04 }], tail: p.tail, pat: 'solid', accent: p.stripe, tailCone: null, engine: p.tail, wing: p.body, text: 'MY AIRLINE', textColor: p.stripe, logo: 'star', logoColor: p.body });
+    if (spec.fighter) return Object.assign({}, MINE, { base: p.body, dark: p.stripe, accent: p.tail, radome: p.tail });
+    return Object.assign({}, MINE, { c: { body: p.body, stripe: p.stripe, accent: p.tail } });
+  }
+  L.canPaint = function (spec) { return !!spec && (spec.airliner || spec.fighter || !!L.ga[spec.id]); };
   L.listFor = function (spec) {
     if (!spec) return [];
-    if (spec.supersonic && spec.airliner) return L.supersonic;
-    if (spec.airliner) return A;
-    if (spec.fighter) return L.fighter;
-    return L.ga[spec.id] || [{ id: 'default', name: 'Factory Standard', c: null }];
+    let list;
+    if (spec.supersonic && spec.airliner) list = L.supersonic;
+    else if (spec.airliner) list = A;
+    else if (spec.fighter) list = L.fighter;
+    else list = L.ga[spec.id] || [{ id: 'default', name: 'Factory Standard', c: null }];
+    return L.canPaint(spec) ? list.concat([MINE]) : list;
   };
   L.get = function (id) {
     if (!L._ld) { L._ld = 1; L.load(); }
     const spec = SIM.AIRCRAFT[id], list = L.listFor(spec), sid = (L.forced && spec.airliner && !spec.supersonic ? L.forced : null) || L.sel[id] || (spec.defLivery && list.some((x) => x.id === spec.defLivery) ? spec.defLivery : list[0].id);
+    if (sid === 'custom' && L.canPaint(spec)) return mine(spec);
     return list.filter((x) => x.id === sid)[0] || list[0];
   };
   // ---- recolour the hand-built light aircraft: swap the model's source colours for the livery roles (materials and painted textures)
@@ -14473,8 +14500,34 @@ SIM.Game = (function () {
     s.innerHTML = ''; const cur = SIM.Liveries.get(spec.id);
     list.forEach((l) => { const o = el('option'); o.value = l.id; o.textContent = l.name; s.appendChild(o); });
     s.value = cur.id; $('livInfo').textContent = cur.info ? '\u2014 ' + cur.info : '';
+    paintMine(spec, cur);
   }
   $('selLivery').addEventListener('change', (e) => { SIM.Liveries.set(sel.aircraft, e.target.value); paintLivery(); schedulePreview(); });
+  // "My own paint": colour dots plus a colour wheel for each part of the plane
+  function paintMine(spec, cur) {
+    const box = $('paintBox'), LV = SIM.Liveries;
+    box.hidden = !cur || cur.id !== 'custom'; if (box.hidden) { box.innerHTML = ''; return; }
+    const p = LV.paint(spec.id), parts = [['body', 'Body'], ['stripe', 'Stripes'], ['tail', spec.fighter ? 'Trim' : 'Tail']];
+    box.innerHTML = '';
+    parts.forEach(([k, name]) => {
+      const row = el('div', 'prow'), lab = el('div', 'pname'), sw = el('i'), dots = el('div', 'dots');
+      sw.style.background = p[k]; lab.appendChild(document.createTextNode(name)); lab.appendChild(sw);
+      const pick = (col) => { LV.setPaint(spec.id, k, col); paintMine(spec, cur); schedulePreview(); };
+      let hit = false;
+      LV.PAINT.forEach((col) => {
+        const d = el('button', 'dot'); d.type = 'button'; d.style.background = col; d.title = col; d.setAttribute('aria-label', name + ' colour ' + col);
+        const on = col.toLowerCase() === String(p[k]).toLowerCase(); hit = hit || on; d.setAttribute('aria-pressed', String(on));
+        d.addEventListener('click', () => pick(col)); dots.appendChild(d);
+      });
+      const wh = el('label', 'wheel'); wh.title = 'Any colour'; wh.setAttribute('aria-pressed', String(!hit));
+      if (!hit) wh.style.background = p[k];
+      const inp = el('input'); inp.type = 'color'; inp.value = p[k]; inp.setAttribute('aria-label', name + ': pick any colour');
+      inp.addEventListener('input', () => { wh.style.background = inp.value; sw.style.background = inp.value; });
+      inp.addEventListener('change', () => pick(inp.value));
+      wh.appendChild(inp); dots.appendChild(wh);
+      row.appendChild(lab); row.appendChild(dots); box.appendChild(row);
+    });
+  }
   function buildHangar() {
     hangar.innerHTML = '';
     SIM.AIRCRAFT_LIST.filter((a) => grp === 'all' || a.group === grp).forEach((a) => {
