@@ -219,6 +219,7 @@ select option { background: #11151c }
       <div class="box" id="hDetail"></div>
     </div>
     <div class="row" id="mAssistRow" hidden><div><div class="lbl">Assist</div><div class="seg" id="mAssist"><button type="button" data-v="manual">Manual</button><button type="button" data-v="steer">Steering help</button><button type="button" data-v="auto">Autopilot</button></div></div></div>
+        <div class="row" id="mTimeRow"><div><div class="lbl">Time of day</div><div class="seg" id="mTime"><button type="button" data-v="day">Day</button><button type="button" data-v="night">Night</button><button type="button" data-v="surprise">Surprise</button></div></div></div>
     <div class="keys"><b>1 &ndash; 9 &middot; 0</b><span>Throttle 10% to 90% &middot; 0 full (lights the engine if it is off)</span><b>Shift / W &middot; Ctrl / S</b><span>Throttle up and down (Z full, X off)</span><b>A / D</b><span>Turn the rocket (it holds where it points when you let go)</span><b>Space</b><span>Light the engines, then drop each empty stage</span><b>F</b><span>Drop the stage now, even if it still has fuel</span><b>M &middot; C &middot; B</b><span>Orbit map &middot; camera &middot; watch the booster fly home</span><b>, / .</b><span>Time warp down and up (when coasting in space)</span></div>
     <div class="foot"><button class="btn" id="mGo" type="button">Launch</button><span class="links"><a href="#" class="msgF" title="Send Fernando a message">Message Fernando</a><a href="./" title="Back to the game choice">&larr; All games</a></span></div>
   </div>
@@ -232,7 +233,9 @@ select option { background: #11151c }
 <script>window.ERIKA_GAME = 'rocket';   // Apex Rockets needs a rockets code</script>
 <script src="gate.js"></script>
 <script src="replay.js"></script>
+<script src="howto.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="photo.js"></script>
 <script>
 'use strict';
 (function () {
@@ -824,6 +827,7 @@ const World = {
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sc, 3));
     this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, depthWrite: false })); this.stars.frustumCulled = false; S.add(this.stars);
     // the Earth: a textured ball (land, sea, ice and clouds made up from noise; the launch site sits on a coast at the middle of the texture)
+    const lc = document.createElement('canvas'); lc.width = 2048; lc.height = 1024; const lx = lc.getContext('2d'), limg = lx.createImageData(2048, 1024), ld = limg.data;
     const etex = canvasTex(2048, 1024, (x, w, h) => {
       const img = x.createImageData(w, h), d = img.data;
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
@@ -836,11 +840,16 @@ const World = {
         else if (n > .04) { const dry = fbm(u * 30 + 9, v * 30, 4), g = Math.abs(lat) < .35 ? .6 : 1; col = dry > .62 * g && nearPad < .2 ? [176, 150, 104] : [62 + dry * 40, 104 + dry * 30, 52]; if (n > .3) col = [130, 118, 100]; }
         else { const dp = clamp(-n * 3, 0, 1); col = [lerp(36, 10, dp), lerp(96, 40, dp), lerp(150, 105, dp)]; }
         d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255;
+        // city lights: towns and roads on the land, mostly near the coasts, none on the ice
+        if (!ice && n > .04 && n < .3) { const town = fbm(u * 70 + 5, v * 40 + 2, 3), coast = clamp(1 - (n - .04) * 6, 0, 1), sp = hash2(i, j);
+          const dens = clamp((town - .5) * .9, 0, .25) * (.3 + .7 * coast) + .004 + nearPad * .1, q = sp < dens ? (.45 + .55 * hash2(j, i)) * 255 : 0; ld[k] = q; ld[k + 1] = q; ld[k + 2] = q; }
+        ld[k + 3] = 255;
       }
       x.putImageData(img, 0, 0);
     });
+    lx.putImageData(limg, 0, 0); const ltex = new THREE.CanvasTexture(lc); ltex.encoding = THREE.sRGBEncoding;
     const eg = new THREE.SphereGeometry(RE - 2500, 192, 96); eg.rotateX(Math.PI / 2);
-    this.earth = new THREE.Mesh(eg, new THREE.MeshPhongMaterial({ map: etex, specular: 0x223344, shininess: 12 })); S.add(this.earth);
+    this.earth = new THREE.Mesh(eg, new THREE.MeshPhongMaterial({ map: etex, specular: 0x223344, shininess: 12, emissiveMap: ltex, emissive: 0x000000 })); S.add(this.earth);
     const ctex = canvasTex(2048, 1024, (x, w, h) => { const img = x.createImageData(w, h), d = img.data;
       for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = (j * w + i) * 4, n = fbm(i / w * 14 + 3, j / h * 7, 6); const a = clamp((n - .5) * 3.2, 0, 1); d[k] = d[k + 1] = d[k + 2] = 255; d[k + 3] = a * 235; }
       x.putImageData(img, 0, 0); });
@@ -860,12 +869,13 @@ const World = {
     this.rocket = new THREE.Group(); S.add(this.rocket);
     this.debris = []; this.fx = new Fx(S);
     Mars.build(S);
+    Night.build(S);
   },
   // ---------------------------------------------------------------- the ground near the launch: a slightly curved disc with land and sea, the pad, the tower,
   // a landing pad or the drone ship
   setSite(kind, id, M) {
     const g = this.site; while (g.children.length) { const o = g.children.pop(); o.traverse((m) => { if (m.geometry) m.geometry.dispose(); }); }
-    this.siteKind = kind; this.tower = null;
+    this.siteKind = kind; this.tower = null; Night.rig(0, 0, null, kind);
     const Rg = 60e3, seg = 160, pos = [], col = [], idx = [], rr = rng(kind === 'sea' ? 3 : kind === 'desert' ? 5 : 1);
     const ground = (x, z) => {   // colour of the ground at x (east), z (north)
       if (kind === 'mars') return Mars.ground(x, z);
@@ -916,6 +926,7 @@ const World = {
       vab.position.set(-5200, 80, -2600); g.add(vab);
       for (let i = 0; i < 18; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(20 + rr() * 50, 6 + rr() * 14, 20 + rr() * 40), white); b.position.set(-600 - rr() * 3000, 4, -300 - rr() * 2200); g.add(b); }
       for (const [mx, mz] of [[-90, -110], [90, -110]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.4, .9, H + 30, 6), steel); m.position.set(mx, (H + 30) / 2, mz); g.add(m); }
+      Night.rig(H, R.dia, this.tower ? this.tower.position.x : null, kind);
       // the landing pad for boosters that come back (a circle with a big X)
       const lzD = M && M.padD ? M.padD : M && M.back && M.back !== 'ship' && BACK[id] && BACK[id].tgt === 'lz' ? (M.lz != null ? M.lz : BACK[id].padD) : 0;
       if (M && M.back && BACK[id] && BACK[id].catchH && this.tower) {   // the "chopsticks": two arms on the tower that close round the Super Heavy
@@ -1057,6 +1068,68 @@ const Mars = {
     const sk = smooth(0, 38e3, h); R3.scene.background = new THREE.Color(0xc89468).lerp(new THREE.Color(0x030204), sk);
     R3.scene.fog.color.copy(new THREE.Color(0xd2a07a).lerp(new THREE.Color(0x030204), sk)); R3.scene.fog.density = h < 30e3 ? 2.4e-5 * (1 - sk) : 0;
     World.stars.material.opacity = smooth(8e3, 35e3, h);
+  },
+};
+
+// ------------------------------------------------------------------ night launches: a dark blue sky full of stars, floodlights on the pad shining up
+// the rocket, red lamps blinking on the masts, the flames lighting up the pad and the smoke orange, city lights on the Earth from space,
+// and high up the rocket climbs out of the Earth's shadow into the sunrise
+const Night = {
+  on: false, t: 0,
+  sunDir: new THREE.Vector3(.86, -.2, .48).normalize(),   // the Sun is just under the horizon to the east: it will rise soon
+  build(S) {
+    this.g = new THREE.Group(); S.add(this.g); this.g.visible = false; World.stars.material.fog = false;   // stars shine through the haze
+    this.lamp = new THREE.MeshBasicMaterial({ color: 0xfff1d6, toneMapped: false });
+    this.red = new THREE.MeshBasicMaterial({ color: 0xff2a1a, toneMapped: false });
+    const beamTex = canvasTex(32, 128, (x, w, h) => { const gr = x.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+    this.beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0d0, map: beamTex, transparent: true, opacity: .16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    this.target = new THREE.Object3D(); this.g.add(this.target);
+    this.floods = []; for (let i = 0; i < 3; i++) {   // three light towers round the pad
+      const f = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(.5, .7, 1, 8), new THREE.MeshLambertMaterial({ color: 0x555a60 })), head = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 1), this.lamp);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 2.5, 1, 20, 1, true), this.beamMat); beam.geometry.translate(0, .5, 0); beam.geometry.rotateX(Math.PI / 2);
+      const sp = new THREE.SpotLight(0xffe8c8, 0, 0, .5, .6, 1); sp.target = this.target;
+      f.add(pole); f.add(head); f.add(beam); f.add(sp); this.g.add(f); this.floods.push({ f, pole, head, beam, sp }); }
+    this.reds = []; for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(.9, 8, 6), this.red); this.g.add(m); this.reds.push(m); }
+    this.glow = new THREE.PointLight(0xff9a48, 0, 3000, 2); S.add(this.glow);   // the flames light up whatever is near
+  },
+  // put the lights round the pad for a rocket H metres tall
+  rig(H, dia, towerX, kind) {
+    const land = kind !== 'sea' && kind !== 'mars' && H > 0; this.land = land;
+    if (!land) return;
+    const D = Math.max(70, H * 1.3), hh = Math.max(16, H * .3);
+    this.target.position.set(0, H * .5, 0);
+    [[-.5, 1], [.9, .7], [.2, -1]].forEach((a, i) => { const F = this.floods[i], ang = Math.atan2(a[1], a[0]), x = Math.cos(ang) * D, z = Math.sin(ang) * D;
+      F.f.position.set(x, 0, z); F.pole.scale.y = hh; F.pole.position.y = hh / 2; F.head.position.y = hh; F.sp.position.set(0, hh, 0);
+      const to = new THREE.Vector3(-x, H * .55 - hh, -z), len = to.length(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), to.clone().normalize());
+      F.head.quaternion.copy(q); F.beam.quaternion.copy(q); F.beam.position.set(0, hh, 0); F.beam.scale.set(Math.max(2, dia * .5), Math.max(2, dia * .5), len);
+    });
+    const masts = [[-90, H + 30, -110], [90, H + 30, -110]]; if (towerX != null) masts.push([towerX, H + 12, 0], [towerX, (H + 12) * .5, 0]);
+    this.reds.forEach((m, i) => { const q = masts[i]; m.visible = !!q; if (q) m.position.set(q[0], q[1] + 1, q[2]); });
+  },
+  // every frame, after the day sky is set
+  place(c, h, thrust, U, menu) {
+    const on = this.on && PL.id === 'earth', dt = 1 / 60; this.t += dt;
+    World.earth.material.emissive.setRGB(on ? .95 : 0, on ? .66 : 0, on ? .36 : 0);
+    this.g.visible = on && this.land && World.site.visible; this.glow.intensity = 0; World.fx.night = on;
+    World.sun.color.set(0xfff3e0);
+    if (!on) { World.sun.intensity = 2.1; return; }
+    this.g.position.copy(World.site.position); this.g.rotation.copy(World.site.rotation);
+    // the rocket comes out of the Earth's shadow into the sunrise as it climbs (it is lit long before the ground is)
+    const sunUp = smooth(45e3, 150e3, h);
+    World.sun.position.copy(this.sunDir).multiplyScalar(1e5); World.sun.intensity = 2.3 * sunUp; World.sun.color.set(0xff9c55).lerp(new THREE.Color(0xfff3e0), smooth(120e3, 300e3, h));
+    const sk = smooth(0, 55e3, h);
+    R3.scene.background = new THREE.Color(0x0a1530).lerp(new THREE.Color(0x02030a), sk);
+    R3.scene.fog.color.copy(new THREE.Color(0x0e1a30).lerp(new THREE.Color(0x02030a), sk)); R3.scene.fog.density = h < 40e3 ? 1.2e-5 * (1 - sk) : 0;
+    World.stars.material.opacity = .75 + .25 * sk; World.atmo.material.uniforms.k.value *= .5;   // the thin blue line is fainter on the night side
+    World.hemi.color.set(0x7088c0); World.hemi.intensity = .16;
+    const blink = (this.t % 1.6) < .5; this.reds.forEach((m) => { m.material = blink ? this.red : World.dimRed || (World.dimRed = new THREE.MeshBasicMaterial({ color: 0x3a0806 })); });
+    this.floods.forEach((F) => { F.sp.intensity = this.g.visible ? 2.2 : 0; });
+    // the flames light up the pad, the rocket and the smoke
+    const A = new THREE.Vector3(Math.cos(c.ang), Math.sin(c.ang), 0);
+    this.glow.position.copy(A).multiplyScalar(-Math.max(6, World.H * .15)); this.glow.intensity = thrust > 0 ? (3 + 3 * thrust) * (.9 + Math.random() * .2) : 0;
+    this.glow.distance = 600 + World.H * 12;
+    World.fx.glow = thrust; World.fx.glowR = Math.max(40, World.H * 1.2);
+    World.fx.padX = World.site.position.x; World.fx.padY = World.site.position.y; World.fx.flood = this.g.visible ? 1 : 0;
   },
 };
 
@@ -1214,7 +1287,10 @@ Fx.prototype.update = function (cx, cy, dt) {
   let n = 0; const P = this.pos, C = this.col, S = this.size;
   for (const p of this.list) { p.t += dt; if (p.t > p.life) continue; const f = p.t / p.life, dmp = Math.exp(-dt * 1.4);
     p.vx *= dmp; p.vy *= dmp; p.vz *= dmp; p.x += (p.vx + OMEGA * p.y) * dt; p.y += (p.vy - OMEGA * p.x) * dt; p.z += p.vz * dt;   // the smoke drifts with the air, which turns with the Earth
-    P[n * 3] = p.x - cx; P[n * 3 + 1] = p.y - cy; P[n * 3 + 2] = p.z; const fade = 1 - f * f, b = p.c * fade; C[n * 3] = b; C[n * 3 + 1] = b; C[n * 3 + 2] = b * .98; S[n] = lerp(p.s0, p.s1, Math.sqrt(f)); n++; }
+    P[n * 3] = p.x - cx; P[n * 3 + 1] = p.y - cy; P[n * 3 + 2] = p.z; const fade = 1 - f * f, b = p.c * fade;
+    if (this.night) { const px = P[n * 3], py = P[n * 3 + 1], pz = p.z, gl = this.glow * Math.exp(-Math.hypot(px, py, pz) / this.glowR) * 1.3 * fade, fl = this.flood * Math.exp(-Math.hypot(px - this.padX, py - this.padY, pz) / 260) * .35 * fade, m = b * .1;
+      C[n * 3] = m + gl + fl; C[n * 3 + 1] = m * 1.05 + gl * .55 + fl * .95; C[n * 3 + 2] = m * 1.25 + gl * .22 + fl * .85; }
+    else { C[n * 3] = b; C[n * 3 + 1] = b; C[n * 3 + 2] = b * .98; } S[n] = lerp(p.s0, p.s1, Math.sqrt(f)); n++; }
   this.list = this.list.filter((p) => p.t <= p.life); this.k = 0;
   this.g.setDrawRange(0, n); this.g.attributes.position.needsUpdate = true; this.g.attributes.color.needsUpdate = true; this.g.attributes.size.needsUpdate = true;
 };
@@ -1353,7 +1429,7 @@ function drawThumb(cv, id) {   // a side view of the rocket, drawn from its look
 }
 const Game = {
   mode: 'menu', tab: store.get('tab', 'missions'), cam: 0, paused: false,
-  cfg: Object.assign({ mission: 'hop', chal: 'hopdash', rocket: 'v2', site: 'cape', assist: 'steer' }, store.get('cfg', {})),
+  cfg: Object.assign({ mission: 'hop', chal: 'hopdash', rocket: 'v2', site: 'cape', assist: 'steer', time: 'day' }, store.get('cfg', {})),
   saveCfg() { store.set('cfg', this.cfg); },
   init() {
     initRenderer(); Input.init();
@@ -1389,8 +1465,11 @@ const Game = {
     $('mWallet').textContent = fmtN(Cr.credits()) + ' credits'; $('mLic').innerHTML = '<b>' + rk.name + '</b>' + (rk.next ? ' &middot; ' + fmtN(rk.pts) + ' / ' + fmtN(rk.next[1]) + ' points' : '');
     document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === this.tab ? 'true' : 'false'));
     $('pMissions').hidden = this.tab !== 'missions'; $('pChal').hidden = this.tab !== 'chal'; $('pFree').hidden = this.tab !== 'free'; $('pHangar').hidden = this.tab !== 'hangar';
-    $('mAssistRow').hidden = true;   // no assists: every rocket is flown by hand $('mGo').hidden = this.tab === 'hangar';
+    $('mAssistRow').hidden = true;   // no assists: every rocket is flown by hand
+    $('mGo').hidden = this.tab === 'hangar'; $('mTimeRow').hidden = this.tab === 'hangar';
     document.querySelectorAll('#mAssist button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === c.assist ? 'true' : 'false'); b.onclick = () => { c.assist = b.dataset.v; this.saveCfg(); this.menu(); }; });
+    document.querySelectorAll('#mTime button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.v === (c.time || 'day') ? 'true' : 'false'); b.onclick = () => { c.time = b.dataset.v; this.saveCfg(); this.menu(); }; });
+    Night.on = c.time === 'night';   // the rocket on its pad behind the menu shows the night when Night is picked
     const stars = (n) => '<span class="stars">' + '★'.repeat(n) + '<s>' + '★'.repeat(3 - n) + '</s></span>';
     let preview = c.rocket, site = c.site;
     if (this.tab === 'missions') {
@@ -1445,6 +1524,7 @@ const Game = {
     const M = free ? { id: 'free', name: 'Free flight', rocket: c.rocket, type: 'free', pay: 0, back: !!BACK[c.rocket] && c.back !== false } : ch ? Ch.mission(ch) : MISSION[c.mission];
     const site = free ? c.site : (SITE_OF[ch ? ch.base : M.id] || 'cape');
     const craft = startState(M, M.rocket);
+    const night = M.planet !== 'mars' && (c.time === 'night' || (c.time === 'surprise' && Math.random() < .4)); Night.on = night;
     World.setSite(site, M.rocket === 'f9booster' ? 'falcon9' : M.rocket, M); World.setRocket(M.rocket); World.fx.list = [];
     this.run = { M, c: craft, mem: {}, free, site, assist: 'manual', warp: 0, thrSet: 1, count: M.type === 'land' ? 0 : 10, live: M.type === 'land', t: 0, msgs: [], said: {}, maxTilt: 0, maxV: 0,
       done: null, endT: 0, fairing: false, tower: false, b: null, watch: false };
@@ -1454,7 +1534,8 @@ const Game = {
     this.prevKey = null; this.mode = 'fly'; this.paused = false; this.cam = M.type === 'land' ? 0 : 1; this.view.zoom = 1; this.view.yaw = .35; this.view.pitch = .1;
     $('menu').hidden = true; $('hud').hidden = false; $('res').hidden = true; $('touchR').hidden = !this.touch; $('hMap').classList.remove('big');
     $('hMisK').textContent = free ? 'Free flight' : ch ? 'Challenge' : 'Mission'; $('hMisN').textContent = free ? ROCKETS[M.rocket].name : M.name;
-    this.msg(M.type === 'land' ? (M.planet ? 'Falling towards Mars' : 'Booster falling') : ROCKETS[M.rocket].name, M.type === 'land' ? (M.planet ? 'Keep it engine-first, then light the engines to land' : 'Turn it engine-first and do an entry burn') : 'T-10 seconds: press Space to launch now', 3);
+    this.msg((night ? 'Night launch: ' : '') + (M.type === 'land' ? (M.planet ? 'Falling towards Mars' : 'Booster falling') : ROCKETS[M.rocket].name), M.type === 'land' ? (M.planet ? 'Keep it engine-first, then light the engines to land' : 'Turn it engine-first and do an entry burn') : 'T-10 seconds: press Space to launch now', 3);
+    this.run.night = night;
     if (M.type !== 'land') Snd.say('T minus 10');
   },
   cycleAssist() { return;   // the assists are switched off (Fernando, 2026-11-29)
@@ -1656,6 +1737,7 @@ const Game = {
     World.stars.material.opacity = smooth(15e3, 50e3, h);
     Mars.place(c, h, pa);
     World.sun.position.copy(World.sunDir).multiplyScalar(1e5); World.sun.target.position.set(0, 0, 0); World.hemi.intensity = .55 * (1 - sk * .6);
+    Night.place(c, h, c.on ? c.thr : 0, U, menu);
     // flames: on the parts whose engines are burning
     const p = press(hc) / P0, thrust = c.on ? c.thr : 0, FU = FUEL[c.id] || ['kero'], fuel = FU[Math.min(c.k, FU.length - 1)];
     for (const part of World.parts) {
@@ -1913,7 +1995,7 @@ const Game = {
   },
 };
 (window.__gateReady || Promise.resolve()).then(() => Game.init());
-window.__rockets = { Game, World, R3, ROCKETS, MISSIONS, MISSION, CHALLENGES, Ch, autopilot, judge, orbit, alt, local, setPlanet, startState, step, steerTo, vinf, mass, Boost, BACK, stepBooster, stageSep, ignite };
+window.__rockets = { Game, World, Night, R3, ROCKETS, MISSIONS, MISSION, CHALLENGES, Ch, autopilot, judge, orbit, alt, local, setPlanet, startState, step, steerTo, vinf, mass, Boost, BACK, stepBooster, stageSep, ignite };
 })();
 </script>
 </body>

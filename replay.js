@@ -58,7 +58,7 @@
     tl.addEventListener('pointerup', () => { tl.onpointermove = null; }); tl.addEventListener('pointercancel', () => { tl.onpointermove = null; });
     // keys go to the replay (and not to the game) while it is on
     window.addEventListener('keydown', (e) => {
-      if (!cur || !cur.on) return; const r = cur, c = e.code; let used = true;
+      if (!cur || !cur.on || (window.ErikaPhoto && window.ErikaPhoto.on)) return; const r = cur, c = e.code; let used = true;   // photo mode has the keys while it is open
       if (c === 'Space' || c === 'Enter' || c === 'KeyK') r.toggle();
       else if (c === 'ArrowLeft' || c === 'KeyA') r.seek(r.t - 5); else if (c === 'ArrowRight' || c === 'KeyD') r.seek(r.t + 5);
       else if (c === 'ArrowUp' || c === 'KeyW') r.faster(1); else if (c === 'ArrowDown' || c === 'KeyS') r.faster(-1);
@@ -66,7 +66,7 @@
       else used = false;
       if (used) { e.preventDefault(); e.stopImmediatePropagation(); }
     }, true);
-    window.addEventListener('keyup', (e) => { if (cur && cur.on) e.stopImmediatePropagation(); }, true);
+    window.addEventListener('keyup', (e) => { if (cur && cur.on && !(window.ErikaPhoto && window.ErikaPhoto.on)) e.stopImmediatePropagation(); }, true);
     ui = { el, $ }; return ui;
   }
 

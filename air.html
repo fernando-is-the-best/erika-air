@@ -90,6 +90,16 @@ button { cursor: pointer; }
 .acfilter { margin: 0 0 6px; }
 .livrow { margin: 6px 0 2px; }
 .livrow .lbl em { color: var(--dim); font-style: normal; text-transform: none; letter-spacing: 0; }
+.paintbox { margin: 10px 0 4px; display: grid; gap: 10px; }
+.paintbox .prow { display: grid; gap: 6px; }
+.paintbox .pname { font: 600 12px var(--f-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+.paintbox .pname i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.4); }
+.paintbox .dots { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.paintbox .dot { width: 25px; height: 25px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.18); padding: 0; cursor: pointer; }
+.paintbox .dot[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.paintbox .wheel { position: relative; width: 25px; height: 25px; border-radius: 50%; overflow: hidden; border: 2px solid rgba(255,255,255,0.18); background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); cursor: pointer; }
+.paintbox .wheel[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.paintbox .wheel input { position: absolute; inset: -6px; width: 44px; height: 44px; opacity: 0; cursor: pointer; border: 0; padding: 0; }
 .ac .lock { font: 700 12px var(--f-mono); color: #ffd36b; margin-top: 2px; }
 .acbuy { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 6px 0 2px; }
 .acbuy .btn { padding: 9px 16px; font-size: 15px; min-height: 0; }
@@ -328,7 +338,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
           <div class="hangar" id="hangar"></div>
           <p class="ac-blurb" id="acBlurb"></p>
           <div class="acbuy" id="acBuy" hidden></div>
-          <div class="livrow" id="livRow" hidden><div class="lbl">Livery <em id="livInfo"></em></div><select class="sel" id="selLivery" aria-label="Livery"></select></div>
+          <div class="livrow" id="livRow" hidden><div class="lbl">Livery <em id="livInfo"></em></div><select class="sel" id="selLivery" aria-label="Livery"></select><div class="paintbox" id="paintBox" hidden></div></div>
           <div class="lbl">Airfield <em id="apMeta"></em></div>
           <div style="display:flex;gap:8px;align-items:stretch"><select class="sel" id="selAirport" aria-label="Airfield" style="flex:1;min-width:0"></select><button class="btn ghost" id="btnGlobe" type="button" style="padding:0 16px;font-size:15px;letter-spacing:.1em;white-space:nowrap" title="Pick an airfield on the world map">World map</button></div>
           <p class="note" id="apBlurb"></p>
@@ -439,7 +449,9 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
 <script>window.ERIKA_GAME = 'air'; window.ERIKA_GATE_DEFER = true;   // the game choice comes before the code</script>
 <script src="gate.js"></script>
 <script src="replay.js"></script>
+<script src="howto.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="photo.js"></script>
 <script>
 var SIM = {};
 // ---------- util.js : math helpers, quaternions, seeded RNG, ISA atmosphere ----------
@@ -2810,17 +2822,34 @@ SIM.Liveries = (function () {
 
   // ---- selection (persisted)
   const key = 'liv';
-  L.load = function () { L.sel = (SIM.store && SIM.store.get(key, {})) || {}; };
+  L.load = function () { L.sel = (SIM.store && SIM.store.get(key, {})) || {}; L.custom = (SIM.store && SIM.store.get('livc', {})) || {}; };
+  // ---- "My own paint": the player picks body, stripe and tail colours for each plane (saved per plane)
+  const MINE = { id: 'custom', name: '\uD83C\uDFA8 My own paint', info: 'Pick your own colours below' };
+  L.PAINT = ['#f4f4f2', '#1a1d21', '#8d949b', '#b3202c', '#e8631a', '#f2c230', '#9fd13a', '#1f7a4a', '#2cb5b0', '#3fa7f5', '#1f3f8f', '#6a1b9a', '#e85d9e', '#8c5a2b', '#d4a62a', '#c0c6cc'];
+  L.custom = {};
+  L.paint = function (id) { return Object.assign({ body: '#f4f4f2', stripe: '#b3202c', tail: '#1f3f8f' }, L.custom[id] || {}); };
+  L.setPaint = function (id, part, col) { L.custom[id] = Object.assign(L.paint(id), { [part]: col }); if (SIM.store) SIM.store.set('livc', L.custom); };
+  const shade = (h, k) => { const n = hx(h); const f = (v) => Math.max(0, Math.min(255, Math.round(v * k))); return '#' + ((f((n >> 16) & 255) << 16) | (f((n >> 8) & 255) << 8) | f(n & 255)).toString(16).padStart(6, '0'); };
+  function mine(spec) {
+    const p = L.paint(spec.id);
+    if (spec.airliner && !spec.supersonic) return Object.assign({}, A[0], MINE, { base: p.body, belly: shade(p.body, 0.86), bellyU: 0.33, stripes: [{ c: p.stripe, uc: 0.275, w: 0.016, z0: 0.05, z1: 0.93, rise: 0.04 }], tail: p.tail, pat: 'solid', accent: p.stripe, tailCone: null, engine: p.tail, wing: p.body, text: 'MY AIRLINE', textColor: p.stripe, logo: 'star', logoColor: p.body });
+    if (spec.fighter) return Object.assign({}, MINE, { base: p.body, dark: p.stripe, accent: p.tail, radome: p.tail });
+    return Object.assign({}, MINE, { c: { body: p.body, stripe: p.stripe, accent: p.tail } });
+  }
+  L.canPaint = function (spec) { return !!spec && (spec.airliner || spec.fighter || !!L.ga[spec.id]); };
   L.listFor = function (spec) {
     if (!spec) return [];
-    if (spec.supersonic && spec.airliner) return L.supersonic;
-    if (spec.airliner) return A;
-    if (spec.fighter) return L.fighter;
-    return L.ga[spec.id] || [{ id: 'default', name: 'Factory Standard', c: null }];
+    let list;
+    if (spec.supersonic && spec.airliner) list = L.supersonic;
+    else if (spec.airliner) list = A;
+    else if (spec.fighter) list = L.fighter;
+    else list = L.ga[spec.id] || [{ id: 'default', name: 'Factory Standard', c: null }];
+    return L.canPaint(spec) ? list.concat([MINE]) : list;
   };
   L.get = function (id) {
     if (!L._ld) { L._ld = 1; L.load(); }
     const spec = SIM.AIRCRAFT[id], list = L.listFor(spec), sid = (L.forced && spec.airliner && !spec.supersonic ? L.forced : null) || L.sel[id] || (spec.defLivery && list.some((x) => x.id === spec.defLivery) ? spec.defLivery : list[0].id);
+    if (sid === 'custom' && L.canPaint(spec)) return mine(spec);
     return list.filter((x) => x.id === sid)[0] || list[0];
   };
   // ---- recolour the hand-built light aircraft: swap the model's source colours for the livery roles (materials and painted textures)
@@ -11697,6 +11726,249 @@ SIM.Challenges = (function () {
     };
   }
 
+  // ================= STUNTS: stunt courses and free stunt shows =================
+  // A stunt course is a list of steps flown in order: { t: 'ring', a|ae, l, h } rings (a = metres along the runway from the threshold,
+  // ae = metres past the far end, both scaled with speed), 'roll' / 'loop' / 'inverted' tricks done before the next ring, and 'low'
+  // (a low pass down the runway between two pairs of poles). A free show (o.free = seconds) scores any tricks with combos.
+  const TRICK_NEED = 2 * Math.PI * 0.93;
+  function trickState() { return { roll: 0, qR: 0, loop: 0, qL: 0, maxP: -9, inv: 0, up: 0, invDone: false }; }
+  function trickStep(ac, dt, T, invSecs) {
+    const out = [], p = ac.w.x, r = ac.w.z, e = ac.euler;
+    T.roll += r * dt; T.qR = Math.abs(r) < 0.15 ? T.qR + dt : 0; if (T.qR > 1.5) T.roll = 0;
+    T.loop = Math.max(0, T.loop + p * dt); if (T.loop > 0.3) T.maxP = Math.max(T.maxP, e.pitch);
+    T.qL = p < 0.12 ? T.qL + dt : 0; if (T.qL > 1.5) { T.loop = 0; T.maxP = -9; }
+    if (Math.abs(T.roll) >= TRICK_NEED) { out.push('roll'); T.roll = 0; }
+    if (T.loop >= TRICK_NEED && T.maxP > 45 * U.D2R) { out.push('loop'); T.loop = 0; T.maxP = -9; T.roll = 0; }
+    const inv = Math.abs(e.roll) > 2.4 && Math.abs(e.pitch) < 1.0;
+    if (inv) { T.up = 0; T.inv += dt; } else { T.up += dt; if (T.up > 0.4) { T.inv = 0; T.invDone = false; } }
+    if (!T.invDone && T.inv >= invSecs) { out.push('inverted'); T.invDone = true; }
+    return out;
+  }
+  const TRICK_NAME = { roll: 'Roll', loop: 'Loop', inverted: 'Upside down', low: 'Low pass', ring: 'Ring' };
+  const TRICK_PTS = { roll: 150, loop: 200, inverted: 150, low: 300, ring: 100 };
+  function textSign(THREE, text, color, w) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = 'rgba(15,20,28,0.78)'; x.beginPath(); if (x.roundRect) x.roundRect(4, 4, 504, 120, 26); else x.rect(4, 4, 504, 120); x.fill();
+    x.lineWidth = 8; x.strokeStyle = color; x.stroke();
+    x.fillStyle = '#ffffff'; x.font = '800 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 256, 68);
+    const tex = new THREE.CanvasTexture(c);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, fog: false, transparent: true }));
+    sp.scale.set(w, w / 4, 1); return sp;
+  }
+  function stunt(o) {
+    const isFree = !!o.free;
+    return {
+      id: o.id, kind: 'stunt', title: o.title, blurb: o.blurb, diff: o.diff, aircraft: o.aircraft, airport: o.airport,
+      rwy: o.rwy, end: o.end || 0, weather: o.weather, tod: o.tod, brief: o.brief,
+      init(g) {
+        const THREE = g.THREE, R = g.rwy(o.airport, o.rwy, o.end || 0), s = g.spec;
+        const spd = pick(o.speed, s) || Math.round(s.speeds.vcruise * 0.7);
+        const k = U.clamp(spd / 75, 0.8, 3), ringR = 24 * Math.pow(k, 0.75);
+        const lo = 1.5, hi = Math.round(18 + 8 * k), invSecs = o.invSecs || 3;
+        const a0 = R.len * 0.12, a1 = a0 + Math.min(R.len * 0.7, 1200);
+        const W = (a, l, y) => ({ x: R.x + R.fx * a + R.rx * l, z: R.z + R.fz * a + R.rz * l, y });
+        const ringMesh = (pt, dx, dz) => {
+          const mat = new THREE.MeshBasicMaterial({ color: 0x5fb4ff, fog: false, transparent: true, opacity: 0.8, depthWrite: false });
+          const m = new THREE.Mesh(new THREE.TorusGeometry(ringR, Math.max(1.2, ringR * 0.06), 8, 40), mat);
+          m.position.set(pt.x, pt.y, pt.z); m.lookAt(pt.x + dx, pt.y, pt.z + dz); g.addMarker(m); return { mesh: m, mat };
+        };
+        const poles = (a, col) => {
+          const grp = new THREE.Group(), poleMat = new THREE.MeshBasicMaterial({ color: col }), band = new THREE.MeshBasicMaterial({ color: 0xffffff });
+          [-1, 1].forEach((sd) => {
+            const p = W(a, sd * (R.w / 2 + 12), 0), gy = g.terrain.heightAt(p.x, p.z);
+            const m = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, hi, 8), poleMat); m.position.set(p.x, gy + hi / 2, p.z); grp.add(m);
+            const b = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 3, 8), band); b.position.set(p.x, gy + hi - 1.5, p.z); grp.add(b);
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), poleMat); ball.position.set(p.x, gy + hi + 1, p.z); grp.add(ball);
+          });
+          g.addMarker(grp);
+        };
+        let st;
+        if (isFree) {
+          const gh = g.terrain.heightAt(R.x, R.z), agl = pick(o.agl, s) || Math.round(300 * k);
+          g.placeAir(R.x - R.fx * 1200 * k, Math.max(gh, R.y) + agl, R.z - R.fz * 1200 * k, R.hdg, { speed: spd, fpa: 0, throttle: 0.6, gearUp: !s.fixedGear });
+          // a few bonus rings round the field, and the low-pass poles on the runway
+          const rnd = U.rng(o.seed || 5), rings = [];
+          for (let i = 0; i < (o.rings || 6); i++) {
+            const ang = (i / (o.rings || 6)) * Math.PI * 2 + rnd() * 0.5, rad = (900 + rnd() * 900) * k;
+            const cx = R.x + R.fx * R.len / 2 + Math.cos(ang) * rad, cz = R.z + R.fz * R.len / 2 + Math.sin(ang) * rad;
+            const y = g.terrain.heightAt(cx, cz) + (120 + rnd() * 160) * k;
+            const dx = -Math.sin(ang), dz = Math.cos(ang), r = ringMesh({ x: cx, y, z: cz }, dx, dz);
+            r.mat.color.setHex(0xffc83d); rings.push({ x: cx, y, z: cz, dx, dz, mesh: r.mesh, mat: r.mat, got: false });
+          }
+          poles(a0, 0xff5a1f); poles(a1, 0xff5a1f);
+          const sg = textSign(THREE, 'LOW PASS', '#ff7a3d', 60); const sp = W(a0, 0, 0); sg.position.set(sp.x, g.terrain.heightAt(sp.x, sp.z) + hi + 22, sp.z); g.addMarker(sg);
+          st = { free: true, rings, T: trickState(), pts: 0, combo: 0, lastT: -99, lastWhat: null, t: 0, tl: o.free, target: o.target || 2000, counts: {}, low: null, best: 0 };
+        } else {
+          const steps = o.steps.map((q) => Object.assign({}, q));
+          let prevPt = null, first = null;
+          steps.forEach((q) => {
+            if (q.t === 'ring') {
+              const a = q.ae != null ? R.len + q.ae * k : q.a * k, l = (q.l || 0) * k;
+              const p = W(a, l, 0), gnd = g.terrain.heightAt(p.x, p.z);
+              p.y = Math.max(gnd + q.h * Math.max(1, k * 0.85), R.y + 25); q.pt = p;
+              if (!first) first = q;
+              const from = prevPt || W(a - 800 * k, l, p.y), dx0 = p.x - from.x, dz0 = p.z - from.z, dl = Math.hypot(dx0, dz0) || 1;
+              q.dx = dx0 / dl; q.dz = dz0 / dl; const r = ringMesh(p, q.dx, q.dz); q.mesh = r.mesh; q.mat = r.mat; q.hit = null;
+              prevPt = p;
+            } else if (q.t === 'low') {
+              q.pt = W(a0, 0, R.y + hi / 2); q.a0 = a0; q.a1 = a1; poles(a0, 0xff5a1f); poles(a1, 0xff5a1f); prevPt = W(a1, 0, R.y + hi);
+            }
+          });
+          // tricks get a floating sign half way to the next ring
+          steps.forEach((q, i) => {
+            if (q.t !== 'roll' && q.t !== 'loop' && q.t !== 'inverted' && q.t !== 'low') return;
+            let nx = null, pv = null; for (let j = i + 1; j < steps.length && !nx; j++) if (steps[j].pt) nx = steps[j];
+            for (let j = i - 1; j >= 0 && !pv; j--) if (steps[j].pt) pv = steps[j];
+            const txt = q.t === 'roll' ? 'ROLL' : q.t === 'loop' ? 'LOOP' : q.t === 'low' ? 'LOW PASS' : 'UPSIDE DOWN';
+            const col = q.t === 'low' ? '#ff7a3d' : '#ffc83d', sg = textSign(THREE, txt, col, 46 * k);
+            if (q.t === 'low') { const p = W(a0, 0, 0); sg.position.set(p.x, g.terrain.heightAt(p.x, p.z) + hi + 22, p.z); }
+            else if (pv && nx) { const A = pv.t === 'low' ? W(a1, 0, R.y + hi) : pv.pt, B = nx.pt; sg.position.set((A.x + B.x) / 2, (A.y + B.y) / 2 + 30 * k, (A.z + B.z) / 2); }
+            else if (nx) sg.position.set(nx.pt.x - nx.dx * 400 * k, nx.pt.y + 30 * k, nx.pt.z - nx.dz * 400 * k);
+            g.addMarker(sg); q.sign = sg;
+          });
+          const f = first || steps[0];
+          const sx = f.pt.x - (f.dx || R.fx) * 900 * k, sz = f.pt.z - (f.dz || R.fz) * 900 * k;
+          g.placeAir(sx, Math.max(f.pt.y, g.terrain.heightAt(sx, sz) + 80), sz, U.wrap360(Math.atan2(f.dx || R.fx, -(f.dz || R.fz)) * U.R2D), { speed: spd, fpa: 0, throttle: 0.6, gearUp: !s.fixedGear });
+          let max = 0; steps.forEach((q) => { max += TRICK_PTS[q.t]; });   // bullseye bonuses can make up for small slips
+          st = { free: false, steps, idx: 0, T: trickState(), pts: 0, max, t: 0, log: [], low: null };
+        }
+        SIM.settle(g.ac, { ias: spd, fpa: 0, thr: 0.5, gain: SIM.gainOf(s) });
+        g.assist(false);
+        g.hud.flash('Flight assist is OFF so you can roll and loop. Y toggles it', 'info');
+        return Object.assign(st, { R, k, ringR, lo, hi, a0, a1, invSecs, spd, done: false, prev: { x: g.ac.p.x, y: g.ac.p.y, z: g.ac.p.z }, minAgl: 1e9 });
+      },
+      // ring crossing: returns null (not crossed), or the distance from the centre where the ring's plane was crossed
+      _cross(st, ac, q) {
+        const d0 = (st.prev.x - q.x) * q.dx + (st.prev.z - q.z) * q.dz, d1 = (ac.p.x - q.x) * q.dx + (ac.p.z - q.z) * q.dz;
+        if (!(d0 < 0 && d1 >= 0)) return null;
+        const f = d0 / (d0 - d1);
+        return Math.hypot(st.prev.x + (ac.p.x - st.prev.x) * f - q.x, st.prev.y + (ac.p.y - st.prev.y) * f - q.y, st.prev.z + (ac.p.z - st.prev.z) * f - q.z);
+      },
+      // low pass bookkeeping, shared by both modes: returns 'done' when the pass is over
+      _low(g, st, along, lat, agl) {
+        const ac = g.ac, inZone = along >= st.a0 && along <= st.a1 && Math.abs(lat) < st.R.w / 2 + 25;
+        if (inZone) {
+          if (!st.low) st.low = { n: 0, good: 0, sumH: 0, touched: false, minH: 1e9 };
+          const L = st.low; L.n++; L.sumH += agl; L.minH = Math.min(L.minH, agl);
+          if (ac.onGround) L.touched = true;
+          if (agl >= st.lo && agl <= st.hi && !ac.onGround) L.good++;
+          return null;
+        }
+        if (st.low && (along > st.a1 || Math.abs(lat) > st.R.w / 2 + 25 || along < st.a0)) return 'done';
+        return null;
+      },
+      update(g, dt, st) {
+        if (st.done) return;
+        const ac = g.ac, R = st.R; st.t += dt;
+        const agl = ac.p.y - g.terrain.heightAt(ac.p.x, ac.p.z); st.minAgl = Math.min(st.minAgl, agl);
+        const ax = ac.p.x - R.x, az = ac.p.z - R.z, along = ax * R.fx + az * R.fz, lat = ax * R.rx + az * R.rz;
+        if (ac.crashed) return this._end(g, st, true);
+        const tricks = trickStep(ac, dt, st.T, st.invSecs);
+        if (st.free) this._updFree(g, dt, st, tricks, along, lat, agl); else this._updCourse(g, dt, st, tricks, along, lat, agl);
+        st.prev.x = ac.p.x; st.prev.y = ac.p.y; st.prev.z = ac.p.z;
+      },
+      _score(g, st, what, base) {
+        // free show: tricks within 6 s of each other build a combo
+        // the same trick again and again scores half, then a quarter... and does not grow the combo; a different one within 6 s does (up to x3)
+        const same = what === st.lastWhat && what !== 'ring';
+        if (st.t - st.lastT > 6) st.combo = 0; else if (!same) st.combo = Math.min(4, st.combo + 1);
+        st.rep = same ? (st.rep || 0) + 1 : 0; st.lastT = st.t; st.lastWhat = what;
+        const mult = 1 + 0.5 * st.combo, got = Math.round(base * mult * Math.pow(0.5, Math.min(st.rep, 3)));
+        st.pts += got; st.counts[what] = (st.counts[what] || 0) + 1; st.best = Math.max(st.best, st.combo);
+        g.hud.flash(TRICK_NAME[what] + '  +' + got + (st.combo ? '   COMBO x' + mult.toFixed(1).replace('.0', '') : ''), 'good');
+      },
+      _updFree(g, dt, st, tricks, along, lat, agl) {
+        const ac = g.ac;
+        tricks.forEach((tr) => this._score(g, st, tr, TRICK_PTS[tr]));
+        st.rings.forEach((q) => {
+          if (q.got) return;
+          const r1 = this._cross(st, ac, q), q2 = { x: q.x, y: q.y, z: q.z, dx: -q.dx, dz: -q.dz }, r2 = r1 == null ? this._cross(st, ac, q2) : null, rad = r1 != null ? r1 : r2;
+          if (rad != null && rad <= st.ringR) { q.got = true; q.mat.color.setHex(0x4cff88); q.mat.opacity = 0.25; this._score(g, st, 'ring', TRICK_PTS.ring); }
+        });
+        if (this._low(g, st, along, lat, agl) === 'done') {
+          const L = st.low, frac = L.n ? L.good / L.n : 0; st.low = null;
+          if (frac > 0.6) this._score(g, st, 'low', Math.round(TRICK_PTS.low * frac * (L.touched ? 0.5 : 1)));
+          else g.hud.flash('Low pass too high: stay under ' + Math.round(st.hi * 3.281) + ' ft', 'bad');
+        }
+        const left = Math.max(0, st.tl - st.t), T = st.T;
+        const prog = Math.max(Math.abs(T.roll) / TRICK_NEED, T.maxP > 0.5 ? T.loop / TRICK_NEED : 0, T.inv / st.invSecs);
+        g.setNav(null);
+        g.setObjective('Stunt show:  ' + st.pts + ' pts' + (st.combo ? '   combo x' + (1 + 0.5 * st.combo).toFixed(1).replace('.0', '') : '') + (prog > 0.15 ? '   ' + Math.round(U.clamp(prog, 0, 1) * 100) + '%' : '') + (st.low ? '   LOW ' + Math.round(agl * 3.281) + ' ft' : ''), fmtT(left));
+        if (left <= 0) return this._end(g, st, false);
+      },
+      _updCourse(g, dt, st, tricks, along, lat, agl) {
+        const ac = g.ac, S = st.steps;
+        let q = S[st.idx];
+        const nextRing = () => { for (let j = st.idx + 1; j < S.length; j++) if (S[j].t === 'ring') return S[j]; return null; };
+        const ringHit = (r, rad) => {
+          r.hit = rad <= st.ringR; const c = r.hit && rad < st.ringR * 0.35, p = r.hit ? TRICK_PTS.ring + (c ? 25 : 0) : 0;
+          st.pts += p; st.log.push(['Ring', r.hit ? (c ? 'Right through the middle' : 'Through') : 'Missed', p]);
+          g.hud.flash(r.hit ? 'Ring  +' + p + (c ? '  bullseye!' : '') : 'Missed the ring', r.hit ? 'good' : 'bad');
+        };
+        const advance = () => { if (S[st.idx] && S[st.idx].sign) S[st.idx].sign.visible = false; st.idx++; st.T = trickState(); };
+        // colours
+        S.forEach((r, i) => { if (r.t !== 'ring') return; if (r.hit === null) { const cur = i >= st.idx && !S.slice(st.idx, i).some((x) => x.t === 'ring'); r.mat.color.setHex(cur ? 0xffc83d : 0x5fb4ff); r.mat.opacity = cur ? 1 : 0.45; } else { r.mat.color.setHex(r.hit ? 0x4cff88 : 0xff4c4c); r.mat.opacity = 0.22; } });
+        if (!q) return this._end(g, st, false);
+        const tag = 'Stunt ' + (st.idx + 1) + ' of ' + S.length + ':  ';
+        if (q.t === 'ring') {
+          g.setNav({ label: 'Ring', x: q.pt.x, z: q.pt.z, y: q.pt.y });
+          g.setObjective(tag + 'Fly through the ring   ' + st.pts + ' pts', fmtT(st.t));
+          const rad = this._cross(st, ac, Object.assign({ dx: q.dx, dz: q.dz }, q.pt));
+          if (rad != null) { ringHit(q, rad); advance(); }
+        } else if (q.t === 'low') {
+          g.setNav({ label: 'Low pass', x: q.pt.x, z: q.pt.z, y: q.pt.y });
+          g.setObjective(tag + 'Low pass: fly down the runway under ' + Math.round(st.hi * 3.281) + ' ft' + (st.low ? '   now ' + Math.round(agl * 3.281) + ' ft' : '') + '   ' + st.pts + ' pts', fmtT(st.t));
+          const nr = nextRing(), nrad = nr ? this._cross(st, ac, Object.assign({ dx: nr.dx, dz: nr.dz }, nr.pt)) : null, skip = nrad != null;
+          if (this._low(g, st, along, lat, agl) === 'done' || skip || (along > st.a1 + 50 && !st.low)) {
+            const L = st.low, frac = L && L.n ? L.good / L.n : 0, p = Math.round(TRICK_PTS.low * frac * (L && L.touched ? 0.5 : 1)); st.low = null;
+            st.pts += p; st.log.push(['Low pass', L ? Math.round(frac * 100) + '% low enough' + (L.touched ? ', touched the runway' : '') + ', lowest ' + Math.round(L.minH * 3.281) + ' ft' : 'Missed', p]);
+            g.hud.flash(p > 0 ? 'Low pass  +' + p : 'Missed the low pass', p > 150 ? 'good' : 'bad');
+            advance();
+            if (skip) { while (S[st.idx] && S[st.idx] !== nr) { st.log.push([TRICK_NAME[S[st.idx].t], 'Skipped', 0]); advance(); } ringHit(nr, nrad); advance(); }
+          }
+        } else {
+          const T = st.T, need = q.t === 'inverted' ? st.invSecs : TRICK_NEED;
+          const have = q.t === 'roll' ? Math.abs(T.roll) : q.t === 'loop' ? (T.maxP > 0.5 || T.loop < 3 ? T.loop : 0) : T.inv;
+          const nr = nextRing();
+          if (nr) g.setNav({ label: 'Next ring', x: nr.pt.x, z: nr.pt.z, y: nr.pt.y }); else g.setNav(null);
+          const how = q.t === 'roll' ? 'Do a full roll' : q.t === 'loop' ? 'Pull up and do a loop' : 'Fly upside down for ' + st.invSecs + ' s';
+          g.setObjective(tag + how + '   ' + Math.round(U.clamp(have / need, 0, 1) * 100) + '%   ' + st.pts + ' pts', fmtT(st.t));
+          if (tricks.indexOf(q.t) >= 0) {
+            st.pts += TRICK_PTS[q.t]; st.log.push([TRICK_NAME[q.t], 'Done', TRICK_PTS[q.t]]);
+            g.hud.flash(TRICK_NAME[q.t] + '!  +' + TRICK_PTS[q.t], 'good'); advance();
+          } else if (nr) {
+            const rad = this._cross(st, ac, Object.assign({ dx: nr.dx, dz: nr.dz }, nr.pt));
+            if (rad != null) {   // reached the next ring without doing the trick
+              st.log.push([TRICK_NAME[q.t], 'Skipped', 0]); g.hud.flash('No ' + TRICK_NAME[q.t].toLowerCase() + ' before the ring', 'bad');
+              advance(); while (S[st.idx] && S[st.idx] !== nr) { st.log.push([TRICK_NAME[S[st.idx].t], 'Skipped', 0]); advance(); } ringHit(nr, rad); advance();
+            }
+          }
+        }
+        if (st.idx >= S.length) return this._end(g, st, false);
+        if (st.t > 480) return this._end(g, st, 'timeout');
+      },
+      _end(g, st, fail) {
+        st.done = true;
+        if (st.free) {
+          const score = Math.round(U.clamp(st.pts / st.target * 100, 0, 100)), c = st.counts;
+          const lines = [['Points', st.pts + '  (3 stars at ' + Math.round(st.target * 0.9) + ')', 0]];
+          ['loop', 'roll', 'inverted', 'low', 'ring'].forEach((k) => { if (c[k]) lines.push([TRICK_NAME[k] + (c[k] > 1 ? 's' : ''), String(c[k]), 0]); });
+          if (st.best) lines.push(['Biggest combo', 'x' + (1 + 0.5 * st.best).toFixed(1).replace('.0', ''), 0]);
+          if (fail === true) return g.finish({ success: false, score: Math.round(score * 0.5), headline: 'Crashed', lines: lines.concat([['Cause', g.ac.crashReason || 'Impact']]) });
+          return g.finish({ success: score >= 40, score, headline: score >= 90 ? 'Crowd goes wild!' : score >= 70 ? 'Great show' : score >= 40 ? 'Nice show' : 'Quiet show', lines });
+        }
+        const S = st.steps, done = st.log.length;
+        S.slice(done).forEach((q) => st.log.push([TRICK_NAME[q.t], 'Not reached', 0]));
+        const lines = st.log.map((l, i) => [(i + 1) + '. ' + l[0], l[1], l[2]]).concat([['Points', st.pts + ' of ' + st.max, 0], ['Time', fmtT(st.t), 0]]);
+        let score = Math.min(100, Math.round(100 * st.pts / st.max));
+        if (fail === true) return g.finish({ success: false, score: Math.round(score * 0.5), headline: 'Crashed', lines: [['Cause', g.ac.crashReason || 'Impact']].concat(lines) });
+        if (fail === 'timeout') return g.finish({ success: false, score: Math.round(score * 0.5), headline: 'Out of time', lines });
+        g.finish({ success: score >= 40, score, headline: score >= 90 ? 'Stunt star!' : score >= 70 ? 'Great stunts' : score >= 40 ? 'Course done' : 'Keep practising', lines });
+      },
+      cleanup(g) { g.setNav(null); },
+    };
+  }
+
   // ================= AIRDROP / STRIKE RANGE =================
   function airdrop(o) {
     return {
@@ -12196,6 +12468,42 @@ SIM.Challenges = (function () {
     id: 'aero-master', title: 'Master Sequence', diff: 3, airport: 'KEGE', rwy: 0, end: 0, aircraft: ['extra'], tod: 8, sequence: ['loop', 'roll', 'loop', 'roll', 'loop'],
     speed: { any: 78 }, agl: { any: 1300 }, blurb: 'Five maneuvers with the clock running. Altitude is your friend.',
     weather: W0(0, 3, 0.1, 0.1), brief: 'Plan the sequence: every loop loses height, so dive for energy before each one.',
+  }));
+  // ---- STUNTS: courses with rings, rolls, loops and low passes, and free stunt shows ----
+  const STUNT_PROPS = ['extra', 'edge540', 'yak52', 'pc7'].filter((id) => SIM.AIRCRAFT[id]);
+  defs.push(stunt({
+    id: 'stunt-school', title: 'Stunt School', diff: 1, airport: 'KHAF', rwy: 0, end: 0, aircraft: STUNT_PROPS.concat(['f16']), tod: 11,
+    speed: { any: 70, f16: 140, a10: 105, t38: 130 },
+    steps: [{ t: 'ring', a: -1900, h: 110 }, { t: 'ring', a: -1200, h: 90 }, { t: 'roll' }, { t: 'ring', a: -500, h: 50 }, { t: 'low' }, { t: 'ring', ae: 800, h: 130 }],
+    blurb: 'Your first stunt course: three rings, one roll, then a low pass down the runway and up through the last ring.',
+    weather: W0(0, 2, 0.05, 0.1), brief: 'Fly through the yellow ring. When you see ROLL, hold full aileron until you come back round. For the low pass, stay between the orange poles and under the balls on top.',
+  }));
+  defs.push(stunt({
+    id: 'stunt-coast', title: 'Coast Stunt Course', diff: 2, airport: 'PHNL', rwy: 0, end: 0, aircraft: STUNT_PROPS.concat(['f16']), tod: 10,
+    speed: { any: 75, f16: 145, a10: 110, t38: 135 },
+    steps: [{ t: 'ring', a: -3400, h: 200 }, { t: 'roll' }, { t: 'ring', a: -2600, h: 200 }, { t: 'loop' }, { t: 'ring', a: -1500, h: 140 }, { t: 'ring', a: -600, h: 50, l: 40 }, { t: 'low' }, { t: 'ring', ae: 900, h: 160 }, { t: 'inverted' }, { t: 'ring', ae: 2100, h: 170 }],
+    blurb: 'Rings over the Pacific, a roll, a loop, a fast low pass down the runway at Honolulu, then flying upside down.',
+    weather: W0(0, 4, 0.1, 0.15), brief: 'Dive a little before the loop to get some speed, then pull back smoothly. To fly upside down, roll half way and push the stick forward a bit to keep the nose up.',
+  }));
+  defs.push(stunt({
+    id: 'stunt-desert', title: 'Desert Stunt Run', diff: 3, airport: 'OMDB', rwy: 0, end: 0, aircraft: ['f16'].concat(STUNT_PROPS), tod: 17,
+    speed: { any: 80, f16: 150, a10: 115, t38: 140 },
+    steps: [{ t: 'ring', a: -4400, h: 220 }, { t: 'roll' }, { t: 'ring', a: -3600, h: 220, l: -60 }, { t: 'loop' }, { t: 'ring', a: -2500, h: 160, l: 40 }, { t: 'roll' }, { t: 'ring', a: -1500, h: 100 }, { t: 'ring', a: -600, h: 45 }, { t: 'low' },
+      { t: 'ring', ae: 900, h: 160 }, { t: 'inverted' }, { t: 'ring', ae: 2100, h: 220, l: 80 }, { t: 'loop' }, { t: 'ring', ae: 3300, h: 200 }],
+    blurb: 'The long one: two rolls, two loops, upside down flying and a low pass at sunset over the desert.',
+    weather: W0(0, 3, 0.1, 0.2), invSecs: 4, brief: 'Plan ahead: after every loop, look for the next yellow ring. After the low pass, climb fast to get speed back before the last loop. Upside down for 4 seconds this time.',
+  }));
+  defs.push(stunt({
+    id: 'stunt-show', title: 'Free Stunt Show', diff: 2, airport: 'KHAF', rwy: 0, end: 0, aircraft: STUNT_PROPS.concat(['f16']), tod: 15, free: 120, target: 1800, seed: 4,
+    speed: { any: 75, f16: 145, a10: 110, t38: 135 },
+    blurb: 'Two minutes, any stunts you like. Loops, rolls, upside down, low passes and bonus rings all score. Do them back to back for combos.',
+    weather: W0(0, 2, 0.05, 0.1), brief: 'Each trick done within 6 seconds of the last one adds to your combo: x1.5, x2, x2.5 and more. A low pass down the runway is worth the most.',
+  }));
+  defs.push(stunt({
+    id: 'stunt-finale', title: 'Airshow Finale', diff: 3, airport: 'NZQN', rwy: 0, end: 0, aircraft: STUNT_PROPS.concat(['f16']), tod: 18, free: 150, target: 3200, seed: 9, rings: 8,
+    speed: { any: 78, f16: 150, a10: 112, t38: 140 }, agl: { any: 450, f16: 800 },
+    blurb: 'The big show in the Queenstown mountains. Two and a half minutes to wow the crowd. Watch out for the hills!',
+    weather: W0(0, 3, 0.1, 0.15), brief: 'Big combos win the show. Keep your speed up between tricks and use the bonus rings to keep a combo going.',
   }));
   // ---- AIRDROPS ----
   defs.push(airdrop({
@@ -14253,8 +14561,34 @@ SIM.Game = (function () {
     s.innerHTML = ''; const cur = SIM.Liveries.get(spec.id);
     list.forEach((l) => { const o = el('option'); o.value = l.id; o.textContent = l.name; s.appendChild(o); });
     s.value = cur.id; $('livInfo').textContent = cur.info ? '\u2014 ' + cur.info : '';
+    paintMine(spec, cur);
   }
   $('selLivery').addEventListener('change', (e) => { SIM.Liveries.set(sel.aircraft, e.target.value); paintLivery(); schedulePreview(); });
+  // "My own paint": colour dots plus a colour wheel for each part of the plane
+  function paintMine(spec, cur) {
+    const box = $('paintBox'), LV = SIM.Liveries;
+    box.hidden = !cur || cur.id !== 'custom'; if (box.hidden) { box.innerHTML = ''; return; }
+    const p = LV.paint(spec.id), parts = [['body', 'Body'], ['stripe', 'Stripes'], ['tail', spec.fighter ? 'Trim' : 'Tail']];
+    box.innerHTML = '';
+    parts.forEach(([k, name]) => {
+      const row = el('div', 'prow'), lab = el('div', 'pname'), sw = el('i'), dots = el('div', 'dots');
+      sw.style.background = p[k]; lab.appendChild(document.createTextNode(name)); lab.appendChild(sw);
+      const pick = (col) => { LV.setPaint(spec.id, k, col); paintMine(spec, cur); schedulePreview(); };
+      let hit = false;
+      LV.PAINT.forEach((col) => {
+        const d = el('button', 'dot'); d.type = 'button'; d.style.background = col; d.title = col; d.setAttribute('aria-label', name + ' colour ' + col);
+        const on = col.toLowerCase() === String(p[k]).toLowerCase(); hit = hit || on; d.setAttribute('aria-pressed', String(on));
+        d.addEventListener('click', () => pick(col)); dots.appendChild(d);
+      });
+      const wh = el('label', 'wheel'); wh.title = 'Any colour'; wh.setAttribute('aria-pressed', String(!hit));
+      if (!hit) wh.style.background = p[k];
+      const inp = el('input'); inp.type = 'color'; inp.value = p[k]; inp.setAttribute('aria-label', name + ': pick any colour');
+      inp.addEventListener('input', () => { wh.style.background = inp.value; sw.style.background = inp.value; });
+      inp.addEventListener('change', () => pick(inp.value));
+      wh.appendChild(inp); dots.appendChild(wh);
+      row.appendChild(lab); row.appendChild(dots); box.appendChild(row);
+    });
+  }
   function buildHangar() {
     hangar.innerHTML = '';
     SIM.AIRCRAFT_LIST.filter((a) => grp === 'all' || a.group === grp).forEach((a) => {
@@ -14372,7 +14706,7 @@ SIM.Game = (function () {
   // ---------------- challenges ----------------
   function stars(n) { return '★'.repeat(n) + '☆'.repeat(3 - n); }
   const CF = Object.assign({ q: '', kind: 'all', diff: 'all', cls: 'all', st: 'all' }, SIM.store.get('chf', {}) || {});
-  const KINDS = [['all', 'All'], ['landing', 'Landing'], ['special', 'Emergency'], ['takeoff', 'Take-off'], ['flight', 'Flight plans'], ['gate', 'Gate to gate'], ['touchgo', 'Touch and go'], ['race', 'Races'], ['aerobatic', 'Aerobatics'], ['airdrop', 'Airdrops'], ['soaring', 'Soaring'], ['balloon', 'Balloons'], ['heli', 'Helicopter']];
+  const KINDS = [['all', 'All'], ['landing', 'Landing'], ['special', 'Emergency'], ['takeoff', 'Take-off'], ['flight', 'Flight plans'], ['gate', 'Gate to gate'], ['touchgo', 'Touch and go'], ['race', 'Races'], ['aerobatic', 'Aerobatics'], ['stunt', 'Stunts'], ['airdrop', 'Airdrops'], ['soaring', 'Soaring'], ['balloon', 'Balloons'], ['heli', 'Helicopter']];
   const CLASSES = [['all', 'Any aircraft'], ['light', 'Light'], ['airliner', 'Airliner'], ['supersonic', 'Supersonic'], ['fighter', 'Fighter'], ['glider', 'Glider'], ['water', 'Floatplane'], ['heli', 'Helicopter'], ['balloon', 'Balloon']];
   const DIFFS = [['all', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']];
   const STS = [['all', 'All'], ['new', 'Not played'], ['open', 'Under 3 stars'], ['done', 'Mastered']];
