@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Erika Games</title>
-<meta name="description" content="Erika: flying, racing, boats, bikes, karts, trains and rockets. Pick a game.">
+<title>Apex Games</title>
+<meta name="description" content="Apex: flying, racing, boats, bikes, karts, trains and rockets. Pick a game.">
 <script>
   // old links like index.html?fly went straight to the flight game: send them to air.html
   if (/[?&]fly\b/.test(location.search)) location.replace('air.html' + location.search + location.hash);
 </script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#04060a">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-apex-192.png">
+<link rel="icon" href="icon-apex-192.png">
 <script src="offline.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Saira:wdth,wght@100..125,600..800&family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* Erika home page: the front door to every game. Loads on its own (no 3D, no access code); each game asks for its code. */
+/* Apex home page: the front door to every game. Loads on its own (no 3D, no access code); each game asks for its code. */
 :root {
   color-scheme: dark;
   --bg: #04060a;
@@ -34,15 +34,15 @@ body { font: 15px/1.5 var(--body); -webkit-font-smoothing: antialiased; overflow
   padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
 a { color: inherit; }
 
-/* moving colour glow behind everything, one blob per game colour, plus a faint grid */
+/* moving cool glow behind everything (blues, teals, purples only), plus a faint grid */
 body::before { content: ""; position: fixed; inset: -20%; z-index: -2; pointer-events: none; filter: blur(80px); opacity: .5;
   background:
-    radial-gradient(26% 30% at 10% 72%, rgba(255, 181, 46, .55), transparent 70%),
-    radial-gradient(24% 28% at 28% 18%, rgba(60, 196, 255, .5), transparent 70%),
-    radial-gradient(24% 28% at 48% 84%, rgba(47, 212, 196, .45), transparent 70%),
-    radial-gradient(22% 26% at 66% 20%, rgba(255, 51, 85, .45), transparent 70%),
-    radial-gradient(24% 28% at 84% 76%, rgba(255, 107, 61, .5), transparent 70%),
-    radial-gradient(22% 26% at 94% 26%, rgba(167, 139, 250, .45), transparent 70%);
+    radial-gradient(26% 30% at 12% 72%, rgba(40, 120, 220, .45), transparent 70%),
+    radial-gradient(24% 28% at 30% 18%, rgba(60, 196, 255, .45), transparent 70%),
+    radial-gradient(24% 28% at 50% 84%, rgba(31, 181, 168, .4), transparent 70%),
+    radial-gradient(22% 26% at 68% 20%, rgba(90, 110, 255, .35), transparent 70%),
+    radial-gradient(24% 28% at 86% 76%, rgba(47, 212, 196, .35), transparent 70%),
+    radial-gradient(22% 26% at 94% 26%, rgba(140, 110, 250, .35), transparent 70%);
   animation: drift 28s ease-in-out infinite alternate; }
 body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .35;
   background-image: linear-gradient(rgba(255, 255, 255, .035) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .035) 1px, transparent 1px);
@@ -51,10 +51,13 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
 
 .wrap { width: min(1320px, 100%); margin: 0 auto; display: grid; gap: 34px; padding: clamp(18px, 5vh, 56px) 0 24px; }
 
-/* top: the big ERIKA name */
+/* top: the big APEX name */
 .hero { display: grid; justify-items: center; gap: 12px; text-align: center; }
-.hero .mark { font: 800 clamp(64px, 13vw, 150px)/.85 var(--wide); font-stretch: 125%; font-variation-settings: "wdth" 125; letter-spacing: .04em; margin: 0;
-  background: linear-gradient(180deg, #ffffff 25%, rgba(255, 255, 255, .35)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .mark { display: inline-flex; align-items: center; gap: clamp(14px, 2.4vw, 30px); margin: 0; }
+.hero .mark svg { width: clamp(54px, 10vw, 118px); height: clamp(54px, 10vw, 118px); flex: none; border-radius: 24%; border: 1px solid rgba(190, 215, 232, .22);
+  box-shadow: 0 10px 40px rgba(63, 208, 224, .14), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.hero .mark span { font: 800 clamp(70px, 14vw, 164px)/.85 "Saira Condensed", var(--wide); letter-spacing: .06em;
+  background: linear-gradient(180deg, #ffffff 20%, #8fb3c9); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero h1 { margin: 0; font: 700 14px var(--body); letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; color: #c9d2dc; }
 .hero .sub { margin: 0; color: var(--dim); font-size: 14px; max-width: 46ch; }
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
@@ -143,7 +146,7 @@ footer a:hover { color: #fff; border-color: #fff; }
   .card b { font-size: 28px; }
   .chips { display: none; }
 }
-/* Erika Offline: the games saved on this device, plus the Install button */
+/* Apex Offline: the games saved on this device, plus the Install button */
 .offline { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px 22px; padding: 20px 22px; border-radius: 20px;
   background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .02)); border: 1px solid var(--line); }
 .offline .badge { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: rgba(70, 217, 138, .12); color: #46d98a; }
@@ -170,7 +173,7 @@ footer a:hover { color: #fff; border-color: #fff; }
 <body>
 <div class="wrap">
   <header class="hero">
-    <p class="mark" aria-hidden="true">ERIKA</p>
+    <p class="mark" aria-hidden="true"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="logoG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8fb3c9"/></linearGradient><linearGradient id="logoBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3644"/><stop offset="1" stop-color="#0b1016"/></linearGradient></defs><rect width="100" height="100" fill="url(#logoBg)"/><path d="M50 14 L70 44 L60 44 L60 50 L80 86 L62 86 L50 62 L38 86 L20 86 L40 50 L40 44 L30 44 Z" fill="url(#logoG)"/><path d="M44 86 L50 72 L56 86 Z" fill="#3fd0e0"/></svg><span>APEX</span></p>
     <h1>Pick a game</h1>
     <p class="sub">Seven games in one place. Tap a game to play. Each game asks for your access code, and one code can open more than one game.</p>
     <nav class="chips" aria-label="Jump to a game">
@@ -179,26 +182,26 @@ footer a:hover { color: #fff; border-color: #fff; }
   </header>
 
   <main class="cards">
-    <a class="card fly" href="air.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span class="kick">Flight simulator</span><b>Erika <i>Air</i></b><span class="desc">Airliners, bush planes, fighters and helicopters, with real physics.</span><span class="meta">190+ aircraft &middot; 51 airfields</span><em>Fly &rsaquo;</em></a>
-    <a class="card race" href="gp.html"><span class="art" aria-hidden="true"><svg viewBox="0 2.5 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M.8 16.6v-1.9c0-.6.4-1.1 1-1.3L6 12.3l3.6-2.1c.7-.4 1.5-.6 2.3-.6h3.3c1 0 1.9.4 2.6 1.1l1.7 1.8 3 .7c.6.1 1 .6 1 1.2v2.2h-1.7a2.9 2.9 0 0 0-5.6 0H9.1a2.9 2.9 0 0 0-5.6 0zM10.3 12l1.7-1c.3-.2.7-.3 1.1-.3h2.1c.6 0 1.1.2 1.5.6l.8.7z"/><path fill="currentColor" d="M19.6 10.6h3.6v.9h-1.4l-.5 1.4h-.7l.3-1.4h-1.3z"/><path fill="currentColor" d="M.8 15.2h3.4v.7H.8z" opacity=".55"/><circle cx="6.3" cy="17.2" r="2.2" fill="currentColor"/><circle cx="17.7" cy="17.2" r="2.2" fill="currentColor"/><circle cx="6.3" cy="17.2" r=".85" fill="#0b0e13"/><circle cx="17.7" cy="17.2" r=".85" fill="#0b0e13"/></svg></span><span class="ico"><svg viewBox="0 2.5 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M.8 16.6v-1.9c0-.6.4-1.1 1-1.3L6 12.3l3.6-2.1c.7-.4 1.5-.6 2.3-.6h3.3c1 0 1.9.4 2.6 1.1l1.7 1.8 3 .7c.6.1 1 .6 1 1.2v2.2h-1.7a2.9 2.9 0 0 0-5.6 0H9.1a2.9 2.9 0 0 0-5.6 0zM10.3 12l1.7-1c.3-.2.7-.3 1.1-.3h2.1c.6 0 1.1.2 1.5.6l.8.7z"/><path fill="currentColor" d="M19.6 10.6h3.6v.9h-1.4l-.5 1.4h-.7l.3-1.4h-1.3z"/><path fill="currentColor" d="M.8 15.2h3.4v.7H.8z" opacity=".55"/><circle cx="6.3" cy="17.2" r="2.2" fill="currentColor"/><circle cx="17.7" cy="17.2" r="2.2" fill="currentColor"/><circle cx="6.3" cy="17.2" r=".85" fill="#0b0e13"/><circle cx="17.7" cy="17.2" r=".85" fill="#0b0e13"/></svg></span><span class="kick">Circuit racing</span><b>Erika <i>Racing</i></b><span class="desc">Road cars, GT3 and F1 on world circuits. Career, teams and online races.</span><span class="meta">49 cars &middot; 41 circuits</span><em>Race &rsaquo;</em></a>
-    <a class="card boat" href="boat.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h15.5l2.5-3H8.5L6 9H4z"/><path d="M9 11V8.5h5L15.5 11"/><path d="M2 18c1.7 0 1.7-1 3.3-1s1.7 1 3.4 1 1.6-1 3.3-1 1.7 1 3.3 1 1.7-1 3.4-1 1.6 1 3.3 1"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h15.5l2.5-3H8.5L6 9H4z"/><path d="M9 11V8.5h5L15.5 11"/><path d="M2 18c1.7 0 1.7-1 3.3-1s1.7 1 3.4 1 1.6-1 3.3-1 1.7 1 3.3 1 1.7-1 3.4-1 1.6 1 3.3 1"/></svg></span><span class="kick">Powerboat racing</span><b>Erika <i>Boats</i></b><span class="desc">From jet skis to 270-knot record hydroplanes, round buoy courses.</span><span class="meta">71 boats &middot; 14 courses</span><em>Race boats &rsaquo;</em></a>
-    <a class="card moto" href="moto.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.5 9.2h4.2l2.3 2.6h2.3c.7 0 1.2.5 1.2 1.1l-.6 1.4-3.3-.9-2.6 2.8H9l-1.6-2.4H4.6l1.3-2.2h2.4z"/><path fill="currentColor" d="M12.4 6.4c1-.4 2.1 0 2.4.9l.3 1.3-3.2.2z"/><circle cx="5.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.5 9.2h4.2l2.3 2.6h2.3c.7 0 1.2.5 1.2 1.1l-.6 1.4-3.3-.9-2.6 2.8H9l-1.6-2.4H4.6l1.3-2.2h2.4z"/><path fill="currentColor" d="M12.4 6.4c1-.4 2.1 0 2.4.9l.3 1.3-3.2.2z"/><circle cx="5.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="kick">Motorcycle racing</span><b>Erika <i>Moto</i></b><span class="desc">Grand Prix bikes: 270 hp, 157 kg. Lean into the corners and race a full field on world circuits.</span><span class="meta">GP bike &middot; 41 circuits</span><em>Ride &rsaquo;</em></a>
-    <a class="card kart" href="kart.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 15.2h3.2l1.6-1.8h5.6l1.2-1.6h3.1l1.4 1.6h2.4c.9 0 1.5.7 1.5 1.5v1.1h-1.6a2.6 2.6 0 0 0-5 0H8.2a2.6 2.6 0 0 0-5 0H2z"/><circle cx="12.6" cy="8.6" r="2.1" fill="currentColor"/><path fill="currentColor" d="M11 10.6h3.4l.6 2.2h-4.6z"/><circle cx="5.7" cy="16.9" r="2.1" fill="currentColor"/><circle cx="17.2" cy="16.9" r="2.3" fill="currentColor"/><circle cx="5.7" cy="16.9" r=".8" fill="#0b0e13"/><circle cx="17.2" cy="16.9" r=".9" fill="#0b0e13"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 15.2h3.2l1.6-1.8h5.6l1.2-1.6h3.1l1.4 1.6h2.4c.9 0 1.5.7 1.5 1.5v1.1h-1.6a2.6 2.6 0 0 0-5 0H8.2a2.6 2.6 0 0 0-5 0H2z"/><circle cx="12.6" cy="8.6" r="2.1" fill="currentColor"/><path fill="currentColor" d="M11 10.6h3.4l.6 2.2h-4.6z"/><circle cx="5.7" cy="16.9" r="2.1" fill="currentColor"/><circle cx="17.2" cy="16.9" r="2.3" fill="currentColor"/><circle cx="5.7" cy="16.9" r=".8" fill="#0b0e13"/><circle cx="17.2" cy="16.9" r=".9" fill="#0b0e13"/></svg></span><span class="kick">Kart racing</span><b>Erika <i>Karts</i></b><span class="desc">Real kart racing: from hire karts to 225 km/h superkarts. Win credits, buy karts and climb the career.</span><span class="meta">23 karts &middot; 28 events &middot; 8 tracks</span><em>Race karts &rsaquo;</em></a>
-    <a class="card train" href="train.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C8 2 5 2.6 5 6v9.4A3.6 3.6 0 0 0 8.4 19l-1.6 1.6V21h2.1l2-2h2.2l2 2h2.1v-.4L15.6 19A3.6 3.6 0 0 0 19 15.4V6c0-3.4-3-4-7-4zM7.6 17.1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM11 10.5H7V6.2h4zm2 0V6.2h4v4.3zm3.4 6.6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C8 2 5 2.6 5 6v9.4A3.6 3.6 0 0 0 8.4 19l-1.6 1.6V21h2.1l2-2h2.2l2 2h2.1v-.4L15.6 19A3.6 3.6 0 0 0 19 15.4V6c0-3.4-3-4-7-4zM7.6 17.1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM11 10.5H7V6.2h4zm2 0V6.2h4v4.3zm3.4 6.6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></span><span class="kick">Train driving</span><b>Erika <i>Trains</i></b><span class="desc">Real trains: the Flying Scotsman, the InterCity 125, a Shinkansen, a Pendolino and the L0 maglev. Stop on the mark and keep to time.</span><span class="meta">27 trains &middot; 7 lines &middot; 30 services</span><em>Drive &rsaquo;</em></a>
+    <a class="card fly" href="air.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span class="kick">Flight simulator</span><b>Apex <i>Air</i></b><span class="desc">Airliners, bush planes, fighters and helicopters, with real physics.</span><span class="meta">190+ aircraft &middot; 51 airfields</span><em>Fly &rsaquo;</em></a>
+    <a class="card race" href="gp.html"><span class="art" aria-hidden="true"><svg viewBox="0 2.5 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M.8 16.6v-1.9c0-.6.4-1.1 1-1.3L6 12.3l3.6-2.1c.7-.4 1.5-.6 2.3-.6h3.3c1 0 1.9.4 2.6 1.1l1.7 1.8 3 .7c.6.1 1 .6 1 1.2v2.2h-1.7a2.9 2.9 0 0 0-5.6 0H9.1a2.9 2.9 0 0 0-5.6 0zM10.3 12l1.7-1c.3-.2.7-.3 1.1-.3h2.1c.6 0 1.1.2 1.5.6l.8.7z"/><path fill="currentColor" d="M19.6 10.6h3.6v.9h-1.4l-.5 1.4h-.7l.3-1.4h-1.3z"/><path fill="currentColor" d="M.8 15.2h3.4v.7H.8z" opacity=".55"/><circle cx="6.3" cy="17.2" r="2.2" fill="currentColor"/><circle cx="17.7" cy="17.2" r="2.2" fill="currentColor"/><circle cx="6.3" cy="17.2" r=".85" fill="#0b0e13"/><circle cx="17.7" cy="17.2" r=".85" fill="#0b0e13"/></svg></span><span class="ico"><svg viewBox="0 2.5 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M.8 16.6v-1.9c0-.6.4-1.1 1-1.3L6 12.3l3.6-2.1c.7-.4 1.5-.6 2.3-.6h3.3c1 0 1.9.4 2.6 1.1l1.7 1.8 3 .7c.6.1 1 .6 1 1.2v2.2h-1.7a2.9 2.9 0 0 0-5.6 0H9.1a2.9 2.9 0 0 0-5.6 0zM10.3 12l1.7-1c.3-.2.7-.3 1.1-.3h2.1c.6 0 1.1.2 1.5.6l.8.7z"/><path fill="currentColor" d="M19.6 10.6h3.6v.9h-1.4l-.5 1.4h-.7l.3-1.4h-1.3z"/><path fill="currentColor" d="M.8 15.2h3.4v.7H.8z" opacity=".55"/><circle cx="6.3" cy="17.2" r="2.2" fill="currentColor"/><circle cx="17.7" cy="17.2" r="2.2" fill="currentColor"/><circle cx="6.3" cy="17.2" r=".85" fill="#0b0e13"/><circle cx="17.7" cy="17.2" r=".85" fill="#0b0e13"/></svg></span><span class="kick">Circuit racing</span><b>Apex <i>Racing</i></b><span class="desc">Road cars, GT3 and F1 on world circuits. Career, teams and online races.</span><span class="meta">49 cars &middot; 41 circuits</span><em>Race &rsaquo;</em></a>
+    <a class="card boat" href="boat.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h15.5l2.5-3H8.5L6 9H4z"/><path d="M9 11V8.5h5L15.5 11"/><path d="M2 18c1.7 0 1.7-1 3.3-1s1.7 1 3.4 1 1.6-1 3.3-1 1.7 1 3.3 1 1.7-1 3.4-1 1.6 1 3.3 1"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h15.5l2.5-3H8.5L6 9H4z"/><path d="M9 11V8.5h5L15.5 11"/><path d="M2 18c1.7 0 1.7-1 3.3-1s1.7 1 3.4 1 1.6-1 3.3-1 1.7 1 3.3 1 1.7-1 3.4-1 1.6 1 3.3 1"/></svg></span><span class="kick">Powerboat racing</span><b>Apex <i>Boats</i></b><span class="desc">From jet skis to 270-knot record hydroplanes, round buoy courses.</span><span class="meta">71 boats &middot; 14 courses</span><em>Race boats &rsaquo;</em></a>
+    <a class="card moto" href="moto.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.5 9.2h4.2l2.3 2.6h2.3c.7 0 1.2.5 1.2 1.1l-.6 1.4-3.3-.9-2.6 2.8H9l-1.6-2.4H4.6l1.3-2.2h2.4z"/><path fill="currentColor" d="M12.4 6.4c1-.4 2.1 0 2.4.9l.3 1.3-3.2.2z"/><circle cx="5.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.5 9.2h4.2l2.3 2.6h2.3c.7 0 1.2.5 1.2 1.1l-.6 1.4-3.3-.9-2.6 2.8H9l-1.6-2.4H4.6l1.3-2.2h2.4z"/><path fill="currentColor" d="M12.4 6.4c1-.4 2.1 0 2.4.9l.3 1.3-3.2.2z"/><circle cx="5.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18.6" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/></svg></span><span class="kick">Motorcycle racing</span><b>Apex <i>Moto</i></b><span class="desc">Grand Prix bikes: 270 hp, 157 kg. Lean into the corners and race a full field on world circuits.</span><span class="meta">GP bike &middot; 41 circuits</span><em>Ride &rsaquo;</em></a>
+    <a class="card kart" href="kart.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 15.2h3.2l1.6-1.8h5.6l1.2-1.6h3.1l1.4 1.6h2.4c.9 0 1.5.7 1.5 1.5v1.1h-1.6a2.6 2.6 0 0 0-5 0H8.2a2.6 2.6 0 0 0-5 0H2z"/><circle cx="12.6" cy="8.6" r="2.1" fill="currentColor"/><path fill="currentColor" d="M11 10.6h3.4l.6 2.2h-4.6z"/><circle cx="5.7" cy="16.9" r="2.1" fill="currentColor"/><circle cx="17.2" cy="16.9" r="2.3" fill="currentColor"/><circle cx="5.7" cy="16.9" r=".8" fill="#0b0e13"/><circle cx="17.2" cy="16.9" r=".9" fill="#0b0e13"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 15.2h3.2l1.6-1.8h5.6l1.2-1.6h3.1l1.4 1.6h2.4c.9 0 1.5.7 1.5 1.5v1.1h-1.6a2.6 2.6 0 0 0-5 0H8.2a2.6 2.6 0 0 0-5 0H2z"/><circle cx="12.6" cy="8.6" r="2.1" fill="currentColor"/><path fill="currentColor" d="M11 10.6h3.4l.6 2.2h-4.6z"/><circle cx="5.7" cy="16.9" r="2.1" fill="currentColor"/><circle cx="17.2" cy="16.9" r="2.3" fill="currentColor"/><circle cx="5.7" cy="16.9" r=".8" fill="#0b0e13"/><circle cx="17.2" cy="16.9" r=".9" fill="#0b0e13"/></svg></span><span class="kick">Kart racing</span><b>Apex <i>Karts</i></b><span class="desc">Real kart racing: from hire karts to 225 km/h superkarts. Win credits, buy karts and climb the career.</span><span class="meta">23 karts &middot; 28 events &middot; 8 tracks</span><em>Race karts &rsaquo;</em></a>
+    <a class="card train" href="train.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C8 2 5 2.6 5 6v9.4A3.6 3.6 0 0 0 8.4 19l-1.6 1.6V21h2.1l2-2h2.2l2 2h2.1v-.4L15.6 19A3.6 3.6 0 0 0 19 15.4V6c0-3.4-3-4-7-4zM7.6 17.1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM11 10.5H7V6.2h4zm2 0V6.2h4v4.3zm3.4 6.6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2C8 2 5 2.6 5 6v9.4A3.6 3.6 0 0 0 8.4 19l-1.6 1.6V21h2.1l2-2h2.2l2 2h2.1v-.4L15.6 19A3.6 3.6 0 0 0 19 15.4V6c0-3.4-3-4-7-4zM7.6 17.1a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zM11 10.5H7V6.2h4zm2 0V6.2h4v4.3zm3.4 6.6a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg></span><span class="kick">Train driving</span><b>Apex <i>Trains</i></b><span class="desc">Real trains: the Flying Scotsman, the InterCity 125, a Shinkansen, a Pendolino and the L0 maglev. Stop on the mark and keep to time.</span><span class="meta">27 trains &middot; 7 lines &middot; 30 services</span><em>Drive &rsaquo;</em></a>
     <a class="card rocket" id="rockets" href="rocket.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c3 2.2 4.5 5.6 4.5 9.5v4.5h-9V12c0-3.9 1.5-7.3 4.5-9.5z"/><circle cx="12" cy="10" r="1.7"/><path d="M7.5 13.5 4.5 17v2.5l3-1.5M16.5 13.5l3 3.5v2.5l-3-1.5"/><path d="M10.3 19.5c.3 1.2.9 1.9 1.7 2.5.8-.6 1.4-1.3 1.7-2.5"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c3 2.2 4.5 5.6 4.5 9.5v4.5h-9V12c0-3.9 1.5-7.3 4.5-9.5z"/><circle cx="12" cy="10" r="1.7"/><path d="M7.5 13.5 4.5 17v2.5l3-1.5M16.5 13.5l3 3.5v2.5l-3-1.5"/><path d="M10.3 19.5c.3 1.2.9 1.9 1.7 2.5.8-.6 1.4-1.3 1.7-2.5"/></svg></span>
-      <span class="kick">Spaceflight</span><b>Erika <i>Rockets</i></b><span class="desc">Real rockets: the V-2, Falcon 9, Soyuz, the Space Shuttle, Saturn V and Starship. Fly to orbit and to the Moon, and land the booster on a drone ship.</span><span class="meta">13 rockets &middot; 13 missions</span><em>Launch &rsaquo;</em></a>
+      <span class="kick">Spaceflight</span><b>Apex <i>Rockets</i></b><span class="desc">Real rockets: the V-2, Falcon 9, Soyuz, the Space Shuttle, Saturn V and Starship. Fly to orbit and to the Moon, and land the booster on a drone ship.</span><span class="meta">13 rockets &middot; 13 missions</span><em>Launch &rsaquo;</em></a>
   </main>
 
   <section class="offline" id="offline" aria-labelledby="offlineTitle">
     <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span>
     <div>
-      <h2 id="offlineTitle">Erika <span>Proxy</span><span class="net">Online</span></h2>
+      <h2 id="offlineTitle">Apex <span>Proxy</span><span class="net">Online</span></h2>
       <p class="state" role="status">Saving the games on this device…</p>
-      <ul class="games" aria-label="Games saved by Erika Proxy for no internet"></ul>
+      <ul class="games" aria-label="Games saved by Apex Proxy for no internet"></ul>
     </div>
     <div class="side">
-      <button class="install" type="button" hidden>Install Erika</button>
-      <p class="tip">Play with no internet: open Erika once with internet, then it works offline. To add an Erika icon: on iPhone tap Share, then Add to Home Screen.</p>
+      <button class="install" type="button" hidden>Install Apex</button>
+      <p class="tip">Play with no internet: open Apex once with internet, then it works offline. To add an Apex icon: on iPhone tap Share, then Add to Home Screen.</p>
     </div>
   </section>
 
@@ -278,7 +281,7 @@ footer a:hover { color: #fff; border-color: #fff; }
   shelf.innerHTML = games.map((g) => {
     T.w += g.wins || 0; T.g += g.med.g; T.s += g.med.s; T.b += g.med.b; T.l += g.laps || 0;
     const m = meds(g.med, g.wins), has = m || g.lines.length;
-    return '<a class="spot ' + g.cls + (has ? '' : ' none') + '" href="' + g.href + '"><div class="top"><span class="name">Erika <i>' + g.name + '</i></span>' + (g.rank ? '<span class="rank">' + esc(g.rank) + '</span>' : '') + '</div>' +
+    return '<a class="spot ' + g.cls + (has ? '' : ' none') + '" href="' + g.href + '"><div class="top"><span class="name">Apex <i>' + g.name + '</i></span>' + (g.rank ? '<span class="rank">' + esc(g.rank) + '</span>' : '') + '</div>' +
       (m ? '<div class="meds">' + m + '</div>' : '') +
       (g.lines.length ? '<ul>' + g.lines.map(([a, b]) => '<li><span>' + esc(a) + '</span><b>' + esc(b) + '</b></li>').join('') + '</ul>' : '<p class="empty">No trophies yet. Play to win your first one!</p>') + '</a>';
   }).join('');

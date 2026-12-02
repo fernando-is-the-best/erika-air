@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Erika Trains</title>
+<title>Apex Trains</title>
 <meta name="description" content="Drive real trains: steam, diesel, electric, high-speed and maglev. Keep to the timetable, stop at the platform marks, obey the signals and speed limits, and build a career.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon-apex-192.png">
 <script src="offline.js" defer></script>
 <script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
 <style>
 
 /* Layout: full-screen 3D track; a menu card on the left (tabs: Race, Career, Garage) over a slowly circling preview; in the race a HUD
-   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Erika Pro look as the
+   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Apex Pro look as the
    other games. */
 :root {
   color-scheme: dark;
@@ -179,7 +179,7 @@ select option { background: #11151c }
 
 <section id="menu">
   <div class="card">
-    <div class="top"><h1>Erika <b>Trains</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
+    <div class="top"><h1>Apex <b>Trains</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="drive">Drive</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="chal">Challenges</button><button type="button" role="tab" data-tab="depot">Depot</button></div>
     <div class="pane" id="pDrive">
       <div><div class="lbl">Line</div><div class="grid" id="mLines"></div></div>
@@ -217,7 +217,7 @@ select option { background: #11151c }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script>window.ERIKA_GAME = 'train';   // Erika Trains needs a trains code</script>
+<script>window.ERIKA_GAME = 'train';   // Apex Trains needs a trains code</script>
 <script src="gate.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -293,8 +293,8 @@ const TRAINS = {
     liv: { base: '#16233f', band: '#0d1526', stripe: '#f2c418', door: '#16233f' }, price: 28000, rank: 4, blurb: 'The London to Paris train through the Channel Tunnel: a Siemens Velaro in dark blue with a yellow stripe, 320 km/h' },
   tgv: { name: 'TGV Duplex', cls: 'High speed', kind: 'electric', noPanto: true, P: 8.8e6, F0: 220e3, m: 380e3, vmax: 320, brake: 1.0, emerg: 1.3, delay: .8, cars: ['tgvP', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'tgvR'], col: ['#cfd5dc', '#3a2f8f'],
     liv: { base: '#cfd5dc', band: '#1b222b', stripe: '#3a2f8f', door: '#cfd5dc' }, price: 30000, rank: 5, blurb: 'The French double-deck TGV: a power car at each end, eight two-floor coaches, 545 seats and 320 km/h' },
-  erika: { name: 'Erika Express', cls: 'Erika', kind: 'maglev', P: 30e6, F0: 500e3, m: 300e3, vmax: 500, brake: 1.4, emerg: 2, delay: .3, cars: ['magA', 'magB', 'magB', 'magR'], col: ['#d4af37', '#10161c'],
-    liv: { base: '#d4af37', band: '#10161c', stripe: '#10161c' }, price: 0, rank: 0, music: true, fun: true, blurb: 'The gold express: 500 km/h, it plays the Erika song, and it is free. Its runs pay no prizes' },
+  erika: { name: 'Apex Express', cls: 'Apex', kind: 'maglev', P: 30e6, F0: 500e3, m: 300e3, vmax: 500, brake: 1.4, emerg: 2, delay: .3, cars: ['magA', 'magB', 'magB', 'magR'], col: ['#d4af37', '#10161c'],
+    liv: { base: '#d4af37', band: '#10161c', stripe: '#10161c' }, price: 0, rank: 0, music: true, fun: true, blurb: 'The gold express: 500 km/h, it plays the theme song, and it is free. Its runs pay no prizes' },
 };
 const TRAIN_ORDER = Object.keys(TRAINS);
 // car lengths (m) and whether the car is powered (for the sound) or has a cab
@@ -316,15 +316,15 @@ const LINES = {
   city: { name: 'City Metro', blurb: 'Nine stations a kilometre apart, and three of them are underground', line: 80, curvy: 1.6, grade: .02, terrain: 'city', elec: true, seed: 23, plat: 130,
     stations: [['Central', 0], ['Market Street', .9], ['Museum', 2.0], ['Riverside', 3.1], ['Union Square', 4.3], ['Docklands', 5.6], ['Harbour', 6.8], ['Stadium', 8.0], ['Airport', 9.2]], tunnels: [[1.4, 3.6]], bridges: [[6.1, 6.4]] },
   coast: { name: 'Coast Express', blurb: '42 km along the cliffs with the sea on your left: fast, with one long viaduct', line: 160, curvy: .9, grade: .01, terrain: 'coast', elec: false, seed: 37, plat: 220,
-    stations: [['Port Erika', 0], ['Sandbay', 11], ['Cliffton', 23], ['Lighthouse Point', 34], ['Seaview', 42]], tunnels: [[27.5, 28.6]], bridges: [[15, 15.7]] },
+    stations: [['Port Apex', 0], ['Sandbay', 11], ['Cliffton', 23], ['Lighthouse Point', 34], ['Seaview', 42]], tunnels: [[27.5, 28.6]], bridges: [[15, 15.7]] },
   alps: { name: 'Mountain Pass', blurb: 'Steep climbs to the snow line: 2.5% grades, two tunnels and two viaducts', line: 100, curvy: 1.5, grade: .025, terrain: 'alps', elec: true, seed: 41, plat: 180,
     stations: [['Talstadt', 0], ['Kirchwald', 7], ['Hochpass', 15], ['Schneedorf', 22], ['Gipfel', 28]], tunnels: [[10, 12.4], [17, 17.8]], bridges: [[5, 5.4], [19.5, 20]] },
   freightway: { name: 'Freight Corridor', blurb: 'Through the industrial valley to the port: long, steady and heavy', line: 100, curvy: .9, grade: .008, terrain: 'farm', elec: false, seed: 53, plat: 260,
     stations: [['North Yard', 0], ['Steelworks', 18], ['Port Terminal', 36]], tunnels: [], bridges: [[24, 24.5]] },
   highspeed: { name: 'High Speed One', blurb: '150 km of high-speed line: 300 km/h, three stations, wide open country', line: 300, curvy: .6, grade: .006, terrain: 'plain', elec: true, seed: 61, plat: 400,
-    stations: [['Erika Central', 0], ['Midland Parkway', 62], ['Northgate', 150]], tunnels: [[30, 33]], bridges: [[90, 91.2]] },
-  maglevway: { name: 'Erika Maglev Way', blurb: '120 km built for 600 km/h: almost straight, from the airport to the city and on to the coast', line: 600, curvy: .35, grade: .004, terrain: 'plain', elec: false, seed: 71, plat: 300,
-    stations: [['Airport', 0], ['Erika City', 60], ['Coast Terminal', 120]], tunnels: [], bridges: [[40, 42]] },
+    stations: [['Apex Central', 0], ['Midland Parkway', 62], ['Northgate', 150]], tunnels: [[30, 33]], bridges: [[90, 91.2]] },
+  maglevway: { name: 'Apex Maglev Way', blurb: '120 km built for 600 km/h: almost straight, from the airport to the city and on to the coast', line: 600, curvy: .35, grade: .004, terrain: 'plain', elec: false, seed: 71, plat: 300,
+    stations: [['Airport', 0], ['Apex City', 60], ['Coast Terminal', 120]], tunnels: [], bridges: [[40, 42]] },
 };
 const LINE_ORDER = Object.keys(LINES);
 const DS = 5, TRACK_OFF = 2.25;   // sample spacing (m); each track is 2.25 m either side of the centre line (you drive on the right)
@@ -468,6 +468,9 @@ const World = {
     if (S.night) { const pp = [], r = rng(5); for (let i = 0; i < 1100; i++) { const a = r() * 6.283, e = .06 + r() * 1.3; pp.push(Math.cos(a) * Math.cos(e) * 4800, Math.sin(e) * 4800, Math.sin(a) * Math.cos(e) * 4800); }
       const st = new THREE.BufferGeometry(); st.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); sky.add(new THREE.Points(st, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, fog: false }))); }
     R3.hemi = new THREE.HemisphereLight(S.sky[1], 0x3a4a2a, S.amb); g.add(R3.hemi);
+    // reflections: the sky above, the land below, so paint, glass and steel pick up the world around them like the real thing
+    { const hx = (c) => '#' + c.toString(16).padStart(6, '0'), et = canvasTex(8, 128, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, hx(S.sky[0])); gr.addColorStop(.47, hx(S.fog)); gr.addColorStop(.53, S.night ? '#0c0f12' : '#5a6250'); gr.addColorStop(1, S.night ? '#050607' : '#2e3328'); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
+      et.mapping = THREE.EquirectangularReflectionMapping; if (R3.env) R3.env.dispose(); const pm = new THREE.PMREMGenerator(R3.renderer); R3.env = pm.fromEquirectangular(et).texture; pm.dispose(); et.dispose(); scene.environment = R3.env; }
     const sun = new THREE.DirectionalLight(S.sunCol, S.sun * 1.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     const sc = sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 20; sc.far = 900; sun.shadow.bias = -.0006; g.add(sun); g.add(sun.target); R3.sun = sun;
     if (this.T.sea) { const sea = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), R3.mat.water); sea.rotation.x = -Math.PI / 2; sea.position.y = -9; g.add(sea); R3.sea = sea; } else R3.sea = null;
@@ -619,7 +622,13 @@ const World = {
 
 // ------------------------------------------------------------------ train models: each car built along +z (its front), 0 at rail level
 // the side of a car, painted from its livery: the base colour, a skirt, the window band with windows, stripes and doors
-function liveryTex(T, kind, Lc) {
+function liveryTex(T, kind, Lc) { const tex = liveryTex0(T, kind, Lc); try {   // glass is smooth and shiny, paint a little softer: a roughness map read off the livery
+    const V0 = (T.liv && (kind === 'coach' || kind === 'steamcoach') && T.liv.coach) || T.liv || {}, wc = new THREE.Color(V0.win || '#33424f'), cv = tex.image, x = cv.getContext('2d'), d = x.getImageData(0, 0, cv.width, cv.height).data;
+    const rc = document.createElement('canvas'); rc.width = cv.width; rc.height = cv.height; const rx = rc.getContext('2d'), out = rx.createImageData(cv.width, cv.height), R = wc.r * 255, G = wc.g * 255, B = wc.b * 255;
+    for (let i = 0; i < d.length; i += 4) { const near = Math.abs(d[i] - R) + Math.abs(d[i + 1] - G) + Math.abs(d[i + 2] - B) < 60 && kind !== 'loco' && kind !== 'wagon'; const r = near ? 18 : kind === 'wagon' ? 200 : 105; out.data[i] = out.data[i + 1] = out.data[i + 2] = r; out.data[i + 3] = 255; }
+    rx.putImageData(out, 0, 0); const rt = new THREE.CanvasTexture(rc); rt.wrapS = THREE.RepeatWrapping; tex._rough = rt;
+    rt.repeat = tex.repeat; } catch (e) { } return tex; }
+function liveryTex0(T, kind, Lc) {
   const L0 = T.liv || { base: T.col[0], stripe: T.col[1] }, V = (kind === 'coach' || kind === 'steamcoach') && L0.coach ? L0.coach : L0;
   return canvasTex(512, 128, (x, w, h) => {
     x.fillStyle = V.base; x.fillRect(0, 0, w, h);
@@ -642,27 +651,98 @@ function liveryTex(T, kind, Lc) {
 }
 // nose shapes of the high-speed trains: [length (m), height as a share of the body, body height, width]
 function makeCar(T, type, lead) {
-  const g = new THREE.Group(), L = CAR[type], LV = T.liv || { base: T.col[0], stripe: T.col[1] }, c0 = new THREE.Color(LV.base), c1 = new THREE.Color(LV.stripe || T.col[1]);
+  const g = new THREE.Group(), L = CAR[type], LV = T.liv || { base: T.col[0], stripe: T.col[1] }, c0 = new THREE.Color(LV.base).convertSRGBToLinear(), c1 = new THREE.Color(LV.stripe || T.col[1]).convertSRGBToLinear();   // hex colours are sRGB: made linear so the paint shows its real colour, not washed out
   const paint = new THREE.MeshStandardMaterial({ color: c0, roughness: .42, metalness: .2 }), trim = new THREE.MeshStandardMaterial({ color: c1, roughness: .5 }),
     dark = new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: .8 }), metal = new THREE.MeshStandardMaterial({ color: 0x6d757d, roughness: .4, metalness: .8 }),
     glass = new THREE.MeshStandardMaterial({ color: 0x0d1520, roughness: .08, metalness: .6 }), seeThru = new THREE.MeshStandardMaterial({ color: 0x9fb4c8, roughness: .05, metalness: .3, transparent: true, opacity: .16, depthWrite: false }),   // cab windows you look out of
     lamp = new THREE.MeshBasicMaterial({ color: 0xfffbe8, toneMapped: false }), tail = new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false }),
-    frontM = new THREE.MeshStandardMaterial({ color: new THREE.Color(LV.front || LV.base), roughness: .45 }), grey = new THREE.MeshStandardMaterial({ color: 0x8b9096, roughness: .6 });
+    frontM = new THREE.MeshStandardMaterial({ color: new THREE.Color(LV.front || LV.base).convertSRGBToLinear(), roughness: .38, metalness: .15 }), grey = new THREE.MeshStandardMaterial({ color: 0x8b9096, roughness: .6 });
   const add = (geo, m, x, y, z, p) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; (p || g).add(o); return o; };
   const box = (w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z);
   const cyl = (r, len, m, x, y, z, seg) => { const o = add(new THREE.CylinderGeometry(r, r, len, seg || 18), m, x, y, z); o.rotation.x = Math.PI / 2; return o; };
-  const wheels = [], wheel = (x, y, z, r, m) => { const w = add(new THREE.CylinderGeometry(r, r, .14, 18), m || metal, x, y, z); w.rotation.z = Math.PI / 2; wheels.push(w); return w; };
-  const bogie = (z, r, n) => { const nn = n || 2; box(2.3, .5, nn === 3 ? 4.2 : 2.9, dark, 0, .75, z); for (let k = 0; k < nn; k++) for (const sd of [-1, 1]) wheel(sd * .72, r || .46, z + (k - (nn - 1) / 2) * 2.1, r || .46); };
+  const wheels = [], wheel = (x, y, z, r, m) => {   // a real railway wheel, turned on a lathe: a flange on the inside, a coned tread, a dished web and the hub
+    const sd = Math.sign(x) || 1, pr = [[r * .18, -.1], [r * .3, -.1], [r * .34, -.05], [r * .82, -.03], [r * .86, -.07], [r * .97, -.07], [r, -.04], [r * .985, .07], [r * .9, .075], [r * .88, .03], [r * .4, .045], [r * .3, .1], [r * .18, .1]];
+    const w = add(new THREE.LatheGeometry(pr.map(([a, b]) => new THREE.Vector2(a, b * sd)), 24), m || metal, x, y, z); w.rotation.z = Math.PI / 2;
+    // the flange: a thin lip bigger than the tread, on the inner side, where it rides against the rail
+    const fl = new THREE.Mesh(new THREE.CylinderGeometry(r + .05, r + .05, .03, 24), dark); fl.position.y = -sd * .06; w.add(fl);
+    if (r > .6) for (let k = 0; k < 14; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.07, .05, r * .62), m || metal); const a = k / 14 * Math.PI * 2; sp.position.set(Math.sin(a) * r * .56, sd * .03, Math.cos(a) * r * .56); sp.rotation.y = a; w.add(sp); }
+    if (r > .6) { const cw = new THREE.Mesh(new THREE.CylinderGeometry(r * .5, r * .5, .09, 16, 1, false, 0, Math.PI * .7), m || metal); cw.position.y = sd * .025; w.add(cw); }   // the balance weight
+    wheels.push(w); return w; };
+  const bogie = (z, r, n) => {   // a bogie: two cast side frames, an axle box and coil springs over every axle end, a bolster across, dampers and brake gear
+    const nn = n || 2, rr = r || .46, fl = nn === 3 ? 4.6 : 3.1, fy = rr + .18, b = new THREE.Group(); b.position.set(0, 0, z); g.add(b);
+    const at = (geo, m, x, y, zz, rx, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, zz); if (rx) o.rotation.x = rx; if (rz) o.rotation.z = rz; o.castShadow = true; b.add(o); return o; };
+    for (const sd of [-1, 1]) {
+      const sh = new THREE.Shape(), hl = fl / 2; sh.moveTo(-hl, .12); sh.lineTo(-hl + .25, .2); sh.lineTo(-hl * .45, .2); sh.quadraticCurveTo(0, -.12, hl * .45, .2); sh.lineTo(hl - .25, .2); sh.lineTo(hl, .12); sh.lineTo(hl, -.1); sh.lineTo(hl - .3, -.18); sh.lineTo(-hl + .3, -.18); sh.lineTo(-hl, -.1); sh.closePath();
+      const fg = new THREE.ExtrudeGeometry(sh, { depth: .16, bevelEnabled: true, bevelThickness: .025, bevelSize: .025, bevelSegments: 1 }); fg.rotateY(Math.PI / 2); fg.translate(-.08, 0, 0);
+      at(fg, dark, sd * 1.0, fy, 0);
+      for (let k = 0; k < nn; k++) { const az = (k - (nn - 1) / 2) * 2.1; at(new THREE.BoxGeometry(.26, .3, .36), dark, sd * 1.02, rr, az);   // axle box
+        at(new THREE.CylinderGeometry(.03, .03, .03, 6), metal, sd * 1.16, rr, az, 0, Math.PI / 2);
+        for (const e of [-1, 1]) at(new THREE.CylinderGeometry(.09, .09, .26, 8), metal, sd * 1.0, rr + .3, az + e * .22);   // springs
+        at(new THREE.BoxGeometry(.1, .14, .08), grey, sd * .7, rr * .9, az + .52); }   // brake caliper
+      at(new THREE.CylinderGeometry(.05, .05, .7, 8), metal, sd * 1.12, fy + .05, -fl * .18, 0, Math.PI / 2 - .3);   // a yaw damper
+    }
+    at(new THREE.BoxGeometry(2.2, .26, .5), dark, 0, fy + .12, 0);   // bolster
+    for (let k = 0; k < nn; k++) at(new THREE.CylinderGeometry(.08, .08, 1.5, 8), dark, 0, rr, (k - (nn - 1) / 2) * 2.1, 0, Math.PI / 2);   // axle
+    for (let k = 0; k < nn; k++) for (const sd of [-1, 1]) wheel(sd * .72, rr, z + (k - (nn - 1) / 2) * 2.1, rr); return b; };
   const sideBody = (kind, y0, h, w, len, zc) => { const tex = liveryTex(T, kind); tex.repeat.set(kind === 'loco' ? 1 : Math.max(1, len / 12), 1); tex.wrapS = THREE.RepeatWrapping;
-    const side = new THREE.MeshStandardMaterial({ map: tex, roughness: .42, metalness: .15 }); return add(new THREE.BoxGeometry(w, h, len), [side, side, paint, dark, paint, paint], 0, y0 + h / 2, zc || 0); };
-  const roof = (w, y, len, zc, m) => { const geo = new THREE.CylinderGeometry(w / 2, w / 2, len, 16, 1, false, 0, Math.PI); geo.rotateX(Math.PI / 2); geo.rotateZ(Math.PI / 2); geo.scale(1, .3, 1); return add(geo, m || grey, 0, y, zc || 0); };
-  const pantograph = (z) => { box(.9, .12, .9, metal, 0, 4.25, z); const a = add(new THREE.BoxGeometry(.06, 1.5, .06), metal, 0, 4.95, z - .3); a.rotation.x = .7; const b = add(new THREE.BoxGeometry(.06, 1.5, .06), metal, 0, 4.95, z + .3); b.rotation.x = -.7; box(1.8, .06, .2, metal, 0, 5.6, z); };
-  const buffers = (zf, y) => { for (const sd of [-1, 1]) { const b = cyl(.2, .55, metal, sd * .88, y, zf); const hd = cyl(.3, .06, dark, sd * .88, y, zf + Math.sign(zf) * .3); } box(.25, .25, .5, dark, 0, y, zf); };
+    const side = new THREE.MeshStandardMaterial({ map: tex, roughnessMap: tex._rough || null, roughness: tex._rough ? 1 : .42, metalness: .15, envMapIntensity: 1.1 }); return add(bodyGeo(w, h, len), [side, paint, dark], 0, y0 + h / 2, zc || 0); };
+  // the car body's real cross-section: sides that tuck in towards the bottom (tumblehome) and meet the roof without a step, flat ends.
+  // groups: 0 the sides (livery), 1 the ends, 2 the underside. Centred on y like a box, so it drops in where the old box was
+  const bodyGeo = (w, h, len) => {
+    const N = 12, pr = []; for (let i = 0; i <= N; i++) { const t = i / N, y = -h / 2 + t * h, tuck = t < .42 ? Math.pow(1 - t / .42, 2) : 0; pr.push([w / 2 * (1 - .075 * tuck), y]); }
+    const pos = [], nor = [], uv = [], idx = [], geo = new THREE.BufferGeometry(), z0 = -len / 2, z1 = len / 2; let gs = 0;
+    const v = (x, y, z, nx, ny, nz, u, vv) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(u, vv); return pos.length / 3 - 1; };
+    for (const sd of [-1, 1]) { const base = pos.length / 3;
+      pr.forEach(([x, y], i) => { const a = pr[Math.max(0, i - 1)], c = pr[Math.min(N, i + 1)], dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy); const nx = dy / l * sd, ny = -dx / l;
+        v(sd * x, y, z0, nx, ny, 0, sd > 0 ? 1 : 0, (y + h / 2) / h); v(sd * x, y, z1, nx, ny, 0, sd > 0 ? 0 : 1, (y + h / 2) / h); });
+      for (let i = 0; i < N; i++) { const a = base + i * 2, b = a + 1, c = a + 2, d = a + 3; if (sd > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } }
+    geo.addGroup(0, idx.length, 0); gs = idx.length;
+    for (const e of [-1, 1]) { const z = e > 0 ? z1 : z0, base = pos.length / 3; for (const sd of [-1, 1]) pr.forEach(([x, y]) => v(sd * x, y, z, 0, 0, e, 0, 0));
+      for (let i = 0; i < N; i++) { const a = base + i, b = a + 1, c = base + N + 1 + i, d = c + 1; if (e > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } }
+    geo.addGroup(gs, idx.length - gs, 1); gs = idx.length;
+    { const xb = pr[0][0], yb = -h / 2, a = v(-xb, yb, z0, 0, -1, 0, 0, 0), b = v(xb, yb, z0, 0, -1, 0, 0, 0), c = v(-xb, yb, z1, 0, -1, 0, 0, 0), d = v(xb, yb, z1, 0, -1, 0, 0, 0); idx.push(a, b, c, b, d, c);
+      const xt = pr[N][0], yt = h / 2, e = v(-xt, yt, z0, 0, 1, 0, 0, 1), f = v(xt, yt, z0, 0, 1, 0, 0, 1), gg = v(-xt, yt, z1, 0, 1, 0, 0, 1), hh = v(xt, yt, z1, 0, 1, 0, 0, 1); idx.push(e, gg, f, f, gg, hh); }
+    geo.addGroup(gs, idx.length - gs, 2);
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); return geo; };
+  // under the floor between the bogies: equipment boxes, air tanks and pipes, dark and grimy, as on every real train
+  const underframe = (y0, len, zc) => { const r = Math.abs(Math.sin(g.id * 7.31)); box(2.5, .12, len, dark, 0, y0 - .06, zc || 0);
+    const sp = Math.max(0, len - 7.4); if (sp < 2) return; let z = (zc || 0) - sp / 2 + .2; let k = 0;
+    while (z < (zc || 0) + sp / 2 - .8) { const l = .9 + ((r * 13 + k * 3.7) % 1.6), hh = .35 + ((r * 7 + k * 1.3) % .35); if (k % 3 === 2) cyl(.22, l, grey, .55, y0 - .32, z + l / 2); else box(1.9, hh, l, dark, 0, y0 - .12 - hh / 2, z + l / 2); z += l + .35; k++; } };
+  // the rubber bellows of the walk-through gangway between coaches
+  const gangway = (zf, y0, h) => { const sg = Math.sign(zf); box(1.3, h * .82, .32, dark, 0, y0 + h * .44, zf + sg * .14); for (let k = 0; k < 3; k++) box(1.42, h * .86, .04, dark, 0, y0 + h * .44, zf + sg * (.04 + k * .1)); };
+  // roof kit: air-conditioning pods, vents and the rain gutters along the roof edge
+  const roofKit = (w, y, len, zc) => { for (const sd of [-1, 1]) box(.05, .05, len - .2, metal, sd * (w / 2 - .02), y - .02, zc || 0);
+    for (const e of [-1, 1]) { const ac = add(new THREE.BoxGeometry(1.7, .32, 2.6), grey, 0, y + w * .15 + .1, (zc || 0) + e * len * .3); ac.geometry.translate(0, 0, 0); for (let k = 0; k < 3; k++) box(1.2, .03, .12, dark, 0, y + w * .15 + .27, (zc || 0) + e * len * .3 + (k - 1) * .5); } };
+  const roof = (w, y, len, zc, m) => { const geo = new THREE.CylinderGeometry(w / 2, w / 2, len, 28, 1, false, 0, Math.PI); geo.rotateX(Math.PI / 2); geo.rotateZ(Math.PI / 2); geo.scale(1, .3, 1); return add(geo, m || grey, 0, y, zc || 0); };
+  const pantograph = (z) => {   // a single-arm pantograph: insulators on a base frame, the lower arm, the knuckle, the upper arm and the collector head on the wire
+    box(1.4, .08, 1.6, dark, 0, 4.22, z); for (const sx of [-.55, .55]) for (const sz of [-.65, .65]) { const ins = add(new THREE.CylinderGeometry(.07, .07, .22, 10), new THREE.MeshStandardMaterial({ color: 0x8a3a2a, roughness: .5 }), sx, 4.12, z + sz); for (let k = 0; k < 3; k++) add(new THREE.CylinderGeometry(.1, .1, .02, 10), ins.material, sx, 4.04 + k * .07, z + sz); }
+    const rod2 = (a, b2, r) => { const d = new THREE.Vector3(0, b2[0] - a[0], b2[1] - a[1]), m = add(new THREE.CylinderGeometry(r, r, d.length(), 8), metal, 0, (a[0] + b2[0]) / 2, z + (a[1] + b2[1]) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return m; };
+    for (const sx of [-.35, .35]) { const m = rod2([4.3, -.6], [5.05, .55], .045); m.position.x = sx; }
+    rod2([5.05, .55], [5.75, -.15], .035); rod2([4.3, -.45], [5.05, .45], .02); add(new THREE.SphereGeometry(.07, 8, 6), metal, 0, 5.05, z + .55);
+    box(1.9, .05, .12, metal, 0, 5.78, z - .15); for (const sx of [-1, 1]) { const horn = add(new THREE.TorusGeometry(.16, .02, 6, 10, Math.PI / 2), metal, sx * .95, 5.66, z - .15); horn.rotation.y = Math.PI / 2; horn.rotation.z = sx > 0 ? 0 : Math.PI / 2; } };
+  const buffers = (zf, y) => { const sg = Math.sign(zf) || 1; box(2.7, .42, .14, new THREE.MeshStandardMaterial({ color: 0x9a1f1a, roughness: .6 }), 0, y - .05, zf - sg * .05);   // the red buffer beam
+    for (const sd of [-1, 1]) { cyl(.17, .3, dark, sd * .88, y, zf + sg * .1); cyl(.13, .25, metal, sd * .88, y, zf + sg * .3); const hd = cyl(.3, .05, metal, sd * .88, y, zf + sg * .44); hd.scale.set(1, 1, 1); }
+    box(.18, .14, .5, dark, 0, y - .02, zf + sg * .2); cyl(.05, .3, dark, 0, y - .02, zf + sg * .5);   // the hook and coupling
+    for (const sd of [-1, 1]) { const hose = cyl(.04, .45, new THREE.MeshStandardMaterial({ color: sd > 0 ? 0xb32020 : 0xd9d9d9, roughness: .7 }), sd * .35, y - .25, zf + sg * .15); hose.rotation.x = Math.PI / 2 + sg * .5; } };
   // a flat cab end: the end painted in its front colour (yellow on UK trains), the windscreen, headlights (or red tail lights at the back)
   const cabEnd = (zf, w, y0, h, back) => { const sg = Math.sign(zf) || 1, f = new THREE.Group(); f.position.set(0, 0, zf); g.add(f);
-    const panel = new THREE.Mesh(new THREE.BoxGeometry(w * .98, h * (LV.front && LV.front !== LV.base ? .62 : .98), .06), frontM); panel.position.set(0, y0 + h * (LV.front && LV.front !== LV.base ? .31 : .49), sg * .03); f.add(panel);
-    const ws = new THREE.Mesh(new THREE.BoxGeometry(w * .82, h * .3, .07), glass); ws.position.set(0, y0 + h * .7, sg * .05); f.add(ws);
-    for (const sd of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(.13, 10, 8), back ? tail : lamp); l.position.set(sd * w * .34, y0 + .5, sg * .07); f.add(l); }
+    const two = LV.front && LV.front !== LV.base, hb = h * .55, d = .34;
+    // side view of the cab front: straight up from the floor, then the windscreen leaning back into the roof; extruded across and rounded at the edges
+    const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(d * .8, 0); sh.quadraticCurveTo(d, 0, d, .18); sh.lineTo(d, hb); sh.lineTo(.02, h - .02); sh.lineTo(0, h); sh.closePath();
+    const cg = new THREE.ExtrudeGeometry(sh, { depth: w * .9, bevelEnabled: true, bevelThickness: w * .05, bevelSize: .08, bevelSegments: 3, curveSegments: 6 }); cg.translate(0, 0, -w * .45); cg.rotateY(-Math.PI / 2); if (sg < 0) cg.rotateY(Math.PI);
+    const cap = new THREE.Mesh(cg, frontM); cap.position.set(0, y0, 0); cap.castShadow = true; f.add(cap);
+    if (two) { const band = new THREE.Mesh(new THREE.BoxGeometry(w * .985, h * .14, .02), paint); band.position.set(0, y0 + h * .9, sg * .07); f.add(band); }
+    // windscreen: two panes on the sloping part, a pillar between them, black rubber surround, wipers
+    const slope = Math.atan2(d, h - hb), wl = Math.hypot(d, h - hb) * .74, wy = y0 + hb + (h - hb) * .52, wz = sg * (d * .48 + .09);
+    const surround = new THREE.Mesh(new THREE.BoxGeometry(w * .84, wl + .1, .03), dark); surround.position.set(0, wy, wz + sg * .02); surround.rotation.x = -sg * slope; f.add(surround);
+    for (const sd of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(w * .39, wl, .03), glass); p.position.set(sd * w * .205, wy, wz + sg * .04); p.rotation.x = -sg * slope; f.add(p);
+      const wp = new THREE.Mesh(new THREE.BoxGeometry(.03, wl * .7, .02), dark); wp.position.set(sd * w * .2 + .2, wy - .1, wz + sg * .07); wp.rotation.x = -sg * slope; wp.rotation.z = sd * .5; f.add(wp); }
+    // light clusters low on the front: a black housing with a big lens and a small marker light, red tail lights at the back
+    for (const sd of [-1, 1]) { const hs = new THREE.Mesh(new THREE.BoxGeometry(.6, .3, .06), dark); hs.position.set(sd * w * .3, y0 + .55, sg * (d + .1)); f.add(hs);
+      const l = new THREE.Mesh(new THREE.CircleGeometry(.11, 16), back ? tail : lamp); l.position.set(sd * w * .3 + sd * .12, y0 + .55, sg * (d + .135)); l.rotation.y = sg < 0 ? Math.PI : 0; f.add(l);
+      const l2 = new THREE.Mesh(new THREE.CircleGeometry(.07, 12), back ? tail : lamp); l2.position.set(sd * w * .3 - sd * .14, y0 + .55, sg * (d + .135)); l2.rotation.y = l.rotation.y; f.add(l2); }
+    const top = new THREE.Mesh(new THREE.CircleGeometry(.09, 12), back ? tail : lamp); top.position.set(0, y0 + h * .97, sg * .1); top.rotation.y = sg < 0 ? Math.PI : 0; f.add(top);   // the high headlight
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(.5, .14, .04), dark); grille.position.set(0, y0 + .25, sg * (d + .1)); f.add(grille);   // horn grille
     return f; };
   // a streamlined end: a long half-ellipsoid nose (and a cab dome for the low "duck bill" noses), windscreen and lights
   // a streamlined end, lofted as one smooth shape: rounded-square sections that taper in width and slope down from the roof to a low tip,
@@ -691,7 +771,8 @@ function makeCar(T, type, lead) {
     const tram = /^tram/.test(type), metro = /^metro/.test(type), dd = /^dd/.test(type), steamC = type === 'coach' && T.kind === 'steam';
     const kind = type === 'coach' ? (steamC ? 'steamcoach' : 'coach') : tram ? 'tram' : metro ? 'metro' : dd ? 'dd' : 'emu';
     const y0 = tram ? .35 : dd ? .6 : metro ? 1.0 : 1.15, h = tram ? 2.75 : dd ? 3.95 : metro ? 2.7 : 2.85, w = tram ? 2.55 : metro ? 2.8 : 2.85;
-    sideBody(kind, y0, h, w, L - .2); roof(w, y0 + h, L - .2, 0, steamC ? dark : grey);
+    sideBody(kind, y0, h, w, L - .2); roof(w, y0 + h, L - .2, 0, steamC ? dark : grey); underframe(y0, L - .2); if (!tram && !steamC) roofKit(w, y0 + h, L - .2);
+    if (type !== 'dmu') for (const e of [-1, 1]) { const cabHere = (/A$/.test(type) && e > 0) || ((/R$/.test(type) || type === 'dvt' || type === 'tramC') && e < 0) || (type === 'tramA' && e > 0); if (!cabHere) gangway(e * (half - .1), y0, h); }
     if (!tram) { bogie(-half + 3.2); bogie(half - 3.2); } else { for (const z of [-half + 2.2, half - 2.2]) { box(2.2, .4, 2, dark, 0, .4, z); for (const sd of [-1, 1]) wheel(sd * .7, .34, z, .34); } }
     if (steamC || (type === 'coach' && !/^(hst|el)/.test(T.cars[0]))) for (const e of [-1, 1]) buffers(e * (half - .05), 1.05);
     if (T.kind === 'electric' && !T.noPanto && (type === 'emuB' || type === 'tramB' || type === 'metroB' && !T.cars[0].startsWith('metro') || type === 'ddB')) pantograph(dd ? -2 : 0);
@@ -711,10 +792,18 @@ function makeCar(T, type, lead) {
     g.userData.chimney = new THREE.Vector3(.4, 4.05, half - 1.6); g.userData.eye.set(.5, 3.5, -half + 2.4);
   } else if (type === 'steam') {
     // an LNER A3 Pacific: pony truck, three big driving wheels each side with rods, apple-green boiler, black smokebox, smoke deflectors, cab at the back
-    box(2.4, .35, L - 1, dark, 0, 1.35, 0); cyl(1.0, L * .6, paint, 0, 2.75, half * .2); cyl(1.05, 2.2, dark, 0, 2.75, half - 2.5); cyl(.95, .1, dark, 0, 2.75, half - 1.35);
+    for (const sd of [-1, 1]) box(.05, .7, L - 1.6, dark, sd * .62, 1.25, 0);   // the plate frames between the wheels
+    box(2.75, .07, L - 1.2, dark, 0, 1.68, 0); for (const sd of [-1, 1]) box(.04, .22, L - 1.2, paint, sd * 1.37, 1.6, 0);   // the running plate with its green valance
+    cyl(1.0, L * .6, paint, 0, 2.75, half * .2); cyl(1.05, 2.2, dark, 0, 2.75, half - 2.5); cyl(.95, .1, dark, 0, 2.75, half - 1.35);
+    { const door = add(new THREE.SphereGeometry(.95, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), dark, 0, 2.75, half - 1.4); door.rotation.x = Math.PI / 2; door.scale.set(1, .18, 1);   // the domed smokebox door, its handle and number plate
+      add(new THREE.TorusGeometry(.12, .025, 6, 12), metal, 0, 2.75, half - 1.22); box(.9, .2, .04, new THREE.MeshStandardMaterial({ color: 0x111111, roughness: .5 }), 0, 3.25, half - 1.25);
+      add(new THREE.CylinderGeometry(.42, .3, .12, 14), dark, 0, 4.5, half - 2.6);   // the chimney lip
+      add(new THREE.CylinderGeometry(.04, .06, .35, 8), new THREE.MeshStandardMaterial({ color: 0xc9a35a, metalness: .85, roughness: .2 }), .3, 4.0, -half + 4.2);   // brass whistle
+      for (const sd of [-1, 1]) { const hr = cyl(.025, L * .5, metal, sd * 1.08, 3.35, half * .2); hr.scale.set(1, 1, 1); }   // handrails along the boiler
+      for (const sd of [-1, 0, 1]) { const lp = add(new THREE.CylinderGeometry(.13, .15, .3, 10), new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: .4 }), sd * .8, 1.85, half - .2); if (sd) lp.visible = sd < 0; } }
     for (let k = -2; k <= 2; k++) cyl(1.02, .06, new THREE.MeshStandardMaterial({ color: 0x111111 }), 0, 2.75, half * .2 + k * 2.4);   // the boiler bands
     add(new THREE.CylinderGeometry(.3, .36, .9, 14), dark, 0, 4.05, half - 2.6); add(new THREE.SphereGeometry(.48, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), paint, 0, 3.65, 1.4);
-    for (const sd of [-1, 1]) box(.06, 1.6, 2.4, dark, sd * 1.2, 3.0, half - 2.4);   // smoke deflectors
+    for (const sd of [-1, 1]) { const df = box(.035, 1.5, 2.4, dark, sd * 1.25, 2.95, half - 2.4); df.rotation.z = sd * .06; }   // smoke deflectors
     box(2.8, 2.9, 3.4, paint, 0, 2.95, -half + 2.2); box(3.0, .2, 3.8, dark, 0, 4.5, -half + 2.2); box(2.2, .9, .1, seeThru, 0, 3.5, -half + 3.92);
     for (const sd of [-1, 1]) box(.1, .1, L * .7, new THREE.MeshStandardMaterial({ color: 0x111111 }), sd * 1.06, 2.75, half * .1);
     for (let k = 0; k < 3; k++) for (const sd of [-1, 1]) wheel(sd * .78, .95, -1.9 + k * 2.1, .95, paint);
@@ -772,7 +861,7 @@ function makeCar(T, type, lead) {
       for (const sd of [-1, 1]) add(new THREE.SphereGeometry(.14, 10, 8), lamp, sd * .7, y0 + .6, half - .3);
       cabEnd(-(half - .08), 2.75, y0, h, true); pantograph(-half + 5); bogie(-half + 3.6, .55); bogie(half - 4.4, .55); g.userData.eye.set(-.45, 3.3, half - 2.9);
     } else {   // box-cab locomotives: Class 66 (three-axle bogies), Class 92, the six-axle Re 6/6 (three bogies)
-      sideBody('loco', y0, h, 2.8, L - .4); roof(2.8, y0 + h, L - .4);
+      sideBody('loco', y0, h, 2.8, L - .4); roof(2.8, y0 + h, L - .4); underframe(y0, L - .4); cyl(.55, L * .3, dark, 0, y0 - .55, 0);   // the fuel tank
       cabEnd(half - .2, 2.8, y0, h, false); cabEnd(-(half - .2), 2.8, y0, h, true);
       if (type === 'frLoco') { box(.8, .3, 1.6, dark, 0, y0 + h + .3, 1); for (const z of [-3, -5]) cyl(.55, .1, dark, 0, y0 + h + .25, z); bogie(-half + 4, .55, 3); bogie(half - 4, .55, 3); }
       if (type === 'c92') { pantograph(-half + 5); pantograph(half - 5); bogie(-half + 4, .55, 3); bogie(half - 4, .55, 3); }
@@ -784,10 +873,11 @@ function makeCar(T, type, lead) {
     box(2.6, .3, L - .4, dark, 0, 1.15, 0); const ccol = [0xc8102e, 0x1d4fd6, 0x2bb673, 0xe8762b, 0x8b8f94, 0xf2c418, 0x3a3f46]; const rr = Math.floor(Math.abs(Math.sin(g.id * 12.9898) * 43758) % 7);
     const cont = new THREE.MeshLambertMaterial({ map: liveryTex({ liv: { base: '#' + new THREE.Color(ccol[rr]).getHexString() } }, 'wagon') }); add(new THREE.BoxGeometry(2.45, 2.6, L - 1.6), cont, 0, 2.6, 0);
     bogie(-half + 2.2, .46); bogie(half - 2.2, .46); for (const e of [-1, 1]) buffers(e * (half - .05), 1.05);
-  } else {   // high-speed trains and maglevs: N700, CR400AF, Pendolino, L0, the Erika Express
+  } else {   // high-speed trains and maglevs: N700, CR400AF, Pendolino, L0, the Apex Express
     const key = type.replace(/[ABR]$/, ''), mag = T.kind === 'maglev', NS = NOSES[key] || NOSES.bullet, nl = NS[0], y0 = mag ? .7 : 1.1, h = mag ? 2.9 : key === 'pendo' ? 2.7 : 2.75, w = mag ? 3.1 : key === 'pendo' ? 2.73 : 3.0;
     const A = /A$/.test(type), Rr = /R$/.test(type), front = A ? 1 : Rr ? -1 : 0, bodyL = front ? L - nl : L - .2, zc = front ? -front * nl / 2 : 0;
-    sideBody('emu', y0, h, w, bodyL, zc); roof(w, y0 + h, bodyL, zc, paint);
+    sideBody('emu', y0, h, w, bodyL, zc); roof(w, y0 + h, bodyL, zc, paint); if (!mag) underframe(y0, bodyL - (front ? 2 : 0), zc);
+    for (const e of [-1, 1]) if (e !== front) gangway(e * (half - .1), y0, h);
     if (front) { nose(front, y0, h, w, front * (half - nl), ...NS); g.userData.eye.set(-.45, y0 + h * .78, front * (half - nl - .3)); }
     if (mag) box(w + .1, .7, L - 1, dark, 0, .35, 0); else { bogie(-half + (front < 0 ? nl + 1 : 3.2)); bogie(half - (front > 0 ? nl + 1 : 3.2)); if (type === key + 'B' && (key === 'n700' || key === 'cr' || key === 'pendo') && Math.abs(Math.sin(g.id)) > .5) pantograph(0); }
   }
@@ -898,13 +988,13 @@ const SERVICES = [
   { id: 'icesprint', name: 'ICE Sprint', line: 'highspeed', from: 0, to: 1, trains: ['ice3'], rank: 4, pay: 3100, tod: 'day' },
   { id: 'channel', name: 'Channel Express', line: 'highspeed', from: 0, to: 2, trains: ['eurostar'], rank: 4, pay: 3600, tod: 'dusk' },
   { id: 'tgvrapide', name: 'TGV Duplex Rapide', line: 'highspeed', from: 0, to: 2, trains: ['tgv'], rank: 5, pay: 4200, tod: 'day' },
-  { id: 'erikaexpress', name: 'Erika Express', line: 'maglevway', from: 0, to: 2, trains: ['erika'], rank: 0, pay: 0, tod: 'dusk', fun: true },
+  { id: 'erikaexpress', name: 'Apex Express', line: 'maglevway', from: 0, to: 2, trains: ['erika'], rank: 0, pay: 0, tod: 'dusk', fun: true },
 ];
 // ------------------------------------------------------------------ challenges: race the clock from one station to another, non-stop, and stop on
 // the STOP board at the end. Every second over the speed limit adds 2 seconds. Gold, silver and bronze times come from a perfect run.
 const CHALLENGES = [   // flying: no stop at the end, just cross the finish line this many km down the line at full speed
   { id: 'valleydash', name: 'Valley Dash', line: 'valley', from: 0, to: 1, train: 'erika', tod: 'day' },
-  { id: 'erikasprint', name: 'Erika Express Top Speed', line: 'maglevway', from: 0, to: 1, flying: 20, train: 'erika', tod: 'dusk' },
+  { id: 'erikasprint', name: 'Apex Express Top Speed', line: 'maglevway', from: 0, to: 1, flying: 20, train: 'erika', tod: 'dusk' },
   { id: 'tramrace', name: 'Tram Race', line: 'city', from: 0, to: 2, train: 'tram', tod: 'day' },
   { id: 'metrorush', name: 'Under the City', line: 'city', from: 0, to: 3, train: 'metro', tod: 'night' },
   { id: 'mountainrace', name: 'Up the Mountain', line: 'alps', from: 0, to: 1, flying: 5, train: 'electric', tod: 'day' },
@@ -1225,7 +1315,7 @@ const Game = {
     else if (R.free) el.innerHTML = '<b>Distance</b><span>' + dist.toFixed(1) + ' km</span><span></span><b>Time</b><span>' + fmtClock(R.t).slice(3) + '</span><span></span><b>Over the limit</b><span>' + Math.round(R.speedT) + ' s</span><span></span>';
     else el.innerHTML = '<span>Station</span><span>Stop · time</span><span>Points</span>' + R.log.map((l) => '<b>' + l.name + '</b><span>' + (l.missed ? 'missed' : (Math.abs(l.err) < .95 ? 'on the mark' : Math.abs(l.err).toFixed(1) + ' m ' + (l.err > 0 ? 'past' : 'short')) + ' · ' + (Math.abs(l.late) <= 30 ? 'on time' : l.late > 0 ? Math.round(l.late) + ' s late' : Math.round(-l.late) + ' s early')) + '</span><span>' + (l.pts > 0 ? '+' : '') + l.pts + '</span>').join('')
       + (R.speedT > 1 ? '<b>Over the limit</b><span>' + Math.round(R.speedT) + ' s</span><span>&minus;</span>' : '') + (R.harsh ? '<b>Harsh braking</b><span>' + R.harsh + '&times;</span><span>' + (-20 * R.harsh) + '</span>' : '') + '<b>Total</b><span></span><span><b>' + fmtN(pts) + '</b></span>';
-    let html = cr ? '+' + fmtN(cr) + ' credits' : failed ? 'No pay for this run' : T.fun ? 'The Erika Express runs for fun' : 'No pay this time'; if (xp) html += ' &middot; +' + fmtN(xp) + ' grade points';
+    let html = cr ? '+' + fmtN(cr) + ' credits' : failed ? 'No pay for this run' : T.fun ? 'The Apex Express runs for fun' : 'No pay this time'; if (xp) html += ' &middot; +' + fmtN(xp) + ' grade points';
     if (rk1.i > rk0) html += '<small style="color:#46d98a">Promoted: ' + rk1.name + '! New trains and services are open.</small>';
     html += '<small>You have ' + fmtN(Cr.credits()) + ' credits</small>'; $('rE').innerHTML = html;
     const B = $('rB'); B.innerHTML = ''; const btn = (t, f, ghost) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; B.appendChild(b); };
@@ -1244,6 +1334,14 @@ const Game = {
     }
     const P = this.tr, T = R.T;
     placeTrain(this.cars, Ln, P.s, TRACK_OFF, 1);
+    // how a real train rides: the bodies lean out on their springs in a bend (a tilting train leans in instead), and bob and jolt over
+    // the track, more at speed and most on old jointed track behind a steam or diesel engine. The cab camera rides along with it
+    { let sc = P.s; const old = T.kind === 'steam' || T.kind === 'diesel', ang = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+      this.cars.forEach((car, n) => { const L = car.userData.len, mid = sc - L / 2; sc -= L + .8;
+        const k = ang(trackPos(Ln, mid + 10, TRACK_OFF).h - trackPos(Ln, mid - 10, TRACK_OFF).h) / 20, a = P.v * P.v * k;
+        const want = clamp(-a * .011, -.045, .045) + (T.tilt ? clamp(a * .03, -.14, .14) : 0), u = car.userData; u.roll = (u.roll || 0) + (want - (u.roll || 0)) * Math.min(1, dt * 2.2);
+        const sp = Math.min(1, P.v / 45), j = old ? ((mid % 18.3) + 18.3) % 18.3 : 9, jolt = j < .6 ? -.012 * Math.sin(j / .6 * Math.PI) : 0;
+        car.rotateZ(u.roll + Math.sin(mid * .37 + n) * .004 * sp); car.position.y += (Math.sin(mid * 1.3 + n * 2) * .006 + Math.sin(mid * .21) * .01 + jolt) * sp; }); }
     for (const car of this.cars) { for (const w of car.userData.wheels) w.rotation.x += P.v * dt / .46; const rods = car.userData.rods; if (rods) { this.rodA = (this.rodA || 0) + P.v * dt / .95; rods.forEach((rd, k) => { rd.position.y = .95 + Math.sin(this.rodA + k * 1.57) * .3; rd.position.z = .2 + Math.cos(this.rodA + k * 1.57) * .3; }); } }
     for (const a of this.ai) placeTrain(a.cars, Ln, a.s, -TRACK_OFF, -1);
     World.update(P.s); this.signalsDraw();

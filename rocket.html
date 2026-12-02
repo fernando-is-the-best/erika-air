@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Erika Rockets</title>
+<title>Apex Rockets</title>
 <meta name="description" content="Launch real rockets: the V-2, New Shepard, Electron, Soyuz, Falcon 9, Falcon Heavy, Ariane 5, the Space Shuttle, Saturn V, SLS and Starship. Fly to space, to orbit, to the Moon and to Mars, and land the booster.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icon-apex-192.png">
 <script src="offline.js" defer></script>
 <script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
 <style>
 
 /* Layout: full-screen 3D track; a menu card on the left (tabs: Race, Career, Garage) over a slowly circling preview; in the race a HUD
-   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Erika Pro look as the
+   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Apex Pro look as the
    other games. */
 :root {
   color-scheme: dark;
@@ -196,7 +196,7 @@ select option { background: #11151c }
 
 <section id="menu">
   <div class="card">
-    <div class="top"><h1>Erika <b>Rockets</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
+    <div class="top"><h1>Apex <b>Rockets</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="missions">Missions</button><button type="button" role="tab" data-tab="chal">Challenges</button><button type="button" role="tab" data-tab="free">Free flight</button><button type="button" role="tab" data-tab="hangar">Hangar</button></div>
     <div class="pane" id="pMissions">
       <div class="pane" id="mList" style="gap:8px"></div>
@@ -229,7 +229,7 @@ select option { background: #11151c }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script>window.ERIKA_GAME = 'rocket';   // Erika Rockets needs a rockets code</script>
+<script>window.ERIKA_GAME = 'rocket';   // Apex Rockets needs a rockets code</script>
 <script src="gate.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -326,10 +326,10 @@ const ROCKETS = {
     stages: [{ dry: 120000, prop: 600000, Tsl: 6900e3, Tvac: 7400e3, IspSl: 330, IspVac: 355, minThr: .4, relight: 3 }],
     look: [{ st: 0, kind: 'core', len: 40, dia: 9, col: '#c4c9ce', steel: true }, { st: 1, kind: 'starship', len: 14, dia: 9, col: '#c4c9ce' }], price: 0, rank: 0,
     blurb: 'Starship on Mars, its tanks filled with fuel made from Martian air and ice, ready to take its crew home' },
-  erika: { name: 'Erika Rocket', maker: 'Erika', cls: 'Erika', dia: 4, Cd: .3, rate: 8, payload: 20000, music: true, fun: true,
+  erika: { name: 'Apex Rocket', maker: 'Apex', cls: 'Apex', dia: 4, Cd: .3, rate: 8, payload: 20000, music: true, fun: true,
     stages: [{ dry: 50000, prop: 2000000, Tsl: 120000e3, Tvac: 125000e3, IspSl: 600, IspVac: 700, minThr: .1, relight: 99 }, { dry: 10000, prop: 300000, Tsl: 6000e3, Tvac: 8000e3, IspSl: 700, IspVac: 900, minThr: .1, relight: 99 }],
     look: [{ st: 0, kind: 'core', len: 40, dia: 4, col: '#d4af37', band: '#10161c', fins: 4 }, { st: 1, kind: 'core', len: 12, dia: 4, col: '#d4af37' }, { st: 2, kind: 'cone', len: 8, dia: 4, col: '#10161c' }], price: 0, rank: 0,
-    blurb: 'The gold rocket: impossible engines, it plays the Erika song, and it goes anywhere. Its flights pay no prizes' },
+    blurb: 'The gold rocket: impossible engines, it plays the theme song, and it goes anywhere. Its flights pay no prizes' },
   shbooster: { name: 'Super Heavy', maker: 'SpaceX', cls: 'Booster', dia: 9, Cd: .9, rate: 6, payload: 0, hidden: true, stages: [{ dry: 200000, prop: 3400000, Tsl: 74400e3, Tvac: 80000e3, IspSl: 327, IspVac: 350, minThr: .4, relight: 3 }],
     look: [{ st: 0, kind: 'core', len: 71, dia: 9, col: '#b9bec4', steel: true, gridfins: true }], price: 0, rank: 0 },
   f9booster: { name: 'Falcon 9 booster (landing)', maker: 'SpaceX', cls: 'Landing', dia: 3.7, Cd: .9, rate: 10, legs: true, payload: 0, hidden: true,
@@ -971,18 +971,21 @@ function makeBarge() {
   for (const [sx, sz] of [[-20, 40], [20, 40], [-20, -40], [20, -40]]) { const th = new THREE.Mesh(new THREE.CylinderGeometry(2, 2, 6, 12), dark); th.position.set(sx, -1, sz); ship.add(th); }
   return ship;
 }
+// landing legs swing down and out from the base over about two seconds, like the real ones, and lock with the feet just at the base
+function swingLegs(legs, out, dt) { for (const l of legs || []) { const u = l.userData; u.a = clamp((u.a || 0) + (out ? 1 : -1) * dt * .5, 0, 1); l.rotation.z = -smooth(0, 1, u.a) * Math.PI * .53; } }
 const Boost = {
   g: null, b: null, plumes: [],
   clear() { if (this.g) R3.scene.remove(this.g); if (this.barge) R3.scene.remove(this.barge); this.g = null; this.b = null; this.barge = null; this.plumes = []; },
   make(b) {
     this.clear(); this.b = b; const B = b.B, g = new THREE.Group();
     const n = B.n, gap = B.dia * 1.15;
-    for (let i = 0; i < n; i++) { const one = new THREE.Group(); buildRocket(B.look).forEach((p) => one.add(p.obj)); one.position.z = n > 1 ? (i - .5) * gap : 0; g.add(one);
+    this.legs = []; for (let i = 0; i < n; i++) { const one = new THREE.Group(); buildRocket(B.look).forEach((p) => { one.add(p.obj); if (p.legs) this.legs.push(...p.legs); }); one.position.z = n > 1 ? (i - .5) * gap : 0; g.add(one);
       const pl = makePlume(B.dia * (B.look === 'shbooster' ? .42 : .3), FUEL[B.look][0]); pl.position.set(0, -1.2, one.position.z); g.add(pl); this.plumes.push(pl); }
     R3.scene.add(g); this.g = g;
     if (b.ship) { this.barge = makeBarge(); R3.scene.add(this.barge); }
   },
   len() { return this.b ? this.b.B.len : 40; },
+  legs: [],
   update(F, dt) {
     const b = this.b, g = this.g; if (!b || !g) return;
     g.position.set(b.x - F.x, b.y - F.y, 0); g.rotation.set(0, 0, b.ang - Math.PI / 2);
@@ -996,6 +999,7 @@ const Boost = {
     if (on && h < 30e3 && dt > 0) { const ax = Math.cos(b.ang), ay = Math.sin(b.ang), np = Math.min(8, Math.ceil(dt * 60 * 2));
       for (let i = 0; i < np; i++) { const back = 6 + Math.random() * 20, sp = 3 + Math.random() * 4; World.fx.puff(b.x - ax * back, b.y - ay * back, (Math.random() - .5) * 6, (Math.random() - .5) * sp, (Math.random() - .5) * sp, (Math.random() - .5) * sp, 5, 30 + h / 300, 6 + Math.random() * 6, .9); } }
     if (b.legsOut == null && b.mem.ph === 'burn' && h < 1500) b.legsOut = true;
+    swingLegs(this.legs, b.legsOut, dt);
   },
   boom(b) { if (alt(b) < 60e3) for (let i = 0; i < 90; i++) { const a = Math.random() * 6.28, c = Math.random() * 3.14, sp = 10 + Math.random() * 50; World.fx.puff(b.x, b.y, 0, Math.cos(a) * Math.sin(c) * sp, Math.cos(c) * sp, Math.sin(a) * Math.sin(c) * sp, 8, 50 + Math.random() * 50, 4 + Math.random() * 4, .9); }
     b.gone = true; },
@@ -1067,11 +1071,28 @@ function bodyTex(p, len) {   // the paint on a body section, wrapped round the c
       x.save(); x.translate(w * .62, h * .3); x.rotate(Math.PI / 2); x.fillStyle = '#1b1b1b'; x.font = 'bold 40px Arial'; x.fillText('USA', 0, 0); x.restore(); }
     if (p.sooty) { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(40,38,34,.15)'); gr.addColorStop(.5, 'rgba(40,38,34,.55)'); gr.addColorStop(1, 'rgba(30,28,25,.85)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }
     if (p.col === '#d8762b' || p.col === '#c8641c') { for (let i = 0; i < 260; i++) { x.fillStyle = 'rgba(120,50,10,' + Math.random() * .25 + ')'; x.fillRect(Math.random() * w, Math.random() * h, 3, 3); } }
+    if (!p.steel) panelling(x, w, h, len, .1);
   });
 }
+// the real thing is not one smooth tube: welded barrel sections, panel seams, access hatches with rivets, stencilled markings and
+// a little grime. Drawn on the paint (a = how dark) and again, alone, as a bump map so the seams catch the light
+function panelling(x, w, h, len, a) {
+  const rows = Math.max(1, Math.round(len / 3.2)), r = rng(Math.round(len * 97) + 3);
+  x.fillStyle = 'rgba(0,0,0,' + a * 1.4 + ')'; for (let i = 1; i < rows; i++) x.fillRect(0, Math.round(i * h / rows), w, 1);
+  x.fillStyle = 'rgba(255,255,255,' + a * .9 + ')'; for (let i = 1; i < rows; i++) x.fillRect(0, Math.round(i * h / rows) + 1, w, 1);
+  x.fillStyle = 'rgba(0,0,0,' + a * .8 + ')'; for (let k = 0; k < 4; k++) x.fillRect(Math.round(k * w / 4 + w / 8), 0, 1, h);
+  for (let i = 0; i < Math.min(14, rows * 1.5); i++) { const hx = r() * (w - 20), hy = r() * (h - 20), hw = 8 + r() * 14, hh = 6 + r() * 12; x.strokeStyle = 'rgba(0,0,0,' + a * 2 + ')'; x.lineWidth = 1; x.strokeRect(hx + .5, hy + .5, hw, hh);
+    x.fillStyle = 'rgba(0,0,0,' + a * 2 + ')'; for (const [qx, qy] of [[1, 1], [hw - 2, 1], [1, hh - 2], [hw - 2, hh - 2]]) x.fillRect(hx + qx, hy + qy, 1, 1); }
+  for (let i = 0; i < 3; i++) { x.fillStyle = 'rgba(20,20,20,' + a * 3 + ')'; x.fillRect(r() * (w - 30), r() * h, 18 + r() * 14, 2); }   // stencilled markings
+  const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(60,50,40,' + a * .9 + ')'); x.fillStyle = gr; x.fillRect(0, 0, w, h);   // grime collects low on each section
+}
+const seamBump = {}; function seamTex(len) { const k = Math.round(len); return seamBump[k] || (seamBump[k] = canvasTex(256, 512, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); panelling(x, w, h, len, .35); })); }
+// engine bells: the nozzle wall is made of hundreds of cooling tubes, a dark heat-stained throat and a bright lip
+const bellTex = canvasTex(256, 64, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#2a2522'); gr.addColorStop(.5, '#4a3d34'); gr.addColorStop(1, '#6d5c4c'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < w; i += 2) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(i, 0, 1, h); } x.fillStyle = 'rgba(255,220,180,.25)'; x.fillRect(0, h - 3, w, 3); });
 function buildRocket(id) {
-  const R = ROCKETS[id], parts = [], eng = ENG[id] || [], mat = (p, len) => new THREE.MeshStandardMaterial({ map: bodyTex(p, len), roughness: p.steel ? .35 : .6, metalness: p.steel ? .75 : .05 });
-  const black = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: .6, metalness: .3 }), bellM = new THREE.MeshStandardMaterial({ color: 0x3b3430, roughness: .45, metalness: .8, side: THREE.DoubleSide });
+  const R = ROCKETS[id], parts = [], eng = ENG[id] || [], mat = (p, len) => new THREE.MeshStandardMaterial({ map: bodyTex(p, len), bumpMap: p.steel ? null : seamTex(len), bumpScale: .012, roughness: p.steel ? .35 : .55, metalness: p.steel ? .75 : .05 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x1d1f22, roughness: .6, metalness: .3 }), bellM = new THREE.MeshStandardMaterial({ color: 0xffffff, map: bellTex, roughness: .45, metalness: .8, side: THREE.DoubleSide });
   const white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .55 });
   let y = 0, coreBase = null;
   const addBells = (grp, li, rad, yb) => {   // engine bells under a part
@@ -1081,7 +1102,12 @@ function buildRocket(id) {
     else if (n <= 9) { if (n === 9 || n === 5) pos.push([0, 0]); const m = n === 9 ? 8 : n === 5 ? 4 : n; for (let i = 0; i < m; i++) { const a = i / m * Math.PI * 2 + Math.PI / 4; pos.push([Math.cos(a) * rad * .62, Math.sin(a) * rad * .62]); } }
     else { for (const [cnt, rf] of [[3, .12], [10, .45], [20, .82]]) for (let i = 0; i < cnt; i++) { const a = i / cnt * Math.PI * 2; pos.push([Math.cos(a) * rad * rf, Math.sin(a) * rad * rf]); } }
     const bg = new THREE.CylinderGeometry(br * .45, br, br * 1.8, 18, 1, true);
-    for (const [px, pz] of pos) { const b = new THREE.Mesh(bg, bellM); b.position.set(px, yb - br * .9, pz); grp.add(b); out.push(b); }
+    for (const [px, pz] of pos) { const b = new THREE.Mesh(bg, bellM); b.position.set(px, yb - br * .9, pz); grp.add(b); out.push(b);
+      // above each bell: the combustion chamber, the turbopump on its side and a fuel line, the gimbal block
+      if (n <= 9) { const ch = new THREE.Mesh(new THREE.CylinderGeometry(br * .32, br * .4, br * .6, 12), black); ch.position.y = br * 1.1; b.add(ch);
+        const tp = new THREE.Mesh(new THREE.CylinderGeometry(br * .14, br * .14, br * .5, 10), bellM); tp.position.set(br * .42, br * 1.15, 0); b.add(tp);
+        const ln = new THREE.Mesh(new THREE.TorusGeometry(br * .3, br * .04, 6, 12, Math.PI), black); ln.position.set(br * .1, br * 1.0, 0); ln.rotation.x = Math.PI / 2; b.add(ln); } }
+    if (n > 1 || rad > 1) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(rad * .985, rad * .985, .5, 32), black); sk.position.y = yb + .2; grp.add(sk); }   // the engine section's dark heat shield
     return out;
   };
   R.look.forEach((p, li) => {
@@ -1094,10 +1120,15 @@ function buildRocket(id) {
         const f = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: .18, bevelEnabled: false }), p.pattern === 'v2' ? black : mat(p, 5)); f.rotation.y = i / p.fins * Math.PI * 2 + Math.PI / 4; f.position.y = 0;
         const holder = new THREE.Group(); holder.add(f); f.position.set(r * .95, 0, -.09); holder.rotation.y = i / p.fins * Math.PI * 2 + Math.PI / 4; f.rotation.y = 0; grp.add(holder); }
       if (p.gridfins) for (let i = 0; i < 4; i++) { const h2 = new THREE.Group(), gf = new THREE.Mesh(new THREE.BoxGeometry(.25, r * .8, r * .9), black); gf.position.set(r + .3, p.len - r * .7, 0); h2.add(gf); h2.rotation.y = i * Math.PI / 2; grp.add(h2); }
-      if (R.legs && li === 0 && id !== 'starship') for (let i = 0; i < 4; i++) { const h2 = new THREE.Group(), lg = new THREE.Mesh(new THREE.BoxGeometry(.35, Math.min(9, p.len * .25), .6), black);
-        lg.position.set(r + .15, Math.min(9, p.len * .25) / 2 + .5, 0); h2.add(lg); h2.rotation.y = i * Math.PI / 2 + Math.PI / 4; grp.add(h2); part.legs = part.legs || []; part.legs.push(lg); }
+      if (R.legs && li === 0 && id !== 'starship') for (let i = 0; i < 4; i++) {   // landing legs: carbon panels folded up the side on a hinge at the base, with a foot pad
+        const LL = Math.min(9, p.len * .25), h2 = new THREE.Group(), hinge = new THREE.Group(), lg = new THREE.Mesh(new THREE.CylinderGeometry(.16, .3, LL, 3), black);
+        lg.position.y = LL / 2; lg.rotation.y = Math.PI / 6; lg.scale.set(1.2, 1, 1.6); hinge.add(lg);
+        const ft = new THREE.Mesh(new THREE.CylinderGeometry(.45, .5, .2, 12), black); ft.position.y = LL - .05; ft.rotation.z = Math.PI / 2; hinge.add(ft);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(.07, .07, LL * .55, 6), new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: .8, roughness: .3 })); st.position.set(-.1, LL * .6, 0); hinge.add(st);   // the telescoping strut
+        hinge.position.set(r + .2, .5, 0); h2.add(hinge); h2.rotation.y = i * Math.PI / 2 + Math.PI / 4; grp.add(h2); part.legs = part.legs || []; part.legs.push(hinge); hinge.userData.LL = LL; }
       if (li > 0 && p.kind === 'core' && Math.abs(r - (R.look[li - 1].dia || R.dia) / 2) > .3 && R.look[li - 1].kind !== 'side') {   // a cone between two different widths
         const r0 = (R.look[li - 1].dia || R.dia) / 2; const ad = lathe([[r0, 0], [r, Math.abs(r0 - r) * 1.6]], mat(p, 4)); ad.position.y = -Math.abs(r0 - r) * 1.6 * 0; grp.add(ad); }
+      if (p.kind === 'core' && p.len > 8 && !p.steel && r > .6) { const rw = new THREE.Mesh(new THREE.BoxGeometry(r * .09, p.len * .92, r * .16), mat(p, p.len)); rw.position.set(r * 1.02, p.len / 2, 0); rw.rotation.y = 0; const rh = new THREE.Group(); rh.add(rw); rh.rotation.y = Math.PI * .6; grp.add(rh); }   // cable raceway
       part.flames = addBells(grp, li, r, 0);
       grp.position.y = y; part.y0 = y; if (!coreBase) coreBase = { y, r, part }; y += p.len;
       part.r = r;
@@ -1275,7 +1306,7 @@ const Cr = {
 const CHALLENGES = [
   { id: 'hopdash', name: 'Hop and back', base: 'hop', rocket: 'grasshopper', m: { alt: 250, zone: 20, landV: 4 }, medals: [50, 63, 80], goal: 'Up to 250 m and back down on the pad, as fast as you can (still under 4 m/s at touchdown).' },
   { id: 'spacerace', name: 'Race to space', base: 'v2', rocket: 'v2', medals: [127, 145, 175], goal: 'Get the V-2 past 100 km as fast as you can. Straight up is quickest!' },
-  { id: 'erikaorbit', name: 'Erika rocket to orbit', base: 'electron', rocket: 'erika', rank: 0, m: { peri: 150e3, apo: 400e3 }, medals: [390, 485, 620], goal: 'Get the Erika rocket into orbit (low point above 150 km) in the shortest time.' },
+  { id: 'erikaorbit', name: 'Apex rocket to orbit', base: 'electron', rocket: 'erika', rank: 0, m: { peri: 150e3, apo: 400e3 }, medals: [390, 485, 620], goal: 'Get the Apex rocket into orbit (low point above 150 km) in the shortest time.' },
   { id: 'quickorbit', name: 'Quickest orbit', base: 'electron', rocket: 'electron', medals: [415, 520, 660], goal: 'Rocket Lab Electron to orbit, low point above 150 km, against the clock.' },
   { id: 'boosterrace', name: 'Booster speed landing', base: 'f9land', rocket: 'f9booster', medals: [135, 170, 215], goal: 'From 60 km up, land the Falcon 9 booster on the drone ship as fast as you can, under 6 m/s at touchdown. Light the landing burn late!' },
   { id: 'moondash', name: 'Moon dash', base: 'apollo', rocket: 'saturnv', medals: [930, 1160, 1480], goal: 'Saturn V: orbit, then out to the Moon\'s distance. How fast can you send Apollo on its way?' },
@@ -1561,6 +1592,8 @@ const Game = {
     const F = menu ? c : this.focus(), hc = alt(c);   // F: what the camera follows (the rocket, or the booster coming home)
     const h = alt(F), up = upAng(F), U = new THREE.Vector3(Math.cos(up), Math.sin(up), 0), pa = padAng(c);
     World.rocket.rotation.set(0, 0, c.ang - Math.PI / 2); World.rocket.position.set(c.x - F.x, c.y - F.y, 0);
+    { const vUp = (c.vx * Math.cos(up) + c.vy * Math.sin(up)); if (c.R.legs && !c.landed && c.t > 5 && vUp < -2 && h < 1500) c.legsOut = true; if ((c.landed && c.flown) || c.id === 'grasshopper' || c.id === 'newshepard') c.legsOut = true;   // the rocket's own legs come out for the landing (Grasshopper and New Shepard stand on fixed legs)
+      for (const p of World.parts) if (p.legs && !p.dropped) swingLegs(p.legs, c.legsOut, menu ? 9 : dt || .016); }
     World.site.position.set(RE * Math.cos(pa) - F.x, RE * Math.sin(pa) - F.y, 0); World.site.rotation.set(0, 0, pa - Math.PI / 2);
     const gk = 1 - smooth(25e3, 70e3, h); World.site.visible = gk > .01; World.groundMat.opacity = gk; World.seaMat.opacity = gk; World.groundMat.depthWrite = gk > .99; World.seaMat.depthWrite = gk > .99;
     World.earth.position.set(-F.x, -F.y, 0); World.earth.rotation.set(0, 0, pa - Math.PI / 2 + Math.PI / 2 - Math.PI / 2); World.earth.rotation.z = pa;
@@ -1823,7 +1856,7 @@ const Game = {
     if (r.b) rows.push(['Booster', r.b.result ? (r.b.result.ok ? (r.b.caught ? 'Caught by the tower, ' : 'Landed, ') + fmtN(r.b.result.off) + ' m from the middle' : r.b.result.why) : 'Still flying']);
     rows.push(['Fuel left', Math.round(fuelLeft / Math.max(1, fuelAll) * 100) + '%'], ['Assist', ASSIST_NAME[assist]]);
     $('rT').innerHTML = rows.map((q) => '<span>' + q[0] + '</span><b>' + q[1] + '</b>').join('');
-    $('rE').innerHTML = ok && !r.free ? (pay ? '+' + fmtN(pay + bonus) + ' credits' + (first ? ' (first time bonus)' : '') + (bonus ? '<small>' + fmtN(bonus) + ' of them for landing the booster</small>' : '') : ROCKETS[M.rocket].fun ? 'The Erika rocket flies for fun: no prize' : '') + '<small>' + (stars < 3 ? (assist === 'auto' ? 'Fly it without the autopilot for more stars.' : assist === 'steer' ? 'Fly it on Manual for the third star.' : M.type === 'space' ? 'Third star: keep it within 10° of straight up.' : (M.type === 'orbit' || M.type === 'gto' || M.type === 'tli' || M.type === 'tmi') ? 'Third star: get there with 5% of the fuel left.' : 'Third star: touch down under 2.5 m/s, right on the target.') : 'A perfect flight.') + '</small>' : r.free ? '' : '<small>' + (res.fail || '') + '</small>';
+    $('rE').innerHTML = ok && !r.free ? (pay ? '+' + fmtN(pay + bonus) + ' credits' + (first ? ' (first time bonus)' : '') + (bonus ? '<small>' + fmtN(bonus) + ' of them for landing the booster</small>' : '') : ROCKETS[M.rocket].fun ? 'The Apex rocket flies for fun: no prize' : '') + '<small>' + (stars < 3 ? (assist === 'auto' ? 'Fly it without the autopilot for more stars.' : assist === 'steer' ? 'Fly it on Manual for the third star.' : M.type === 'space' ? 'Third star: keep it within 10° of straight up.' : (M.type === 'orbit' || M.type === 'gto' || M.type === 'tli' || M.type === 'tmi') ? 'Third star: get there with 5% of the fuel left.' : 'Third star: touch down under 2.5 m/s, right on the target.') : 'A perfect flight.') + '</small>' : r.free ? '' : '<small>' + (res.fail || '') + '</small>';
     const next = ok && !r.free ? MISSIONS[MISSIONS.indexOf(M) + 1] : null, rk = Cr.rank();
     $('rB').innerHTML = (next && rk.i >= next.rank ? '<button class="btn" type="button" id="rNext">Next mission</button>' : '') + '<button class="btn' + (next && rk.i >= next.rank ? ' ghost' : '') + '" type="button" id="rAgain">' + (ok ? 'Fly again' : 'Try again') + '</button><button class="btn ghost" type="button" id="rMenu">Menu</button>';
     if ($('rNext')) $('rNext').onclick = () => { this.cfg.mission = next.id; this.saveCfg(); this.start(false); };
