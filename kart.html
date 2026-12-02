@@ -3,13 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Erika Karts</title>
+<title>Apex Karts</title>
 <meta name="description" content="Kart racing with real kart physics: eleven karts from hire karts to 250 cc superkarts, a career with championships, credits, a garage and upgrades.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-apex-192.png">
+<script src="offline.js" defer></script>
+<script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&family=Saira:wdth,wght@100..125,600..800&family=Inter:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: full-screen 3D track; a menu card on the left (tabs: Race, Career, Garage) over a slowly circling preview; in the race a HUD
-   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Erika Pro look as the
+   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Apex Pro look as the
    other games. */
 :root {
   color-scheme: dark;
@@ -123,11 +127,12 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
   <div class="t" id="tR" style="left:calc(max(16px,env(safe-area-inset-left)) + 90px)">&#9654;</div>
   <div class="t" id="tB" style="right:calc(max(16px,env(safe-area-inset-right)) + 90px)">BRAKE</div>
   <div class="t" id="tG" style="right:max(16px,env(safe-area-inset-right))">GAS</div>
+  <div class="t" id="tT" style="right:max(16px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 90px)" hidden>TRICK</div>
 </div>
 
 <section id="menu">
   <div class="card">
-    <div class="top"><h1>Erika <b>Karts</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
+    <div class="top"><h1>Apex <b>Karts</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="race">Race</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="garage">Garage</button></div>
     <div class="pane" id="pRace">
       <div><div class="lbl">Track</div><div class="grid" id="mTracks"></div></div>
@@ -158,7 +163,7 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script>window.ERIKA_GAME = 'kart';   // Erika Karts needs a karts code</script>
+<script>window.ERIKA_GAME = 'kart';   // Apex Karts needs a karts code</script>
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -187,6 +192,56 @@ const TRACKS = {
   hairpins: { name: 'Neon Hairpins', blurb: 'The tightest track of all, at night: hairpin after hairpin', R: 130, sx: 1.2, h: [[3, .15, .2], [5, .09, 1.7], [7, .05, .9], [9, .025, .3]], sky: 'night', seed: 71 },
 };
 const TRACK_ORDER = Object.keys(TRACKS);
+// boost pads, jumps, bounce pads and the wall ride: on every track (each gets what fits)
+const STUNT_TRACKS = Object.keys(TRACKS);   // every track (Fernando's choice, 2026-11-30)
+const PAD_LEN = 6, PAD_W = 3.4, BOOST_T = 1.3, BOOST_ACC = 7, BOOST_TOP = 7, JUMP_LEN = 5, JUMP_H = .65, JUMP_VY = 3.8;
+const TRICK_T = .42, HOP_VY = 3.4, HOP_LEN = 3, MEGA_LEN = 9, MEGA_H = 1.6, MEGA_VY = 6, GAP0 = 3, GAP1 = 13, BANK_IN = 11 / 2 + 1.1, BANK_OUT = 11 / 2 + 7 - .3, BANK_A = .5;   // tricks, bounce pads, the mega jump and its water gap, the wall ride (bank angle in radians)
+// put the pads just after corners (where you want speed) and the jumps on the long straights, away from the start grid
+function placeStunts(P, N) {
+  const pads = [], jumps = [], hops = [], grid = (i, far) => i > N - 30 || i < (far ? 30 : 12), K = (i) => Math.abs(P[(i + N) % N].k);
+  let bank = null;
+  // the mega jump: the longest really straight bit, with a pool of water to fly over and a long landing
+  for (const [room, flat] of [[70, 300], [62, 220], [54, 160], [46, 120]]) { if (jumps.length) break;
+    for (let i = 30; i < N - 60 && !jumps.length; i += 2) { let ok = !grid(i, true) && !grid((i + room) % N, true); for (let k = -5; ok && k <= room; k++) ok = K(i + k) < 1 / flat;
+      if (ok) jumps.push({ i, len: MEGA_LEN, H: MEGA_H, vmax: MEGA_VY, mega: true }); } }
+  // a jump needs a really straight bit: a little run-up, the ramp, and about 50 m to land and settle before the next bend
+  for (const room of [36, 26]) { if (jumps.length > 1) break;   // look for a long landing first; a shorter one if the track has none
+    for (let i = 0; i < N && jumps.length < 2; i += 2) { let ok = !grid(i, true) && !grid((i + room) % N, true); for (let k = -5; ok && k <= room; k++) ok = K(i + k) < 1 / 250;
+      if (ok && jumps.every((j) => Math.abs(((i - j.i + N) % N) - N / 2) < N / 2 - 80)) jumps.push({ i, len: JUMP_LEN, H: JUMP_H, vmax: JUMP_VY }); } }
+  // a pad goes on the way out of a bend, with a good 80 m before the next tight one so the extra speed is fun and not a crash
+  const gap = (i, list, n) => list.every((q) => Math.abs(((i - q.i + N) % N) - N / 2) < N / 2 - n);
+  const sides = [-2.6, 2.6, 0, -2.6, 2.6];
+  for (const [bendR, nextR] of [[60, 100], [110, 140], [200, 220]]) {   // the fast tracks have gentler bends: look again with gentler numbers
+    for (let i = 0; i < N && pads.length < 3; i++) { if (grid(i) || K(i) > 1 / 130 || K(i + 3) > 1 / 130) continue; let bend = false; for (let k = 2; k <= 25 && !bend; k++) bend = K(i - k) > 1 / bendR; if (!bend) continue;
+      let clear = true; for (let k = 0; k <= 40 && clear; k++) clear = K(i + k) < 1 / nextR;
+      if (clear && gap(i, pads, 50) && gap(i, jumps, 35) && jumps.every((j) => ((j.i - i + N) % N) > 20)) pads.push({ i, o: sides[pads.length], len: PAD_LEN, w: PAD_W }); }
+    if (pads.length >= 3) break;
+  }
+  // bounce pads: a little hop, where there is room to land before a tight bend
+  const busy = (i) => !gap(i, pads, 25) || !gap(i, jumps, 40) || jumps.some((j) => { const d = (j.i - i + N) % N; return d < 25 || d > N - (j.mega ? 50 : 30); });
+  for (let i = 0; i < N && hops.length < 2; i += 3) { if (grid(i) || busy(i) || !gap(i, hops, 80)) continue; let ok = true; for (let k = -3; ok && k <= 22; k++) ok = K(i + k) < 1 / 140; if (ok) hops.push({ i, o: 0, len: HOP_LEN, w: W - 1 }); }
+  // the wall ride: a banked wall around the outside of the longest tight bend
+  let best = 0;
+  for (const [r0, r1] of [[90, 110], [150, 180]]) { if (bank) break;
+  for (let i = 0; i < N; i++) { if (K(i) < 1 / r0 || K(i - 1) >= 1 / r0) continue; let n = 0; const sg = Math.sign(P[i].k); while (n < 80 && K(i + n) >= 1 / r1 && Math.sign(P[(i + n) % N].k) === sg) n++;
+    if (n > best && n >= 14 && !grid(i) && !grid((i + n) % N) && jumps.every((j) => { const d = (i - j.i + N) % N; return d > 60 && d < N - n - 8; })) { best = n; bank = { a: (i - 6 + N) % N, n: n + 12, side: -sg }; } } }
+  return { pads, jumps, hops, bank };
+}
+// where a kart is along a pad or a ramp that starts at sample i: metres past its start (negative before it)
+const relAlong = (Tk, k, i) => { const p = Tk.P[k.idx]; let r = ((k.idx - i + Tk.N) % Tk.N) * DS + (k.x - p.x) * Math.cos(p.h) + (k.z - p.z) * Math.sin(p.h); if (r > Tk.L / 2) r -= Tk.L; return r; };
+// the height of the ground under a kart: 0, or up a ramp (only when going the right way)
+// how much of the banked wall is under a kart: 0 off it, rising to 1 a little way in (so the bank starts and ends smoothly)
+function bankAt(Tk, k) {
+  const B = Tk.bank; if (!B || Math.sign(k.d) !== B.side || Math.abs(k.d) < BANK_IN) return 0;
+  const n = (k.idx - B.a + Tk.N) % Tk.N; if (n >= B.n) return 0; return Math.min(1, n / 6, (B.n - n) / 6);
+}
+function stuntGround(Tk, k) {
+  k.bank = bankAt(Tk, k); k.ramp = null;
+  if (k.bank) return k.bank * (Math.min(Math.abs(k.d), BANK_OUT) - BANK_IN) * Math.tan(BANK_A);
+  if (!Tk.jumps.length || Math.abs(k.d) > HW + .2 || Math.cos(wrapA(k.h - Tk.P[k.idx].h)) < .3) return 0;
+  for (const j of Tk.jumps) { const r = relAlong(Tk, k, j.i); if (r >= 0 && r <= j.len) { k.ramp = j; return j.H * r / j.len; } }
+  return 0;
+}
 const W = 11, HW = W / 2, GRASS = 7, DS = 2;   // track width, grass run-off before the tyre wall, sample spacing (m)
 const SKIES = {
   day: { sky: [0x7fb3e6, 0xdcecf7], fog: 0xcfe3f0, ground: 0x4f9a3a, ground2: 0x5fae45, sun: 1.0, amb: .55, near: 160, far: 900 },
@@ -216,7 +271,8 @@ function buildTrackData(key) {
   const Q = P.slice(best).concat(P.slice(0, best));
   Q.forEach((p, i) => { const a = Q[(i - 2 + N) % N], b = Q[(i + 2) % N]; p.h = Math.atan2(b.z - a.z, b.x - a.x); p.rx = -Math.sin(p.h); p.rz = Math.cos(p.h); });
   Q.forEach((p, i) => { p.k = wrapA(Q[(i + 4) % N].h - Q[(i - 4 + N) % N].h) / (8 * DS); });
-  return { key, t, P: Q, N, L: N * DS, pads: [] };
+  const S = STUNT_TRACKS.includes(key) ? placeStunts(Q, N) : { pads: [], jumps: [], hops: [], bank: null };
+  return { key, t, P: Q, N, L: N * DS, pads: S.pads, jumps: S.jumps, hops: S.hops, bank: S.bank };
 }
 const locate = (T, x, z, hint) => {
   const P = T.P, N = T.N; let best = 0, bd = 1e18;
@@ -291,16 +347,73 @@ function buildWorld(T) {
   // start line (chequered)
   const chk = canvasTex(64, 16, (x, w, h) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f2'; x.fillRect(i * 4, j * 4, 4, 4); } });
   const sl = new THREE.Mesh(new THREE.PlaneGeometry(W, 2.2), new THREE.MeshLambertMaterial({ map: chk })); sl.rotation.x = -Math.PI / 2; sl.rotation.z = -P[0].h - Math.PI / 2; sl.position.set(P[0].x, .05, P[0].z); g.add(sl);
+  // boost pads (glowing arrows that scroll forwards) and jumps (a striped ramp across the track)
+  const steel0 = new THREE.MeshLambertMaterial({ color: 0x2b3038 }); R3.water = null;
+  R3.padTex = null;
+  if (T.pads.length) {
+    const padT = canvasTex(64, 128, (x, w, h) => { x.fillStyle = '#ff5a1f'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffe14a';
+      for (let n = 0; n < 2; n++) { const y0 = n * 64; x.beginPath(); x.moveTo(6, y0 + 50); x.lineTo(32, y0 + 14); x.lineTo(58, y0 + 50); x.lineTo(46, y0 + 50); x.lineTo(32, y0 + 30); x.lineTo(18, y0 + 50); x.closePath(); x.fill(); }
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, 4, h); x.fillRect(w - 4, 0, 4, h); }, [1, 1]);
+    padT.wrapT = THREE.RepeatWrapping; R3.padTex = padT;
+    const padM = new THREE.MeshBasicMaterial({ map: padT, toneMapped: false, transparent: true, opacity: .92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    for (const q of T.pads) { const pos = [], uv = [], idx = [], steps = Math.round(q.len / DS);
+      for (let n = 0; n <= steps; n++) { const pp = P[(q.i + n) % N]; for (const [o, uu] of [[q.o - q.w / 2, 0], [q.o + q.w / 2, 1]]) { pos.push(pp.x + pp.rx * o, .07, pp.z + pp.rz * o); uv.push(uu, n * DS / 3); } }
+      for (let n = 0; n < steps; n++) { const a = n * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+      const m = new THREE.Mesh(geo, padM); m.material.side = THREE.DoubleSide; g.add(m); }
+  }
+  if (T.jumps.length) {
+    const topT = canvasTex(128, 256, (x, w, h) => { x.fillStyle = '#20252c'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd400';
+      for (let n = 0; n < 4; n++) { const y0 = n * 64; x.beginPath(); x.moveTo(10, y0 + 48); x.lineTo(64, y0 + 12); x.lineTo(118, y0 + 48); x.lineTo(100, y0 + 52); x.lineTo(64, y0 + 30); x.lineTo(28, y0 + 52); x.closePath(); x.fill(); }
+      x.fillStyle = '#ffd400'; x.fillRect(0, 0, w, 8); }, [1, 1]);
+    const sideT = canvasTex(128, 32, (x, w, h) => { for (let n = -1; n < 9; n++) { x.fillStyle = n % 2 ? '#ffd400' : '#10161c'; x.beginPath(); x.moveTo(n * 16, h); x.lineTo(n * 16 + 16, h); x.lineTo(n * 16 + 32, 0); x.lineTo(n * 16 + 16, 0); x.closePath(); x.fill(); } }, [1, 1]);
+    const topM = new THREE.MeshLambertMaterial({ map: topT }), sideM = new THREE.MeshLambertMaterial({ map: sideT, side: THREE.DoubleSide });
+    for (const j of T.jumps) { const pp = P[j.i], grp = new THREE.Group(); grp.position.set(pp.x, 0, pp.z); grp.rotation.y = -pp.h; g.add(grp);
+      const sl = Math.hypot(j.len, j.H), wd = W + .4, top = new THREE.Mesh(new THREE.PlaneGeometry(wd, sl), topM);
+      // the arrows on the ramp point up the slope: the texture's top edge is the lip
+      top.geometry.rotateZ(-Math.PI / 2); top.geometry.rotateX(-Math.PI / 2); top.rotation.z = Math.atan2(j.H, j.len); top.position.set(j.len / 2, j.H / 2, 0); top.castShadow = top.receiveShadow = true; grp.add(top);
+      const tri = new THREE.Shape(); tri.moveTo(0, 0); tri.lineTo(j.len, 0); tri.lineTo(j.len, j.H); tri.closePath();
+      const tg = new THREE.ShapeGeometry(tri), uvA = tg.attributes.uv; for (let n = 0; n < uvA.count; n++) uvA.setXY(n, tg.attributes.position.getX(n) / j.len, tg.attributes.position.getY(n) / j.H);
+      for (const sd of [-1, 1]) { const sm = new THREE.Mesh(tg, sideM); sm.position.z = sd * wd / 2; grp.add(sm); }
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(wd, j.H), sideM); back.rotation.y = Math.PI / 2; back.position.set(j.len, j.H / 2, 0); grp.add(back);
+      for (const sd of [-1, 1]) { const flag = new THREE.Mesh(new THREE.ConeGeometry(.35, 1.1, 8), new THREE.MeshBasicMaterial({ color: j.mega ? 0xff3df0 : 0xffd400, toneMapped: false })); flag.position.set(j.len, j.H + .55, sd * (wd / 2 + .3)); grp.add(flag); }
+      if (j.mega) {   // the mega jump: a pool of water across the track to fly over, a sign over the ramp, and a landing ramp down from the far side
+        const water = new THREE.Mesh(new THREE.PlaneGeometry(GAP1 - GAP0, W + 2.4 * 2), new THREE.MeshLambertMaterial({ color: S.night ? 0x0d3a66 : 0x0e5aa6, emissive: S.night ? 0x061a30 : 0x041a33 }));
+        water.rotation.x = -Math.PI / 2; water.position.set(j.len + (GAP0 + GAP1) / 2, .06, 0); grp.add(water); R3.water = water;
+        for (const sd of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.35, 5, .35), steel0); post.position.set(-2, 2.5, sd * (wd / 2 + 1.2)); grp.add(post); }
+        const signT = canvasTex(512, 96, (x, w, h) => { x.fillStyle = '#10161c'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff3df0'; x.fillRect(0, h - 8, w, 8); x.font = '800 60px "Saira Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#ffd400'; x.fillText('MEGA JUMP', w / 2, 44); });
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(wd + 2.4, 1.5), new THREE.MeshBasicMaterial({ map: signT, side: THREE.DoubleSide, toneMapped: false })); sign.rotation.y = Math.PI / 2; sign.position.set(-2, 4.6, 0); sign.rotation.y = -Math.PI / 2; grp.add(sign);
+      }
+    }
+  }
+  if (T.hops.length) {   // bounce pads: green with white rings
+    const hopT = canvasTex(128, 64, (x, w, h) => { x.fillStyle = '#19c95a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#eaffef'; x.lineWidth = 6; for (let n = 0; n < 4; n++) { x.beginPath(); x.arc(16 + n * 32, 32, 11, 0, 7); x.stroke(); } x.fillStyle = '#0a6b2c'; x.fillRect(0, 0, w, 5); x.fillRect(0, h - 5, w, 5); }, [1, 1]);
+    const hopM = new THREE.MeshBasicMaterial({ map: hopT, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    for (const q of T.hops) { const pp = P[q.i], m = new THREE.Mesh(new THREE.BoxGeometry(q.len, .12, q.w), hopM); m.position.set(pp.x + Math.cos(pp.h) * q.len / 2 + pp.rx * q.o, .06, pp.z + Math.sin(pp.h) * q.len / 2 + pp.rz * q.o); m.rotation.y = -pp.h; g.add(m); }
+  }
+  if (T.bank) {   // the wall ride: a banked wall around the outside of a bend, striped, with a rail along the top
+    const B = T.bank, pos = [], uv = [], idx = [], rail = [], ta = Math.tan(BANK_A);
+    for (let n = 0; n <= B.n; n++) { const pp = P[(B.a + n) % N], f = Math.min(1, n / 6, (B.n - n) / 6);
+      for (const [o, u] of [[BANK_IN, 0], [BANK_OUT, 1]]) { pos.push(pp.x + pp.rx * o * B.side, f * (o - BANK_IN) * ta + .04, pp.z + pp.rz * o * B.side); uv.push(u, n * DS / 4); }
+      rail.push(new THREE.Vector3(pp.x + pp.rx * (BANK_OUT + .1) * B.side, f * (BANK_OUT - BANK_IN) * ta + .7, pp.z + pp.rz * (BANK_OUT + .1) * B.side)); }
+    for (let n = 0; n < B.n; n++) { const a = n * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const bankT = canvasTex(128, 128, (x, w, h) => { x.fillStyle = S.night ? '#2a2f3a' : '#c9ccd2'; x.fillRect(0, 0, w, h); for (let n = 0; n < 4; n++) { x.fillStyle = n % 2 ? (S.night ? '#2be8ff' : '#2a7bd8') : (S.night ? '#ff3df0' : '#ff6b3d'); x.fillRect(0, n * 32, 14, 32); x.fillRect(w - 14, n * 32, 14, 32); }
+      x.fillStyle = 'rgba(0,0,0,.08)'; for (let n = 0; n < 8; n++) x.fillRect(20, n * 16, w - 40, 2); }, [1, 1]);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const bm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: bankT, side: THREE.DoubleSide })); bm.receiveShadow = true; g.add(bm);
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), B.n * 2, .09, 6, false), new THREE.MeshLambertMaterial({ color: S.night ? 0xff3df0 : 0xd8262e, emissive: S.night ? 0x551050 : 0 })));
+  }
   // tyre walls: stacks of tyres in alternating colours, instanced
   const tyreG = new THREE.CylinderGeometry(.42, .42, .9, 10), wallPts = [];
-  for (let i = 0; i < N; i += 2) for (const sd of [-1, 1]) { const p = P[i], o = sd * (HW + GRASS + .5); wallPts.push([p.x + p.rx * o, p.z + p.rz * o, Math.floor(i / 2) % 4 < 2]); }
+  const onBank = (i, sd) => T.bank && sd === T.bank.side && (i - T.bank.a + N) % N < T.bank.n;
+  for (let i = 0; i < N; i += 2) for (const sd of [-1, 1]) { if (onBank(i, sd)) continue; const p = P[i], o = sd * (HW + GRASS + .5); wallPts.push([p.x + p.rx * o, p.z + p.rz * o, Math.floor(i / 2) % 4 < 2]); }
   const tyres = new THREE.InstancedMesh(tyreG, new THREE.MeshLambertMaterial({ color: 0xffffff }), wallPts.length), mtx = new THREE.Matrix4(), cA = new THREE.Color(S.night ? 0x2be8ff : 0xd8262e), cB = new THREE.Color(S.night ? 0xff3df0 : 0xf4f4f2);
   wallPts.forEach(([x, z, a], n) => { mtx.makeTranslation(x, .45, z); tyres.setMatrixAt(n, mtx); tyres.setColorAt(n, a ? cA : cB); }); tyres.castShadow = true; g.add(tyres);
   // start gantry with the lights, a grandstand and the pits wall
   const p0 = P[0], gant = new THREE.Group(); gant.position.set(p0.x, 0, p0.z); gant.rotation.y = -p0.h; g.add(gant);
-  const steel = new THREE.MeshLambertMaterial({ color: 0x2b3038 });
+  const steel = steel0;
   for (const sd of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.5, 7, .5), steel); post.position.set(0, 3.5, sd * (HW + 1.6)); post.castShadow = true; gant.add(post); }
-  const banT = canvasTex(512, 64, (x, w, h) => { x.fillStyle = '#10161c'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff6b3d'; x.fillRect(0, h - 6, w, 6); x.font = '700 44px "Saira Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f4f4f2'; x.fillText('ERIKA KARTS', w / 2, 30); });
+  const banT = canvasTex(512, 64, (x, w, h) => { x.fillStyle = '#10161c'; x.fillRect(0, 0, w, h); x.fillStyle = '#ff6b3d'; x.fillRect(0, h - 6, w, 6); x.font = '700 44px "Saira Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f4f4f2'; x.fillText('APEX KARTS', w / 2, 30); });
   for (const fx of [-.3, .3]) { const ban = new THREE.Mesh(new THREE.PlaneGeometry(W + 3.2, 1.6), new THREE.MeshLambertMaterial({ map: banT })); ban.position.set(fx, 6.4, 0); ban.rotation.y = fx < 0 ? -Math.PI / 2 : Math.PI / 2; gant.add(ban); }   // one banner facing each way, both readable
   R3.lights = []; for (let k = 0; k < 5; k++) { const lm = new THREE.MeshBasicMaterial({ color: 0x331010, toneMapped: false }), l = new THREE.Mesh(new THREE.SphereGeometry(.32, 12, 8), lm); l.position.set(-.45, 5.2, (k - 2) * .9); gant.add(l); R3.lights.push(lm); }
   const stand = new THREE.Group(); stand.position.set(p0.x + p0.rx * -(HW + GRASS + 10) + Math.cos(p0.h) * 30, 0, p0.z + p0.rz * -(HW + GRASS + 10) + Math.sin(p0.h) * 30); stand.rotation.y = -p0.h; g.add(stand);
@@ -371,7 +484,7 @@ function stepParts(dt) {
 // m: kart + driver (kg), P: power at the rear axle (W), top: top speed (m/s, the gearing's limit; drag is set to match), mu: tyre grip,
 // frontBrakes: brakes on all four wheels (else the rear axle only, like most karts), gears: 0 = direct drive (centrifugal clutch),
 // cla: downforce (lift coefficient x area, superkart wings), eng: sound (2 = two-stroke, 4 = four-stroke, e = electric), rev: rpm range.
-// price in credits and the licence rank needed to buy one; fun: no prizes (the Erika Gold kart)
+// price in credits and the licence rank needed to buy one; fun: no prizes (the Apex Gold kart)
 const KARTS = {
   bambino: { name: 'Bambino 60', cls: 'Bambino', m: 72, P: 1.9e3, top: 14, mu: 1.0, frontBrakes: false, gears: 0, eng: 2, rev: [3000, 11000], price: 800, rank: 0, sc: .78, col: ['#ff8ad8', '#10161c'], blurb: 'The kart for 6 to 8 year olds: a 60 cc engine with a restrictor, 3 hp, 50 km/h' },
   rental: { name: 'Rental 270', cls: 'Hire kart', m: 205, P: 6.4e3, top: 18.5, mu: 1.0, frontBrakes: false, gears: 0, eng: 4, rev: [1800, 3800], price: 0, rank: 0, col: ['#ffd400', '#10161c'], blurb: 'A 9 hp four-stroke hire kart on hard tyres: heavy, slow and forgiving. Everyone starts here' },
@@ -395,7 +508,7 @@ const KARTS = {
   super175: { name: 'Super Shifter 175', cls: 'KZ', m: 185, P: 42e3, top: 44, mu: 1.6, frontBrakes: true, gears: 6, eng: 2, rev: [8000, 13500], price: 30000, rank: 4, col: ['#3d5afe', '#f4f4f2'], blurb: 'A 175 cc six-speed gearbox kart: 56 hp, the most powerful kart without bodywork' },
   superkart2: { name: 'Superkart Div 2', cls: 'Superkart', m: 200, P: 40e3, top: 50, mu: 1.55, frontBrakes: true, gears: 6, cla: .5, eng: 2, rev: [7000, 12500], price: 26000, rank: 4, col: ['#ff6b3d', '#10161c'], blurb: 'A single-cylinder 250 cc superkart: 55 hp, full bodywork and 180 km/h' },
   superkart: { name: 'Superkart 250', cls: 'Superkart', m: 215, P: 66e3, top: 62, mu: 1.6, frontBrakes: true, gears: 6, cla: .9, eng: 2, rev: [8000, 13500], price: 40000, rank: 5, col: ['#1d4fd6', '#f4f4f2'], blurb: 'A 250 cc twin with full bodywork and a wing: 90 hp and 225 km/h' },
-  erika: { name: 'Erika Gold', cls: 'Erika', m: 165, P: 44e3, top: 45, mu: 1.62, frontBrakes: true, gears: 6, eng: 2, rev: [8000, 15500], price: 0, rank: 0, fun: true, music: true, col: ['#d4af37', '#10161c'], blurb: 'The gold kart: 60 hp, all the grip, and it plays the Erika song. Races in it pay no prizes' },
+  erika: { name: 'Apex Gold', cls: 'Apex', m: 165, P: 44e3, top: 45, mu: 1.62, frontBrakes: true, gears: 6, eng: 2, rev: [8000, 15500], price: 0, rank: 0, fun: true, music: true, col: ['#d4af37', '#10161c'], blurb: 'The gold kart: 60 hp, all the grip, and it plays the theme song. Races in it pay no prizes' },
 };
 const KART_ORDER = Object.keys(KARTS);
 const RIVALS = ['Marlow', 'Ostrova', 'Tanaka', 'Delacroix', 'Okonkwo', 'Varga', 'Lindqvist', 'Moreau', 'Santoro', 'Kowalski', 'Ito'];
@@ -429,6 +542,11 @@ const Snd = {
     this.lp.frequency.setTargetAtTime((T.eng === 4 ? 350 : 700) + thr * (T.eng === 4 ? 900 : 2600), t, .06);
     this.eg.gain.setTargetAtTime(live ? (T.eng === 'e' ? .03 + .03 * thr : .05 + .07 * thr) : 0, t, .06); this.dg.gain.setTargetAtTime(live ? Math.min(.09, slip * .12) : 0, t, .05); },
   beep(f, d) { if (!this.ac || !this.on) return; const a = this.ac, o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.3, a.currentTime + .01); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + d); o.connect(g); g.connect(this.master); o.start(); o.stop(a.currentTime + d + .05); },
+  whoosh() { if (!this.ac || !this.on) return; const a = this.ac, t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.ns.buffer; f.type = 'bandpass'; f.Q.value = 1.4;
+    f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(3200, t + .45); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.4, t + .04); g.gain.exponentialRampToValueAtTime(.0001, t + .7);
+    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * .5); s.stop(t + .75); this.beep(660, .12); setTimeout(() => this.beep(990, .14), 90); },   // boost pad
+  thud(v) { if (!this.ac || !this.on) return; const a = this.ac, t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.ns.buffer; f.type = 'lowpass'; f.frequency.value = 240;
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.min(.9, .15 + v * .1), t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .3); s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random() * .5); s.stop(t + .35); },   // landing after a jump
   toggle() { this.on = !this.on; store.set('sound', this.on); if (this.master) this.master.gain.value = this.on ? .5 : 0; },
 };
 const Song = {
@@ -445,13 +563,13 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && Son
 
 // ------------------------------------------------------------------ input: keyboard, gamepad, touch
 const Input = {
-  k: {}, touch: { L: 0, R: 0, B: 0, G: 0 }, prev: {}, pressed: {},
+  k: {}, touch: { L: 0, R: 0, B: 0, G: 0, T: 0 }, prev: {}, pressed: {},
   init() {
     window.addEventListener('keydown', (e) => { if (e.target && e.target.matches && e.target.matches('input, textarea')) return; this.k[e.code] = true; this.pressed[e.code] = true;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code) && Game.mode !== 'menu') e.preventDefault(); });
     window.addEventListener('keyup', (e) => { this.k[e.code] = false; });
     window.addEventListener('blur', () => { this.k = {}; });
-    for (const [id, key] of [['tL', 'L'], ['tR', 'R'], ['tB', 'B'], ['tG', 'G']]) {
+    for (const [id, key] of [['tL', 'L'], ['tR', 'R'], ['tB', 'B'], ['tG', 'G'], ['tT', 'T']]) {
       const el = $(id), on = (v) => (e) => { e.preventDefault(); this.touch[key] = v; el.classList.toggle('on', !!v); };
       el.addEventListener('pointerdown', on(1)); el.addEventListener('pointerup', on(0)); el.addEventListener('pointercancel', on(0)); el.addEventListener('pointerleave', on(0));
     }
@@ -462,9 +580,9 @@ const Input = {
     for (const g of gps) { if (!g || !g.connected) continue; const ax = g.axes[0] || 0, bt = (i) => g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5), val = (i) => g.buttons[i] ? g.buttons[i].value : 0;
       if (Math.abs(ax) > .12) { steer = Math.sign(ax) * (Math.abs(ax) - .12) / .88; analog = true; } if (val(7) > .05) thr = Math.max(thr, val(7)); if (val(6) > .05) brk = Math.max(brk, val(6));
       if (bt(9) && !this.prev.p) pause = true; this.prev.p = bt(9); if (bt(3) && !this.prev.c) cam = true; this.prev.c = bt(3);
-      if (bt(5) && !this.prev.u) this.pressed.KeyE = true; this.prev.u = bt(5); if (bt(4) && !this.prev.d) this.pressed.KeyQ = true; this.prev.d = bt(4); break; }
-    if (this.pressed.Escape || this.pressed.KeyP) pause = true; if (this.pressed.KeyC) cam = true; const mute = !!this.pressed.KeyM, restart = !!this.pressed.KeyR, up = !!(this.pressed.KeyE || this.pressed.ShiftRight), down = !!(this.pressed.KeyQ || this.pressed.ControlRight); this.pressed = {};
-    return { steer: clamp(steer, -1, 1), thr, brk, analog, pause, cam, mute, restart, up, down };
+      if (bt(2) && !this.prev.x) this.pressed.KeyT = true; this.prev.x = bt(2); if (bt(5) && !this.prev.u) this.pressed.KeyE = true; this.prev.u = bt(5); if (bt(4) && !this.prev.d) this.pressed.KeyQ = true; this.prev.d = bt(4); break; }
+    if (this.pressed.Escape || this.pressed.KeyP) pause = true; if (this.pressed.KeyC) cam = true; const mute = !!this.pressed.KeyM, restart = !!this.pressed.KeyR, up = !!(this.pressed.KeyE || this.pressed.ShiftRight), down = !!(this.pressed.KeyQ || this.pressed.ControlRight), trick = !!(this.pressed.KeyT || this.pressed.KeyF || (t.T && !this.prev.t)); this.prev.t = t.T; this.pressed = {};
+    return { steer: clamp(steer, -1, 1), thr, brk, analog, pause, cam, mute, restart, up, down, trick };
   },
 };
 
@@ -472,10 +590,10 @@ const Input = {
 // its load times mu, and the rear axle shares its grip between driving or braking and cornering (a kart has no differential and most brake
 // the rear wheels only, so a hard stop in a turn swaps the ends). Slip angles give the lateral forces, saturating smoothly, so a kart slides
 // when you ask too much and catches when you ease off.
-function newKart(id, ai, name, up) { const T = spec(id, up); return { id, T, ai, name, x: 0, z: 0, h: 0, u: 0, v: 0, r: 0, delta: 0, ax: 0, gear: 1, rpm: 0, idx: 0, d: 0, lap: 0, half: true, prog: 0, done: null, laps: [], lapStart: 0, skill: 1, lane: 0, laneBase: 0, mesh: null, slip: 0, wall: 0 }; }
+function newKart(id, ai, name, up) { const T = spec(id, up); return { id, T, ai, name, x: 0, z: 0, h: 0, u: 0, v: 0, r: 0, delta: 0, ax: 0, gear: 1, rpm: 0, idx: 0, d: 0, lap: 0, half: true, prog: 0, done: null, laps: [], lapStart: 0, skill: 1, lane: 0, laneBase: 0, mesh: null, slip: 0, wall: 0, y: 0, vy: 0, air: false, boost: 0 }; }
 function stepKart(k, inp, dt, Tk) {
   const T = k.T, Lc = locate(Tk, k.x, k.z, k.idx); k.idx = Lc.i; k.d = Lc.d;
-  const off = Math.abs(k.d) > HW + .25, mu = T.mu * (off ? .62 : 1), m = T.m;
+  const air = k.air, bk = k.bank || 0, off = Math.abs(k.d) > HW + .25 && !air && !bk, mu = air ? 0 : T.mu * (off ? .62 : 1) * (1 + .5 * bk), m = T.m;   // on the banked wall the slope holds you in: more grip   // in the air the tyres have nothing to grip
   // steering: full lock (about 20 degrees) when slow; with keys or touch the lock tapers with speed like a careful driver's hands
   const u = k.u, au = Math.abs(u), sf = inp.analog ? 1 / (1 + au / 34) : 1 / (1 + au / 19), dT = inp.steer * .36 * sf;
   k.delta += clamp(dT - k.delta, -2.4 * dt, 2.4 * dt);
@@ -490,22 +608,38 @@ function stepKart(k, inp, dt, Tk) {
   if (inp.thr > 0 && u < -.5) drive = mu * Fzr * .7;   // throttle while rolling back: stop first
   let bF = 0, bR = 0;
   if (inp.brk > 0) { if (u > .4) { if (T.frontBrakes) { const tot = inp.brk * mu * (Fzf + Fzr) * .95; bR = Math.min(tot * .35, mu * Fzr * .85); bF = Math.min(tot - bR, mu * Fzf * .95); } else bR = inp.brk * mu * Fzr * .9; }
-    else if (u > -2.5 && inp.thr === 0) drive = -m * 1.6 * inp.brk;   // held on the brake when stopped: roll back slowly (to get off a wall)
+    else if (!air && u > -2.5 && inp.thr === 0) drive = -m * 1.6 * inp.brk;   // held on the brake when stopped: roll back slowly (to get off a wall)
   }
   const Fxr = drive - bR * Math.sign(u || 1), Fxf = -bF * Math.sign(u || 1);
   // lateral: slip angles from the body's velocity at each axle (clamped speed keeps it sane when nearly stopped)
   const uu = Math.max(au, 1.6) * (u < 0 ? -1 : 1), af = Math.atan2(k.v + AX * k.r, uu) - k.delta, ar = Math.atan2(k.v - BX * k.r, uu);
   const capF = Math.sqrt(Math.max(0, (mu * Fzf) ** 2 - (.6 * Fxf) ** 2)), capR = Math.sqrt(Math.max(0, (1.25 * mu * Fzr) ** 2 - (.6 * Fxr) ** 2));   // a friction ellipse: driving or braking costs some cornering grip
   const Fyf = -capF * Math.tanh(22 * Fzf * af / Math.max(20, capF)), Fyr = -capR * Math.tanh(30 * Fzr * ar / Math.max(20, capR));   // the stiffer, grippier rear (a solid axle on wider tyres) keeps a kart stable: at the limit the front washes wide first
-  const drag = T.kd * (1 - .32 * (k.draft || 0)) * u * au +   // tucked in behind another kart the air is already moving: less drag
-    Math.sign(u) * (.016 * m * G0 + (off ? .1 * m * G0 : 0)) * Math.min(1, au / .3);
+  const drag = T.kd * (1 - .32 * (k.draft || 0)) * (k.boost > 0 ? .5 : 1) * u * au +   // tucked in behind another kart the air is already moving: less drag
+    Math.sign(u) * (air ? 0 : .016 * m * G0 + (off ? .1 * m * G0 : 0)) * Math.min(1, au / .3);
+  // boost pad: a strong push forwards for a moment, past the kart's normal top speed
+  let bst = 0; if (k.boost > 0) { k.boost -= dt; if (!air && u > 0 && u < T.top + BOOST_TOP && inp.thr > .2 && !(inp.brk > 0)) bst = BOOST_ACC; }   // lifting off or braking cancels the push
   const cd = Math.cos(k.delta), sd = Math.sin(k.delta);
-  const du = (Fxr + Fxf * cd - Fyf * sd - drag) / m + k.v * k.r, dv = (Fyf * cd + Fxf * sd + Fyr) / m - u * k.r, dr = (AX * (Fyf * cd + Fxf * sd) - BX * Fyr) / T.Iz - 5 * k.r * Math.min(1, au / 6);   // the solid rear axle scrubs and resists yaw
-  k.u += du * dt; k.v += dv * dt; k.r += dr * dt; k.ax = du - k.v * k.r; k.axS = (k.axS || 0) + (k.ax - (k.axS || 0)) * Math.min(1, dt * 10);   // the chassis takes a moment to pitch
+  const du = (Fxr + Fxf * cd - Fyf * sd - drag) / m + bst + k.v * k.r, dv = (Fyf * cd + Fxf * sd + Fyr) / m - u * k.r - (air || !bk ? 0 : bk * Tk.bank.side * G0 * Math.sin(BANK_A) * .6), dr = (AX * (Fyf * cd + Fxf * sd) - BX * Fyr) / T.Iz - 5 * k.r * Math.min(1, au / 6);   // the solid rear axle scrubs and resists yaw
+  if (air) { k.u -= drag / m * dt; k.r = lerp(k.r, inp.steer * .55, Math.min(1, dt * 6)); } else { k.u += du * dt; k.v += dv * dt; k.r += dr * dt; } k.ax = du - k.v * k.r; k.axS = (k.axS || 0) + (k.ax - (k.axS || 0)) * Math.min(1, dt * 10);   // in the air you can turn a little (arcade air control), and the kart keeps flying where it points   // the chassis takes a moment to pitch
   if (au < .6 && !(inp.thr > 0) && Math.abs(drive) < 1) { k.v *= Math.exp(-dt * 8); k.r *= Math.exp(-dt * 8); if (au < .15 && inp.brk > 0 && u >= 0) k.u = 0; }
   k.h = wrapA(k.h + k.r * dt);
   const ch = Math.cos(k.h), sh = Math.sin(k.h); k.x += (ch * k.u - sh * k.v) * dt; k.z += (sh * k.u + ch * k.v) * dt;
-  k.slip = Math.max(Math.abs(af), Math.abs(ar)) * Math.min(1, au / 8);   // for the tyre squeal and smoke
+  k.slip = air ? 0 : Math.max(Math.abs(af), Math.abs(ar)) * Math.min(1, au / 8);   // for the tyre squeal and smoke
+  // up and down: drive up a ramp, fly off the end, fall back down
+  { const L1 = locate(Tk, k.x, k.z, k.idx); k.idx = L1.i; k.d = L1.d; const gh = stuntGround(Tk, k), y0 = k.y;
+    if (k.air) { k.vy -= G0 * dt; k.y += k.vy * dt;
+      if (inp.trick && k.trick == null) k.trick = 0;   // a trick: a full barrel roll, only in the air
+      if (k.trick != null && k.trick < 1) k.trick = Math.min(1, k.trick + dt / TRICK_T);
+      if (k.y <= gh) { k.land = Math.max(k.land || 0, -k.vy); k.y = gh; k.vy = 0; k.air = false; k.mega = false;
+        if (k.trick != null) { if (k.trick >= 1) { k.trickLand = 1; if (!k.ai) k.boost = BOOST_T; } else { k.trickLand = -1; k.u *= .5; k.r += (Math.random() - .5) * 3; } k.trick = null; }   // land it straight: a free boost; land mid-roll: a big wobble
+        for (const j of Tk.jumps) if (j.mega && Math.abs(k.d) < HW + 1) { const r = relAlong(Tk, k, j.i) - j.len; if (r > GAP0 && r < GAP1) { k.splash = 1; k.u = Math.min(k.u, 5); k.v = 0; k.r = 0; } } } }   // short of the far bank: into the water
+    else if (gh >= y0 - .02 || (k.bank && y0 - gh < .4) || (!k.lastRamp && y0 - gh < .15)) { k.vy = clamp((gh - y0) / dt, -4, k.ramp ? k.ramp.vmax : 4); k.y = gh; }   // up a ramp the climb is capped so the fastest karts don't fly right past the landing
+    else { k.air = true; k.vy = Math.max(0, k.vy); k.y = y0 + k.vy * dt; k.noTrick = k.ai && Math.random() > .45; k.mega = !!(k.lastRamp && k.lastRamp.mega); if (k.mega && !k.ai) k.megaShow = true; }
+    if (k.ramp) k.lastRamp = k.ramp; else if (!k.air) k.lastRamp = null;
+    if (!k.air) for (const q of Tk.hops) { const r = relAlong(Tk, k, q.i); if (r >= 0 && r <= q.len && Math.abs(k.d - q.o) < q.w / 2 && k.u > 4) { k.air = true; k.vy = HOP_VY; k.y += .02; k.noTrick = k.ai && Math.random() > .45; k.hopHit = true; } }
+    if (!k.air && !(k.ai && T.top > 40)) for (const q of Tk.pads) {   // the very fastest computer karts can't handle the extra speed, so pads don't push them
+     const r = relAlong(Tk, k, q.i); if (r >= 0 && r <= q.len && Math.abs(k.d - q.o) < q.w / 2 + .3) { if (!(k.boost > .2)) k.boostHit = true; k.boost = BOOST_T; } } }
   // engine revs and gears (direct drive karts rev with road speed above the clutch's bite; shifters change up and down by themselves)
   const [r0, r1] = T.rev;
   if (T.gears > 1) { let g = k.gear; if (!k.manual) { if (au > gTop(g) * .97 && g < T.gears) g++; else if (g > 1 && au < gTop(g - 1) * .7) g--; } k.gear = g; k.rpm = clamp(au / gTop(g) * r1, r0, r1); }
@@ -518,7 +652,7 @@ function stepKart(k, inp, dt, Tk) {
 }
 function collide(a, b) {
   const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), R = a.T.cla || b.T.cla ? 1.6 : 1.35;
-  if (d < R && d > .001) { const ma = a.T.m, mb = b.T.m, push = (R - d), nx = dx / d, nz = dz / d; a.x += nx * push * mb / (ma + mb); a.z += nz * push * mb / (ma + mb); b.x -= nx * push * ma / (ma + mb); b.z -= nz * push * ma / (ma + mb);
+  if (d < R && d > .001 && Math.abs(a.y - b.y) < .7 && !a.bank && !b.bank) { const ma = a.T.m, mb = b.T.m, push = (R - d), nx = dx / d, nz = dz / d; a.x += nx * push * mb / (ma + mb); a.z += nz * push * mb / (ma + mb); b.x -= nx * push * ma / (ma + mb); b.z -= nz * push * ma / (ma + mb);
     const ua = a.u, ub = b.u; a.u = lerp(ua, ub, .2 * mb / (ma + mb)); b.u = lerp(ub, ua, .2 * ma / (ma + mb)); }
 }
 // the racing speed for a kart class at each point of a track: cornering on most of its grip, braking with the brakes it has
@@ -533,6 +667,7 @@ function profileFor(Tk, T) {
 function aiInput(k, Tk, others) {
   const P = Tk.P, N = Tk.N, T = k.T, u = Math.max(0, k.u), look = 4.5 + u * .5, ti = (k.idx + Math.round(look / DS)) % N, p = P[ti];
   let lane = k.laneBase;
+  if (Math.abs(P[k.idx].k) < 1 / 90) for (const q of Tk.pads) { const ah = ((q.i - k.idx + N) % N) * DS; if (ah > 4 && ah < 50) lane = q.o; }   // line up for a boost pad (not while still turning)
   for (const o of others) { if (o === k) continue; const ah = ((o.idx - k.idx + N) % N) * DS; if (ah > 0 && ah < 8 && Math.abs(o.d - k.lane) < 1.6) lane = o.d + (o.d > 0 ? -2.2 : 2.2); }
   k.lane += clamp(lane - k.lane, -2, 2) * .04; k.lane = clamp(k.lane, -HW + 1.1, HW - 1.1);
   const tx = p.x + p.rx * k.lane, tz = p.z + p.rz * k.lane, e = wrapA(Math.atan2(tz - k.z, tx - k.x) - k.h - Math.atan2(k.v, Math.max(u, 2))), kap = 2 * Math.sin(e) / look;   // aim the direction of travel (the kart slides a little), not the nose
@@ -540,7 +675,7 @@ function aiInput(k, Tk, others) {
   const prof = profileFor(Tk, T); let vt = 1e9; const dec = (T.frontBrakes ? .78 : .52) * T.mu * G0, bd = Math.min(140, u * u / (2 * dec) + 6);
   for (let s = 0; s < bd; s += DS * 2) vt = Math.min(vt, Math.sqrt(prof[(k.idx + Math.round(s / DS)) % N] ** 2 + 2 * dec * s));
   vt *= k.skill; const pk = P[k.idx].k; if (Math.abs(pk) > .004 && k.d * Math.sign(pk) < -HW + 2.2) vt *= .94;   // running out of road on the outside: ease off
-  return { steer, thr: u < vt ? clamp((vt - u) * .8, .3, 1) : u < vt * 1.025 ? .15 : 0, brk: u > vt * 1.05 ? clamp((u - vt) / 4, .2, 1) : 0, analog: true };
+  return { trick: k.air && k.trick == null && k.vy > 2.3 && !k.noTrick && !k.mega, steer, thr: u < vt ? clamp((vt - u) * .8, .3, 1) : u < vt * 1.025 ? .15 : 0, brk: u > vt * 1.05 && (vt < T.top * k.skill * .99 || !(k.boost > 0)) ? clamp((u - vt) / 4, .2, 1) : 0, analog: true };
 }
 
 // ------------------------------------------------------------------ 3D karts: a tube chassis on a floor tray, the front fairing with the number panel, side pods,
@@ -664,7 +799,7 @@ const EVENTS = [
   { id: 'super175', name: 'Super Shifter Showdown', rounds: ['canyon', 'alpine'], laps: 9, karts: ['super175'], rank: 4, purse: 6500, bonus: 12000, diff: 1.01 },
   { id: 'div2', name: 'Superkart Div 2 Trophy', rounds: ['canyon'], laps: 7, karts: ['superkart2'], rank: 4, purse: 6000, diff: 1.01 },
   { id: 'worlds', name: 'World Finals', rounds: ['lakeside', 'harbour', 'canyon', 'hairpins', 'oldtown'], laps: 10, karts: ['kz1', 'superkart'], rank: 5, purse: 7000, bonus: 30000, diff: 1.03 },
-  { id: 'erikagold', name: 'Erika Gold Cup', rounds: ['park', 'night'], laps: 5, karts: ['erika'], rank: 0, purse: 0, diff: 1.02, fun: true },
+  { id: 'erikagold', name: 'Apex Gold Cup', rounds: ['park', 'night'], laps: 5, karts: ['erika'], rank: 0, purse: 0, diff: 1.02, fun: true },
 ];
 const PAY = [1, .62, .44, .3, .2, .13, .08, .05], CPTS = [25, 18, 15, 12, 10, 8, 6, 4], LPTS = [40, 30, 24, 18, 14, 10, 7, 5];
 const Cr = {
@@ -750,7 +885,7 @@ const Game = {
     seg('mMode', 'modeR', (v) => v); seg('mLaps', 'laps', (v) => +v); seg('mDiff', 'diff', (v) => +v);
     $('mGo').textContent = c.modeR === 'trial' ? 'Time trial' : 'Race';
     const pay = quickPurse(c.kart, c.laps, c.diff);
-    $('mPay').innerHTML = c.modeR === 'trial' ? 'Time trials pay no credits: they are for setting records.' : KARTS[c.kart].fun ? 'The Erika Gold kart races for fun: no prize money.'
+    $('mPay').innerHTML = c.modeR === 'trial' ? 'Time trials pay no credits: they are for setting records.' : KARTS[c.kart].fun ? 'The Apex Gold kart races for fun: no prize money.'
       : 'A win pays <b style="color:#ffd36b">' + fmtN(pay) + ' credits</b> (harder rivals and more laps pay more). Career events pay much more and earn licence points.' + (c.modeR === 'trial' ? '' : ' <span style="color:#7cc4ff">Watch the sky: some races start in the rain. Rain races pay 20% more.</span>');
   },
   evKart(ev) { if (ev.karts.indexOf(this.cfg.kart) >= 0 && Cr.owned(this.cfg.kart)) return this.cfg.kart; return ev.karts.find((id) => Cr.owned(id)) || null; },
@@ -827,7 +962,7 @@ const Game = {
     }
     clearSkids(); if (this.cock) R3.world.remove(this.cock); this.cock = makeCockpit(this.player.T); this.cock.visible = false; R3.world.add(this.cock);
     this.tok++; this.clock = 0; this.countT = 3.6; this.mode = 'count'; this.cp = null; this.paused = false;
-    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touch').hidden = !this.touch; this.msg(run.wet ? 'It\'s raining!' : ev ? ev.name : '', (ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name) + (run.wet ? ' · slippery track, brake early · pays 20% more' : ''), 2.6);
+    $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('hud').hidden = false; $('touch').hidden = !this.touch; $('tT').hidden = !this.T.jumps.length && !this.T.hops.length; this.msg(run.wet ? 'It\'s raining!' : ev ? ev.name : '', (ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name) + (run.wet ? ' · slippery track, brake early · pays 20% more' : ''), 2.6);
     R3.lights.forEach((m) => m.color.setHex(0x331010));
     if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Karts: ' + KARTS[kid].name + (ev ? ' (' + ev.name + ')' : ''));
   },
@@ -836,12 +971,13 @@ const Game = {
   pause(on) { if (on && (this.mode === 'run' || this.mode === 'count')) { this.paused = true; $('pause').hidden = false; } else if (!on) { this.paused = false; $('pause').hidden = true; } },
   msg(t, sub, dur) { $('hMsg').innerHTML = t ? t + (sub ? '<small>' + sub + '</small>' : '') : ''; this.msgT = dur || 0; },
   frame(dt) {
-    const inp = this._testInp ? Object.assign({ steer: 0, thr: 0, brk: 0, analog: false, pause: false, cam: false, mute: false, restart: false }, this._testInp) : Input.read();   // _testInp: automated tests drive the kart
+    const inp = this._testInp ? Object.assign({ steer: 0, thr: 0, brk: 0, analog: false, pause: false, cam: false, mute: false, restart: false, trick: false }, this._testInp) : Input.read();   // _testInp: automated tests drive the kart
     if (inp.mute) Snd.toggle();
     if (inp.pause && this.mode !== 'menu' && $('res').hidden) this.pause(!this.paused);
     if (inp.cam) this.camMode = (this.camMode + 1) % 3;
     if (inp.restart && (this.mode === 'run' || this.mode === 'count') && !this.paused) this.start();
     const live = this.mode !== 'menu' && !this.paused, T = this.T, run = this.run;
+    if (this.player && this.player.mega && this.mode === 'run') dt *= .45;   // slow motion while you fly the mega jump
     // gearbox karts: Q / E (or the shoulder buttons) take over the gears from the automatic for the rest of the race
     const me0 = this.player; if (me0 && live && (inp.up || inp.down) && me0.T.gears > 1 && me0.done == null) { const MT = me0.T, gTop = (gg) => MT.top * (.42 + .58 * gg / MT.gears); me0.manual = true;
       if (inp.up && me0.gear < MT.gears) me0.gear++; else if (inp.down && me0.gear > 1) { if (Math.abs(me0.u) < gTop(me0.gear - 1) * 1.04) me0.gear--; else Snd.beep(200, .08); } }
@@ -901,7 +1037,7 @@ const Game = {
     $('rS').textContent = (ev ? ev.name + ' · ' : '') + TRACKS[run.track].name + (run.wet ? ' · rain' : '') + ' · ' + run.laps + ' laps · best lap ' + fmtT(best);
     $('rT').innerHTML = rows.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td><span class="sw" style="background:' + r.k.T.col[0] + '"></span>' + r.k.name + '</td><td>' + (r.k.done != null ? fmtT(r.t) : '+' + fmtT(r.t - rows[0].t)) + '</td></tr>').join('');
     if (earn) html += '+' + fmtN(earn) + ' credits'; if (pts) html += (html ? ' &middot; ' : '') + '+' + pts + ' licence points';
-    if (!html) html = run.trial ? 'Time trials pay no credits' : fun ? 'The Erika Gold kart races for fun' : 'No prize money this time';
+    if (!html) html = run.trial ? 'Time trials pay no credits' : fun ? 'The Apex Gold kart races for fun' : 'No prize money this time';
     if (champLine) html += '<small>' + champLine + '</small>';
     if (standing) html += '<small>' + standing.slice(0, 8).map((s, i) => (i + 1) + '. ' + (s[0] === 'You' ? '<b style="color:var(--accent)">You</b>' : s[0]) + ' ' + s[1]).join(' &nbsp; ') + '</small>';
     if (rk1.i > rk0) html += '<small style="color:#46d98a">New licence: ' + rk1.name + '! New events and karts are open.</small>';
@@ -924,12 +1060,21 @@ const Game = {
     }
     const me = this.player, live = (this.mode === 'run' || this.mode === 'done' || this.mode === 'count') && !this.paused;
     for (const k of this.karts) {
-      const m = k.mesh, ud = m.userData, au = Math.abs(k.u); m.position.set(k.x, 0, k.z); m.rotation.y = -k.h; m.visible = !(k === me && this.camMode === 2);
-      ud.body.rotation.x = clamp(-k.u * k.r * .006, -.06, .06); ud.body.rotation.z = clamp(-(k.ax || 0) * .004, -.03, .03);
+      const m = k.mesh, ud = m.userData, au = Math.abs(k.u); m.position.set(k.x, k.y, k.z); m.rotation.y = -k.h; m.visible = !(k === me && this.camMode === 2);
+      ud.body.rotation.x = clamp(-k.u * k.r * .006, -.06, .06) + (k.trick != null ? k.trick * Math.PI * 2 : 0) + (k.bank && T.bank ? -k.bank * BANK_A * T.bank.side : 0);   // a barrel roll in a trick; leaning with the banked wall k.pitch = lerp(k.pitch || 0, k.y > .01 ? Math.atan2(k.vy, Math.max(6, Math.abs(k.u))) * .9 : 0, Math.min(1, (dt || 0) * 9)); ud.body.rotation.z = clamp(-(k.ax || 0) * .004, -.03, .03) + k.pitch;   // nose up off the ramp, nose down coming in to land
       for (const w of ud.wheels) { if (w.front) w.w.rotation.y = -k.delta * 1.1; w.w.children.forEach((c) => { c.rotation.y += k.u * dt / .14; }); }
       if (!live || this.mode === 'count') continue;
       // tyre smoke when sliding, dust on the grass
       const f = [Math.cos(k.h), Math.sin(k.h)], s = [-f[1], f[0]];
+      if (k.boostHit) { k.boostHit = false; if (k === me) { Snd.whoosh(); this.msg('BOOST!', '', .7); } }
+      if (k.boost > 0) for (let n = 0; n < 3; n++) emit(k.x - f[0] * 1.05 + s[0] * (Math.random() - .5) * .5, k.y + .32, k.z - f[1] * 1.05 + s[1] * (Math.random() - .5) * .5, -f[0] * 6 + (Math.random() - .5), .6 + Math.random(), -f[1] * 6 + (Math.random() - .5), new THREE.Color(1, .45 + Math.random() * .4, .1), .35);   // boost flames
+      if (k.trickLand) { if (k === me) { if (k.trickLand > 0) { this.msg('Nice trick!', 'Free boost', 1.2); Snd.whoosh(); } else { this.msg('Bad landing!', 'Finish the spin before you land', 1.4); Snd.thud(8); } } k.trickLand = 0; }
+      if (k.splash) { k.splash = 0; for (let n = 0; n < 40; n++) emit(k.x + (Math.random() - .5) * 2, .3, k.z + (Math.random() - .5) * 2, (Math.random() - .5) * 5, 3 + Math.random() * 4, (Math.random() - .5) * 5, new THREE.Color(.6, .8, 1), .9); if (k === me) { this.msg('Splash!', 'Too slow for the mega jump', 1.6); Snd.thud(10); } }
+      if (k.hopHit) { k.hopHit = false; if (k === me) { Snd.beep(520, .08); setTimeout(() => Snd.beep(880, .12), 60); } }
+      if (k === me && k.air && !k.hinted && (this.trickHints || 0) < 3) { k.hinted = true; this.trickHints = (this.trickHints || 0) + 1; if (!this.msgT || this.msgT < .3) this.msg(this.touch ? 'Tap TRICK!' : 'Press T for a trick!', '', .8); }
+      if (!k.air) k.hinted = false;
+      if (k.megaShow) { k.megaShow = false; this.msg('MEGA JUMP!', '', 1); }
+      if (k.land) { if (k === me) Snd.thud(k.land); for (let n = 0; n < 14; n++) emit(k.x + (Math.random() - .5) * 1.6, .15, k.z + (Math.random() - .5) * 1.6, (Math.random() - .5) * 4, 1 + Math.random() * 2, (Math.random() - .5) * 4, new THREE.Color(.5, .5, .5), .6); if (k.land > 4) for (const sd of [-1, 1]) emit(k.x + s[0] * sd * .7, .1, k.z + s[1] * sd * .7, 0, 2, 0, new THREE.Color(1, .8, .3), .3); k.land = 0; }
       // rubber on the track where the rear tyres slide
       if (T.wet && au > 6 && Math.abs(k.d) < HW + .3 && Math.random() < Math.min(.8, au / 25)) for (const sd of [-1, 1]) emit(k.x - f[0] * .75 + s[0] * sd * .62, .2, k.z - f[1] * .75 + s[1] * sd * .62, -f[0] * au * .12 + (Math.random() - .5) * 1.6, 1.2 + Math.random() * 1.4, -f[1] * au * .12 + (Math.random() - .5) * 1.6, T.t.sky === 'night' ? new THREE.Color(.12, .13, .15) : new THREE.Color(.3, .33, .37), .55);   // spray off the back tyres
       if (!T.wet && k.slip > .13 && au > 5 && Math.abs(k.d) < HW) for (const sd of [-1, 1]) { const p = [k.x - f[0] * .58 + s[0] * sd * .64, k.z - f[1] * .58 + s[1] * sd * .64], key = sd < 0 ? 'skL' : 'skR', q = k[key];
@@ -938,17 +1083,17 @@ const Game = {
       if (k.slip > .12 && au > 6 && Math.random() < Math.min(.6, (k.slip - .12) * 8)) for (const sd of [-1, 1]) emit(k.x - f[0] * .6 + s[0] * sd * .62, .15, k.z - f[1] * .6 + s[1] * sd * .62, (Math.random() - .5) * 1.5, .8 + Math.random(), (Math.random() - .5) * 1.5, new THREE.Color(.22, .22, .23), .8);
       if (Math.abs(k.d) > HW + .3 && au > 5 && Math.random() < .5) emit(k.x - f[0] * .8, .2, k.z - f[1] * .8, (Math.random() - .5) * 2, 1.5, (Math.random() - .5) * 2, new THREE.Color(.45, .38, .25), .6);
     }
-    stepParts(dt); stepRain(live ? dt : 0, cam);
+    stepParts(dt); stepRain(live ? dt : 0, cam); if (R3.padTex && live) R3.padTex.offset.y = (R3.padTex.offset.y - dt * 1.6) % 1;
     // camera: chase (two distances, following the direction of travel when sliding) or the driver's eyes
     const f = [Math.cos(me.h), Math.sin(me.h)], au = Math.abs(me.u);
-    if (this.cock) { this.cock.visible = this.camMode === 2; if (this.cock.visible) { this.cock.position.set(me.x, 0, me.z); this.cock.rotation.y = -me.h; poseCockpit(this.cock, me); } }
+    if (this.cock) { this.cock.visible = this.camMode === 2; if (this.cock.visible) { this.cock.position.set(me.x, me.y, me.z); this.cock.rotation.y = -me.h; poseCockpit(this.cock, me); } }
     const near = this.camMode === 2 ? .06 : .3; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
-    if (this.camMode === 2) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98;   // your head leans out in the corners
+    if (this.camMode === 2) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98 + me.y;   // your head leans out in the corners
       cam.position.set(me.x + f[0] * ex - f[1] * ez, ey, me.z + f[1] * ex + f[0] * ez); cam.lookAt(me.x + f[0] * 10 - f[1] * ez, ey - 1.7, me.z + f[1] * 10 + f[0] * ez); }
-    else { const back = this.camMode === 1 ? 8.5 : 4.6, up = this.camMode === 1 ? 3.2 : 1.9, slipA = au > 3 ? clamp(Math.atan2(me.v, me.u), -.7, .7) : 0, hd = me.h + slipA * .6, tx = me.x - Math.cos(hd) * back, tz = me.z - Math.sin(hd) * back;
+    else { const mg = me.mega ? 1 : 0, back = (this.camMode === 1 ? 8.5 : 4.6) + mg * 4, up = (this.camMode === 1 ? 3.2 : 1.9) + mg * 1.5, slipA = au > 3 ? clamp(Math.atan2(me.v, me.u), -.7, .7) : 0, hd = me.h + slipA * .6, tx = me.x - Math.cos(hd) * back, tz = me.z - Math.sin(hd) * back;
       this.cp = this.cp || { x: tx, z: tz }; const k2 = 1 - Math.exp(-dt * 10); this.cp.x += (tx - this.cp.x) * k2; this.cp.z += (tz - this.cp.z) * k2;
-      cam.position.set(this.cp.x, up, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8, me.z + f[1] * 4); }
-    cam.fov += ((66 + Math.min(16, au * .32)) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
+      this.cy = lerp(this.cy || 0, me.y, 1 - Math.exp(-dt * 14)); cam.position.set(this.cp.x, up + this.cy, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8 + me.y, me.z + f[1] * 4); }   // the camera rises with you over a jump, a little behind
+    cam.fov += ((66 + Math.min(16, au * .32) + (me.boost > 0 ? 8 : 0)) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
     R3.sun.position.set(me.x + 220, 300, me.z + 140); R3.sun.target.position.set(me.x, 0, me.z); R3.sky.position.set(cam.position.x, 0, cam.position.z);
     R3.renderer.render(R3.scene, cam);
     // HUD
@@ -989,6 +1134,11 @@ const Game = {
       for (let s = 0; s < 3; s++) { if (s) tick(Math.round(N * s / 3), 12, 'rgba(255,255,255,.9)', 3);
         const m = P[Math.round(N * (s + .5) / 3) % N], [u, v] = F(m), side = (m.k > 0 ? 1 : -1);   // label on the outside of the bend
         b.fillStyle = 'rgba(141,153,167,.95)'; b.fillText('S' + (s + 1), u - m.rx * 24 * side, v - m.rz * 24 * side); }
+      // boost pads (orange) and jumps (yellow bars across the track)
+      for (const q of T.pads) { const pp = P[(q.i + 1) % N], [u, v] = F(pp); b.beginPath(); b.arc(u + pp.rx * q.o * sc, v + pp.rz * q.o * sc, 4.5, 0, 7); b.fillStyle = '#ff6b1f'; b.fill(); }
+      for (const j of T.jumps) tick(j.i + 1, j.mega ? 14 : 10, j.mega ? '#ff3df0' : '#ffd400', j.mega ? 7 : 5);
+      for (const q of T.hops) { const [u, v] = F(P[(q.i + 1) % N]); b.beginPath(); b.arc(u, v, 4.5, 0, 7); b.fillStyle = '#19c95a'; b.fill(); }
+      if (T.bank) { b.beginPath(); for (let n = 0; n <= T.bank.n; n += 2) { const pp = P[(T.bank.a + n) % N], [u, v] = F(pp), o = 11 * T.bank.side; if (n) b.lineTo(u + pp.rx * o, v + pp.rz * o); else b.moveTo(u + pp.rx * o, v + pp.rz * o); } b.strokeStyle = '#2a9bff'; b.lineWidth = 4; b.stroke(); }
       // the start / finish line: a short chequered bar across the track
       { const p = P[0], [u, v] = F(p), a = Math.atan2(p.rz, p.rx); b.save(); b.translate(u, v); b.rotate(a); for (let i = -3; i < 3; i++) for (let j = 0; j < 2; j++) { b.fillStyle = (i + j) % 2 ? '#10161c' : '#ffffff'; b.fillRect(i * 4, -4 + j * 4, 4, 4); } b.restore(); }
       // the direction of the race: a chevron just after the line
