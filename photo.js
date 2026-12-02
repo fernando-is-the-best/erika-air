@@ -1,4 +1,4 @@
-/* Erika photo mode: pause the game, move the camera around, take a picture.
+/* Nova photo mode: pause the game, move the camera around, take a picture.
    Works in every 3D game: add <script src="photo.js"></script> right after three.js loads,
    before the game's own code. It does not need anything from the game itself:
    - it notes which scene + camera the game draws each frame (by watching renderer.render)
@@ -336,8 +336,8 @@
 
   /* ---------- take the picture ---------- */
   function gameName() {
-    const t = (document.title || 'Erika').split(/[—–|:-]/)[0].trim();
-    return t || 'Erika';
+    const t = (document.title || 'Nova').split(/[—–|:-]/)[0].trim();
+    return t || 'Nova';
   }
   function snap() {
     if (!P.on) return;

@@ -1,29 +1,26 @@
 #!/usr/bin/env python3
-"""One-time rename of the site name Erika to a new name (only words people can see).
+"""Rename the site name people see (for example Apex -> Nova). Usage: python3 tools/rename.py Nova
 
-Keeps everything that saves or links stuff: lowercase keys like 'erika.kart.', 'erikamoto.', ids like 'erika',
-code names like ErikaAccess / ERIKA_GAME, the offline cache name, Firebase settings, and the music files.
-Usage: python3 tools/rename.py Nova
+Changes only the words people see. Keeps everything that saves or links stuff: lowercase keys like 'erika.kart.',
+ids like 'erika', code names like ErikaAccess / ERIKA_GAME, the offline cache prefix 'erika-offline-', Firebase
+settings, the repo name, and the music files (Erika.mp3 ...). Sponsor names like 'APEX TYRES' in Racing stay too.
 """
 import re, sys, pathlib
 
-NEW = sys.argv[1]
-UP = NEW.upper()
+NEW = sys.argv[1]; UP = NEW.upper()
+OLD = ['Erika', 'Apex']                                          # every old site name
 root = pathlib.Path(__file__).resolve().parent.parent
-files = [p for p in root.iterdir() if p.suffix in ('.html', '.js', '.css', '.webmanifest', '.md')] + [root / 'tools' / 'make-moto.py']
-MUSIC = r'(?!\.{1,2}(mp3|m4a|ogg|wav))'   # 'Erika.mp3', 'ERIKA.mp3', 'Erika..mp3' are the music files: keep
-total = 0
+files = [p for p in root.iterdir() if p.suffix in ('.html', '.js', '.css', '.webmanifest', '.md', '.rules')] + [root / 'tools' / 'make-moto.py']
+MUSIC = r'(?!\.{1,2}(mp3|m4a|ogg|wav))'                         # music file names: keep
+KEEP = r'(?!\s+(TYRES|RACING SLICK))(?! {2}RACING SLICK)'        # Racing sponsor 'APEX TYRES' and the tyre text: keep
 for p in files:
-    if p.name in ('rename.py', 'firebase-config.js'):
+    if p.name in ('firebase-config.js',) or not p.exists():
         continue
-    s = p.read_text(encoding='utf-8')
-    o = s
-    s = s.replace('the Erika song', 'the theme song')
-    s = re.sub(r'\bErika\b' + MUSIC, NEW, s)
-    s = re.sub(r'\bERIKA\b' + MUSIC, UP, s)
+    s = o = p.read_text(encoding='utf-8')
+    s = re.sub(r'\b(the )?Erika song\b', lambda m: (m.group(1) or '') + 'theme song', s)
+    for old in OLD:
+        s = re.sub(r'\b' + old + r'\b' + MUSIC, NEW, s)
+        s = re.sub(r'\b' + old.upper() + r'\b' + MUSIC + KEEP, UP, s)
     if s != o:
-        n = sum(1 for a, b in zip(o.splitlines(), s.splitlines()) if a != b)
-        total += n
         p.write_text(s, encoding='utf-8')
-        print(f'{p.name}: {n} lines')
-print('total lines', total)
+        print(p.name, sum(1 for a, b in zip(o.splitlines(), s.splitlines()) if a != b), 'lines')

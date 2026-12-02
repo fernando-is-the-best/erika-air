@@ -1,4 +1,4 @@
-# Apex Air
+# Nova Air
 
 A website full of browser games built with three.js. No download needed: open the page and play.
 
@@ -12,15 +12,15 @@ The home page (`index.html`) shows every game as a big card. Tap one to play.
 
 | Game | Page | What you do |
 | --- | --- | --- |
-| **Apex Air** | `air.html` | Fly planes over real airports, with 3D cockpits you can click |
-| **Apex Racing** | `gp.html` | Race cars on a track |
-| **Apex Moto** | `moto.html` | Race Grand Prix bikes |
-| **Apex Boats** | `boat.html` | Race boats on the water |
-| **Apex Karts** | `kart.html` | Race go-karts, alone, two on one screen, or online with friends |
-| **Apex Trains** | `train.html` | Drive real trains |
-| **Apex Rockets** | `rocket.html` | Launch real rockets to space, orbit and the Moon, and land the booster |
+| **Nova Air** | `air.html` | Fly planes over real airports, with 3D cockpits you can click |
+| **Nova Racing** | `gp.html` | Race cars on a track |
+| **Nova Moto** | `moto.html` | Race Grand Prix bikes |
+| **Nova Boats** | `boat.html` | Race boats on the water |
+| **Nova Karts** | `kart.html` | Race go-karts, alone, two on one screen, or online with friends |
+| **Nova Trains** | `train.html` | Drive real trains |
+| **Nova Rockets** | `rocket.html` | Launch real rockets to space, orbit and the Moon, and land the booster |
 
-Each game has an "All games" link back to the home page, and the top bar links to the other games. Each game lists its controls in a Controls tab. In Apex Air, press C to change camera; in the cockpit, click switches and levers, scroll to zoom and double-click to look straight ahead again.
+Each game has an "All games" link back to the home page, and the top bar links to the other games. Each game lists its controls in a Controls tab. In Nova Air, press C to change camera; in the cockpit, click switches and levers, scroll to zoom and double-click to look straight ahead again.
 
 
 ## Access codes
@@ -40,6 +40,6 @@ The one-time Firebase setup is in [SETUP.md](SETUP.md).
 
 `admin.html` is where the admin makes codes, frees up codes, gives or takes credits and items, reads messages from players, and sees alerts when someone tries a code that belongs to another player. "My own games" lets the admin play every game without a code.
 
-## For developers: Apex Moto
+## For developers: Nova Moto
 
 `moto.html` is made from `gp.html`: they share one engine, and `gp.html` switches to the bikes-only menus when `window.ERIKA_MOTO` is set. After changing `gp.html`, run `python3 tools/make-moto.py` to rebuild `moto.html`.

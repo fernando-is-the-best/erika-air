@@ -1,6 +1,6 @@
 {
-  "name": "Apex Games",
-  "short_name": "Apex",
+  "name": "Nova Games",
+  "short_name": "Nova",
   "description": "Flying, racing, boats, bikes, karts, trains and rockets. Works with no internet once saved.",
   "start_url": "./",
   "scope": "./",
@@ -8,7 +8,7 @@
   "background_color": "#04060a",
   "theme_color": "#04060a",
   "icons": [
-    { "src": "icon-apex-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
-    { "src": "icon-apex-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+    { "src": "icon-nova-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-nova-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
