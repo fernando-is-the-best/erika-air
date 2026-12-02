@@ -3,8 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Erika Boats</title>
+<title>Apex Boats</title>
 <meta name="description" content="Powerboat racing round buoy courses: sixty-seven boats, fifteen courses, and a career with prize money, a racing licence, boats to buy and upgrades.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-apex-192.png">
+<script src="offline.js" defer></script>
+<script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&family=Saira:wdth,wght@100..125,600..800&family=Barlow:wght@400;500;600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
@@ -113,7 +117,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 /* phones turned sideways: a smaller map up under the lap times, so it doesn't cover BACK and GAS */
 @media (max-height: 520px) and (min-width: 641px) { #mini { width: 96px; height: 96px; bottom: auto; top: calc(max(14px, env(safe-area-inset-top)) + 116px) } #tower { font-size: 12px } }
 @media (max-width: 640px) { #tower { min-width: 140px; font-size: 12px } #timing { min-width: 140px } #timing .cur { font-size: 20px } #mini { width: 110px; height: 110px; bottom: 116px } #dash { bottom: 112px } }
-/* Erika Pro look: one design for every screen. Inter for text, Barlow Condensed for titles, a solid dark panel with hairline borders,
+/* Apex Pro look: one design for every screen. Inter for text, Barlow Condensed for titles, a solid dark panel with hairline borders,
    colour only on what is selected and on the main button */
 :root { --f-body: "Inter", "Barlow", system-ui, sans-serif; --pro-line: rgba(255, 255, 255, .08); --pro-line2: rgba(255, 255, 255, .16); --pro-raise: linear-gradient(180deg, rgba(255, 255, 255, .055), rgba(255, 255, 255, .025)); --pro-dim: #8d9fa8 }
 html, body { font-family: var(--f-body) }
@@ -166,7 +170,7 @@ html, body { font-family: var(--f-body) }
 </div>
 <section id="menu">
   <div class="card" id="mainCard">
-    <div class="top"><h1>Erika <b>Boats</b></h1><div class="wallet" id="wallet" title="Credits: win races to earn more"></div></div>
+    <div class="top"><h1>Apex <b>Boats</b></h1><div class="wallet" id="wallet" title="Credits: win races to earn more"></div></div>
     <div class="lic" id="licLine"></div>
     <div class="tabs" id="tabs" role="tablist"><button type="button" role="tab" data-tab="race">Quick race</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="garage">Garage</button><button type="button" role="tab" data-tab="team">Team</button><button type="button" role="tab" data-tab="multi">Multiplayer</button></div>
     <div class="pane" id="pRace">
@@ -220,13 +224,13 @@ html, body { font-family: var(--f-body) }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script>window.ERIKA_GAME = 'boat';   // Erika Boats needs a boats code</script>
+<script>window.ERIKA_GAME = 'boat';   // Apex Boats needs a boats code</script>
 <script src="gate.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 'use strict';
 // =====================================================================================================
-// Erika Boats. World: x east, z south, y up. A boat's heading h: forward = (cos h, sin h) in (x, z),
+// Apex Boats. World: x east, z south, y up. A boat's heading h: forward = (cos h, sin h) in (x, z),
 // starboard (right) = (-sin h, cos h). Physics at 240 Hz.
 // =====================================================================================================
 const B = {};
@@ -286,7 +290,7 @@ B.COURSES = {
   // lane: lane width (m), gate: gate spacing on the straights (m), buoy: buoy and gantry size, clear: islands kept this far from the
   // centre line (m), assist: the player's boat steers itself along the lane when you are not steering (no course uses it now:
   // every boat is steered by hand)
-  erika: { name: 'Erika Speedway', blurb: '24.6 km giant oval on glassy water, built for the biggest and fastest: a 300 m wide lane, gentle bends, room for the Erika Colossus and nothing to hit', calm: .08, sky: 'day', land: 'sand',
+  erika: { name: 'Apex Speedway', blurb: '24.6 km giant oval on glassy water, built for the biggest and fastest: a 300 m wide lane, gentle bends, room for the Apex Colossus and nothing to hit', calm: .08, sky: 'day', land: 'sand',
     lane: 300, gate: 1500, buoy: 5, clear: 900,
     pts: (() => { const o = [], R = 2000, S = 6000, n = Math.round(S / 150), m = Math.round(Math.PI * R / 150);
       for (let i = 0; i < n; i++) o.push([i * S / n, 0]);
@@ -294,9 +298,9 @@ B.COURSES = {
       for (let i = 0; i < n; i++) o.push([S - i * S / n, 2 * R]);
       for (let i = 0; i < m; i++) { const a = Math.PI / 2 + Math.PI * i / m; o.push([R * Math.cos(a), R + R * Math.sin(a)]); }
       return o; })() },
-  // the Erika Ocean Speedway: the Speedway ten times over for the 10,000-knot Erika 2000. 60 km straights and 20 km bends (245 km a
+  // the Apex Ocean Speedway: the Speedway ten times over for the 10,000-knot Apex 2000. 60 km straights and 20 km bends (245 km a
   // lap, about a minute flat out), a 2.4 km lane, gates every 8 km and giant buoys
-  mega: { name: 'Erika Ocean Speedway', blurb: '245 km oval on open ocean for the 10,000-knot Erika 2000: 60 km straights, 20 km bends, a 2.4 km wide lane and nothing to hit. Under a minute a lap flat out', calm: .06, sky: 'day', land: 'sand',
+  mega: { name: 'Apex Ocean Speedway', blurb: '245 km oval on open ocean for the 10,000-knot Apex 2000: 60 km straights, 20 km bends, a 2.4 km wide lane and nothing to hit. Under a minute a lap flat out', calm: .06, sky: 'day', land: 'sand',
     lane: 2400, gate: 8000, buoy: 20, clear: 4000,
     pts: (() => { const o = [], R = 20000, S = 60000, sp = 150, n = Math.round(S / sp), m = Math.round(Math.PI * R / sp);
       for (let i = 0; i < n; i++) o.push([i * S / n, 0]);
@@ -428,7 +432,7 @@ B.TYPES = {
   catferry: { name: 'Fast Cat Ferry', cls: 'National', model: 'cat', price: 8800, rank: 2, blurb: 'A 30 m passenger catamaran with four 2,000 kW waterjets: 36 knots with 300 people aboard, smooth in any sea and wide in every turn', mass: 120000, power: 8e6, top: 18.5, acc: 2.4, hump: .4, lat: 8, turnR: 60, grip: 2.0, slide: .4, len: 30, beam: 10, col: ['#f4f4f2', '#1d4fd6'], hum: 40, ride: .2, bank: .3 },
   hoverferry: { name: 'Channel Hovercraft', cls: 'International', model: 'hover', airProp: true, price: 12500, rank: 3, blurb: 'A 30 m cross-channel hovercraft on four huge propellers: 65 knots over the waves, and it slides sideways through every corner', mass: 90000, power: 9e6, top: 33, acc: 2.6, lat: 7, turnR: 50, grip: .5, slide: 1.3, len: 30, beam: 14, col: ['#f4f4f2', '#c8102e'], hum: 60, hump: .15, ride: .3 },
   dragjet: { name: 'Drag Jet Boat', cls: 'Pro', model: 'jet', price: 24000, rank: 4, blurb: 'A blown alcohol V8 jet boat built for a quarter mile: 0 to 120 knots in five seconds, and it hates corners', mass: 1100, power: 3.0e6, top: 62, acc: 15, lat: 24, turnR: 32, grip: 2.0, slide: .5, len: 6.4, beam: 2.3, col: ['#10161c', '#ff3d7f'], hum: 70, ride: 1.0 },
-  record: { name: 'Record Jet Hydroplane', cls: 'Champion', model: 'hydro', jet: true, price: 90000, rank: 7, blurb: 'A water speed record jet: 275 knots on glassy water. Built for a straight line: give it the Erika Speedway', mass: 2700, power: 8e6, top: 141, acc: 9, lat: 36, turnR: 50, grip: 1.3, slide: .8, len: 8.4, beam: 3.4, col: ['#ffd400', '#1d4fd6'], hum: 190 },
+  record: { name: 'Record Jet Hydroplane', cls: 'Champion', model: 'hydro', jet: true, price: 90000, rank: 7, blurb: 'A water speed record jet: 275 knots on glassy water. Built for a straight line: give it the Apex Speedway', mass: 2700, power: 8e6, top: 141, acc: 9, lat: 36, turnR: 50, grip: 1.3, slide: .8, len: 8.4, beam: 3.4, col: ['#ffd400', '#1d4fd6'], hum: 190 },
   minijet: { name: 'Mini Jet Ski', cls: 'Club', model: 'pwc', price: 500, rank: 0, blurb: 'A tiny 90 hp two-seat ski: light, cheap and flicks round buoys like a toy', mass: 200, power: .067e6, top: 22, acc: 6.0, lat: 30, turnR: 5, grip: 2.9, slide: .45, len: 2.8, beam: 1.1, col: ['#ff7a1a', '#f4f4f2'], hum: 160, hump: .5, ride: 1.3, bank: 1.6 },
   steamer: { name: 'Paddle Steamer', cls: 'Club', model: 'cruiser', patrol: true, inboard: true, paddle: true, light: null, price: 400, rank: 0, blurb: 'A 1900s side-wheel paddle steamer: 12 knots of steam, smoke and dignity. Turns like a cathedral', mass: 40000, power: 1.2e6, top: 6, acc: 1.0, hump: .08, lat: 4, turnR: 40, grip: 2.2, slide: .3, len: 28, beam: 8, col: ['#f4f1ea', '#1d2a3a'], hum: 30, ride: .2, bank: .2 },
   bowrider: { name: 'Family Bowrider', cls: 'Club', model: 'runabout', price: 900, rank: 0, blurb: 'A 6.4 m family bowrider with a 250 hp stern drive: seats up front, a sun deck at the back and 40 knots on a calm lake', mass: 1600, power: .19e6, top: 21, acc: 4.2, lat: 18, turnR: 13, grip: 2.3, slide: .35, len: 6.4, beam: 2.4, col: ['#f4f4f2', '#c8102e'], hum: 90, ride: .9 },
@@ -453,8 +457,8 @@ B.TYPES = {
   cat22: { name: 'Sport Cat 22', cls: 'Regional', model: 'cat', price: 3900, rank: 1, blurb: 'A 6.7 m tunnel catamaran with a 300 hp outboard: light, quick and it rides on a cushion of air', mass: 1100, power: .23e6, top: 36, acc: 5.4, lat: 24, turnR: 18, grip: 1.9, slide: .42, len: 6.7, beam: 2.4, col: ['#ffd400', '#10161c'], hum: 100 },
   h350: { name: 'H350 Hydroplane', cls: 'National', model: 'hydro', price: 7200, rank: 2, blurb: 'A 5 m three-point hydroplane with a stock 350 cubic inch V8: the cheapest way to fly on the water at 80 knots', mass: 900, power: .32e6, top: 41, acc: 6.0, lat: 28, turnR: 18, grip: 1.35, slide: .75, len: 5.2, beam: 2.4, col: ['#c8102e', '#f4f4f2'], hum: 78 },
   // the biggest boat: a 400 m gold-and-black super-yacht built at a quarter scale and drawn 25 times bigger (scale), 1,000 knots
-  colossus: { name: 'Erika Colossus', cls: 'Club', model: 'cruiser', scale: 25, music: true, price: 0, rank: 0, blurb: 'The biggest boat ever: a 400 m super-yacht that does 1,000 knots and plays the Erika song. It needs the whole Erika Speedway to turn. Quick races in it pay no prizes', mass: 50000, power: 8e8, top: 514.5, acc: 25, lat: 150, turnR: 300, yawMax: .5, silent: true, noAssist: true, grip: 3, slide: .2, brk: 60, fun: true, len: 400, beam: 64, col: ['#10161c', '#d4af37'], hum: 30, hump: .1, ride: .1, bank: .3 },
-  erika: { name: 'Erika 2000', cls: 'Club', model: 'hydro', jet: true, music: true, price: 0, rank: 0, blurb: 'A rocket-jet hydroplane that does 10,000 knots, and it is free. It plays the Erika song while you drive. Built for the Erika Ocean Speedway: 245 km a lap in under a minute. Quick races in it pay no prizes; the Erika 2000 Grand Finale does', mass: 2000, power: 2.6e9, top: 5144, acc: 200, lat: 1500, turnR: 20, yawMax: .9, silent: true, noAssist: true, grip: 4, slide: .1, brk: 400, fun: true, len: 9, beam: 3.2, col: ['#d4af37', '#10161c'], hum: 210, ride: .3 },
+  colossus: { name: 'Apex Colossus', cls: 'Club', model: 'cruiser', scale: 25, music: true, price: 0, rank: 0, blurb: 'The biggest boat ever: a 400 m super-yacht that does 1,000 knots and plays the theme song. It needs the whole Apex Speedway to turn. Quick races in it pay no prizes', mass: 50000, power: 8e8, top: 514.5, acc: 25, lat: 150, turnR: 300, yawMax: .5, silent: true, noAssist: true, grip: 3, slide: .2, brk: 60, fun: true, len: 400, beam: 64, col: ['#10161c', '#d4af37'], hum: 30, hump: .1, ride: .1, bank: .3 },
+  erika: { name: 'Apex 2000', cls: 'Club', model: 'hydro', jet: true, music: true, price: 0, rank: 0, blurb: 'A rocket-jet hydroplane that does 10,000 knots, and it is free. It plays the theme song while you drive. Built for the Apex Ocean Speedway: 245 km a lap in under a minute. Quick races in it pay no prizes; the Apex 2000 Grand Finale does', mass: 2000, power: 2.6e9, top: 5144, acc: 200, lat: 1500, turnR: 20, yawMax: .9, silent: true, noAssist: true, grip: 4, slide: .1, brk: 400, fun: true, len: 9, beam: 3.2, col: ['#d4af37', '#10161c'], hum: 210, ride: .3 },
   jetplane: { name: 'Kestrel Jet Hydroplane', cls: 'Champion', model: 'hydro', jet: true, price: 75000, rank: 7, blurb: 'A jet engine on a hydroplane: over 220 knots. Needs room to turn', mass: 2500, power: 3.2e6, top: 115, acc: 7.5, lat: 27, turnR: 40, grip: 1.1, slide: .9, len: 8.5, beam: 3.2, col: ['#1d4fd6', '#f4f4f2'], hum: 180 },
 };
 // list them cheapest first within each licence level (the garage and boat pickers show them in this order)
@@ -924,7 +928,7 @@ B.hull = function (o, mats) {
 B.World.prototype.makeBoat = function (type, cols, num, mine) {
   const T = B.TYPES[type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const env = this.envMap || null, M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .4, side: THREE.DoubleSide, envMap: env, envMapIntensity: .35 }, o || {}));
-  const hc = new THREE.Color(cols[0]), ac = new THREE.Color(cols[1]);
+  const hc = new THREE.Color(cols[0]).convertSRGBToLinear(), ac = new THREE.Color(cols[1]).convertSRGBToLinear();   // sRGB hex to linear: the paint shows its true, rich colour
   const hullM = M(hc, { roughness: .22, metalness: .1, envMapIntensity: .7 }), accM = M(ac, { roughness: .3, envMapIntensity: .55 }), bottomM = M(hc.clone().multiplyScalar(.45), { roughness: .5 });
   const dark = M(0x16191d, { roughness: .55 }), metal = M(0x9aa3ab, { roughness: .3, metalness: .8 }), deckM = M(0x2a2f35, { roughness: .9 });
   const glass = M(0x3a5060, { roughness: .02, metalness: .3, transparent: true, opacity: .3, depthWrite: false, envMapIntensity: 1.4 });
@@ -959,16 +963,22 @@ B.World.prototype.makeBoat = function (type, cols, num, mine) {
   const suitM = M(0x1b2530, { roughness: .7 }), gloveM = M(0x0e1114, { roughness: .8 }), visorM = M(0x0a0f14, { roughness: .05, metalness: .7, envMapIntensity: 1.2 });
   const driver = (x, y, z) => {
     const n0 = body.children.length;
-    const torso = add(new THREE.CylinderGeometry(.19, .23, .62, 12), suitM, x, y, z); torso.scale.z = .85;
-    const sh = add(new THREE.SphereGeometry(.2, 12, 8), suitM, x + .01, y + .27, z); sh.scale.set(.7, .45, 1.25);
-    for (const sd of [-1, 1]) {
-      const s0 = [x + .03, y + .25, z + sd * .2], el = [x + .25, y + .02, z + sd * .25], hd = [x + .46, y + .1, z + sd * .16];
-      rod(s0, el, .055, suitM); rod(el, hd, .05, suitM); add(new THREE.SphereGeometry(.055, 8, 6), gloveM, ...hd);
+    // torso: a lathe with a chest, a waist and hips, under a life jacket in the team colour with black straps
+    const tp = [[0, -.31], [.2, -.31], [.22, -.2], [.19, -.02], [.22, .14], [.21, .24], [.13, .31], [0, .32]].map(([r, q]) => new THREE.Vector2(r, q));
+    const torso = add(new THREE.LatheGeometry(tp, 14), suitM, x, y, z); torso.scale.set(.85, 1, 1.05);
+    const vest = add(new THREE.LatheGeometry(tp.slice(2, 7).map((v) => new THREE.Vector2(v.x + .035, v.y)), 14), accM, x, y, z); vest.scale.set(.9, 1, 1.06);
+    for (const q of [-.1, .08]) { const st = add(new THREE.TorusGeometry(.215, .014, 5, 18), dark, x, y + q, z); st.rotation.x = Math.PI / 2; st.scale.set(.93, 1.08, 1); }
+    for (const sd of [-1, 1]) {   // arms: shoulder, a tapered upper arm and forearm, the elbow, a glove on the wheel
+      const s0 = [x + .03, y + .23, z + sd * .21], el = [x + .25, y + .01, z + sd * .26], hd = [x + .46, y + .1, z + sd * .16];
+      add(new THREE.SphereGeometry(.075, 10, 8), accM, ...s0); rod(s0, el, .058, suitM); add(new THREE.SphereGeometry(.052, 8, 6), suitM, ...el); rod(el, hd, .046, suitM);
+      const gl = add(new THREE.SphereGeometry(.055, 10, 8), gloveM, ...hd); gl.scale.set(1.2, .9, 1);
     }
-    add(new THREE.CylinderGeometry(.07, .08, .1, 10), suitM, x + .01, y + .36, z);   // neck
-    const h = add(new THREE.SphereGeometry(.17, 16, 12), accM, x + .02, y + .47, z);
-    const v = add(new THREE.SphereGeometry(.172, 16, 8, -Math.PI / 2.4, Math.PI / 1.2, Math.PI / 3, Math.PI / 4), visorM, x + .02, y + .47, z); v.rotation.y = -Math.PI / 2;
-    const chin = add(new THREE.SphereGeometry(.12, 12, 8), accM, x + .1, y + .37, z); chin.scale.set(.8, .6, 1);
+    add(new THREE.CylinderGeometry(.065, .075, .1, 10), suitM, x + .01, y + .36, z);   // neck
+    // helmet: a slightly long shell, a big tinted visor across the face, a chin guard and a stripe over the top
+    const h = add(new THREE.SphereGeometry(.17, 18, 14), accM, x + .02, y + .48, z); h.scale.set(1.08, 1, .96);
+    const v = add(new THREE.SphereGeometry(.176, 18, 8, -Math.PI / 2.4, Math.PI / 1.2, Math.PI / 2.9, Math.PI / 3.6), visorM, x + .02, y + .48, z); v.rotation.y = -Math.PI / 2;
+    const chin = add(new THREE.SphereGeometry(.12, 12, 8), accM, x + .1, y + .38, z); chin.scale.set(.85, .6, 1);
+    const stripe = add(new THREE.TorusGeometry(.172, .02, 5, 20, Math.PI), hullM, x + .02, y + .48, z); stripe.scale.set(1.08, 1, 1);
     if (!g.userData.eye) { const e = new THREE.Object3D(); e.position.set(x + .09, y + .48, z); body.add(e); g.userData.eye = e; g.userData.me = body.children.slice(n0).filter((o) => o !== e); }
     return h;
   };
@@ -992,7 +1002,9 @@ B.World.prototype.makeBoat = function (type, cols, num, mine) {
       rod([-L * .16, .58, sd * .2], [-.12, .92, sd * .17], .075, suit); rod([-.12, .92, sd * .17], [-.3, 1.25, sd * .14], .085, suit);   // shin, thigh
       rod([.1, 1.72, sd * .19], [L * .06, 1.2, sd * .3], .055, suit);                                     // arm to the grip
     }
-    rod([-.3, 1.25, 0], [.12, 1.75, 0], .2, suit);                                                        // torso, leaning forward
+    rod([-.3, 1.25, 0], [.12, 1.75, 0], .17, suit);                                                       // torso, leaning forward
+    { const vt = rod([-.2, 1.37, 0], [.08, 1.72, 0], .215, accM); vt.scale.set(1, 1, 1.1); add(new THREE.SphereGeometry(.17, 12, 8), suit, -.3, 1.25, 0).scale.set(1, .8, 1.25);   // life jacket, hips
+      for (const sd of [-1, 1]) { add(new THREE.SphereGeometry(.08, 10, 8), accM, .1, 1.72, sd * .19); const bt = add(new THREE.BoxGeometry(.3, .12, .13), dark, -L * .16 + .08, .53, sd * .2); bt.rotation.z = .1; } }   // shoulders, boots
     add(new THREE.SphereGeometry(.16, 14, 10), accM, .22, 1.92, 0);
     const v = add(new THREE.SphereGeometry(.162, 14, 8, -Math.PI / 2.4, Math.PI / 1.2, Math.PI / 3, Math.PI / 4), visorM, .22, 1.92, 0); v.rotation.y = -Math.PI / 2;
     g.userData.me = body.children.slice(n0); const e = new THREE.Object3D(); e.position.set(-.22, 1.95, 0); body.add(e); g.userData.eye = e; g.userData.ck = { kind: 'bars', bars: [L * .06, 1.2], pitch: -.34 };
@@ -1672,8 +1684,8 @@ B.Sound.prototype.update = function (b, on) {
   S(this.wg.gain, on && !b.air ? Math.min(.28, b.speed / 120) : 0); S(this.wf.frequency, 300 + b.speed * 18);
 };
 
-// ---------------------------------------------------------------- the Erika 2000's song
-// erika.mp3 (next to this page) loops at full volume while you drive the Erika 2000 from the on-board camera.
+// ---------------------------------------------------------------- the Apex 2000's song
+// erika.mp3 (next to this page) loops at full volume while you drive the Apex 2000 from the on-board camera.
 B.music = {
   // the song file, next to boat.html; the other names are tried in turn if it is missing (GitHub Pages names are case-sensitive)
   files: ['erika.mp3', 'Erika..mp3', 'Erika.mp3', "German Soldier's Song - _Erika_ (with English Subtitles) (128).mp3", 'ERIKA.mp3', 'erika.m4a', 'erika.ogg', 'erika.wav', 'Erika.m4a', 'Erika.ogg', 'Erika.wav'],
@@ -1683,7 +1695,7 @@ B.music = {
     if (this.failed) { if (!this.warned && game && game.mode === 'run') { this.warned = true; game.flash('No song file', 4, 'Upload erika.mp3 next to boat.html to hear the music'); } return; }
     if (!this.el) {
       this.el = new Audio(encodeURIComponent(this.files[this.k])); this.el.loop = true; this.el.volume = 1;
-      this.el.addEventListener('error', () => { this.el = null; this.busy = false; if (++this.k >= this.files.length) { this.failed = true; console.warn('Erika 2000: no song file (erika.mp3) next to boat.html'); } });
+      this.el.addEventListener('error', () => { this.el = null; this.busy = false; if (++this.k >= this.files.length) { this.failed = true; console.warn('Apex 2000: no song file (erika.mp3) next to boat.html'); } });
     }
     if (this.el && this.el.paused && !this.busy) { const el = this.el; this.busy = true; const p = el.play(); (p && p.catch ? p.catch(() => {}) : Promise.resolve()).then(() => { if (this.el === el) this.busy = false; }); }
   },
@@ -1798,7 +1810,7 @@ B.EVENTS = [
   { id: 'classicregatta', name: 'Classic Boat Regatta', course: 'harbour', laps: 1, skill: .91, rank: 0, allow: ['classiccruiser', 'runabout', 'aquarama'], purse: 1000 },
   { id: 'h350cup', name: 'H350 Hydro Cup', course: 'lake', laps: 3, skill: .97, rank: 2, allow: ['h350', 'vintage'], purse: 4800 },
   { id: 'colossuscruise', name: 'Colossus Cruise', course: 'erika', laps: 3, skill: 1.0, rank: 0, allow: ['colossus'], purse: 3000 },
-  { id: 'erikafinale', name: 'Erika 2000 Grand Finale', course: 'mega', laps: 3, skill: 1.0, rank: 2, allow: ['erika'], purse: 6000 },   // listed last: 10,000 knots on the Erika Ocean Speedway, open from a Regional licence
+  { id: 'erikafinale', name: 'Apex 2000 Grand Finale', course: 'mega', laps: 3, skill: 1.0, rank: 2, allow: ['erika'], purse: 6000 },   // listed last: 10,000 knots on the Apex Ocean Speedway, open from a Regional licence
 ];
 // racing teams you can join (Teams tab). Each has a livery, a home water, a driver who races against you, and a perk:
 // cr / pts: prize money / licence points multiplier, bonus: first-win bonus multiplier, up: upgrade price multiplier, quick: quick-race prize multiplier
@@ -2085,7 +2097,7 @@ B.Game = function () {
     // team: your team and perk, the team championship table, and every team to join
     const tm = Cr.team(), se = Cr.season(), chip = (c) => `<i class="chip" style="background:${c}"></i>`;
     const tbl = B.TEAMS.slice().sort((a, b) => (se.table[b.id] || 0) - (se.table[a.id] || 0)).map((T, i) => `<tr class="${tm && tm.id === T.id ? 'me' : ''}"><td>${i + 1}</td><td>${chip(T.col[0])}${chip(T.col[1])} ${T.name}</td><td>${se.table[T.id] || 0}</td></tr>`).join('');
-    $('teamBox').innerHTML = (tm ? `<div class="rk"><b>${B.TEAM[tm.id].name}</b><span>Perk: ${B.TEAM[tm.id].perkTxt}</span></div><small>You have scored ${tm.mine} points for the team. Every race you finish adds points (races in the Erika 2000 don't count), and your team-mates race too.</small>`
+    $('teamBox').innerHTML = (tm ? `<div class="rk"><b>${B.TEAM[tm.id].name}</b><span>Perk: ${B.TEAM[tm.id].perkTxt}</span></div><small>You have scored ${tm.mine} points for the team. Every race you finish adds points (races in the Apex 2000 don't count), and your team-mates race too.</small>`
       : `<div class="rk"><b>No team</b></div><small>Join a team below to get its perk, race in its colours (pick Team colours under Paint in the Garage) and score points in the team championship.</small>`)
       + `<div class="lbl">Team championship &middot; season ${se.n} &middot; race ${se.races} of ${B.SEASON_RACES}</div><table class="ttab">${tbl}</table>`
       + `<small>When the season ends, everyone in the champion team wins ${fmt(B.TITLE_BONUS)}.${se.last ? ' Last season\'s champions: ' + se.last.champ + (se.last.won ? ' (your team!)' : '') + '.' : ''}</small>`
@@ -2170,7 +2182,7 @@ B.Game = function () {
     return v;
   };
   P._grid = function () {
-    // grid rows two abreast, spaced by the size of the boat (a 400 m Erika Colossus needs far more room than a jet ski)
+    // grid rows two abreast, spaced by the size of the boat (a 400 m Apex Colossus needs far more room than a jet ski)
     const T0 = this.player.T, gap = Math.max(16, T0.len * 1.25), s0 = Math.max(18, T0.len * .75), side = Math.min(Math.max(9, T0.beam * .95), this.course.laneW * .38);
     const c = this.course, slot = (k) => { const s = -s0 - Math.floor(k / 2) * gap, q = B.at(c, s), off = (k % 2 ? 1 : -1) * side; return { x: q.x + q.rx * off, z: q.z + q.rz * off, h: q.h, s, o: off }; };
     const order = this.rc.online ? this.rc.players.map((q) => q.id) : null, mySlot = order ? Math.max(0, order.indexOf(this.net && this.net.id)) : 4;
@@ -2205,7 +2217,7 @@ B.Game = function () {
   // R: the racer (the game object for player 1, this.p2 for player 2): boat in R.player, progress and timing on R
   P._stepPlayer = function (dt, inp, R) {
     R = R || this; const b = R.player, c = this.course, run = this.mode === 'run' && !R.finished;
-    const assist = c.assist && !b.T.noAssist;   // the Erika 2000 is steered by hand, even here
+    const assist = c.assist && !b.T.noAssist;   // the Apex 2000 is steered by hand, even here
     let steer = inp.steer * (assist ? clamp(150 / Math.max(Math.abs(b.u), 1), .15, 1) : 1);   // gentler steering at very high speed on assisted courses
     if (assist && Math.abs(steer) < .05 && R.pIdx != null && b.u > 2) {   // steering assist: steer for a point on the centre line ahead
       const L0 = B.locate(c, b.x, b.z, R.pIdx), u = b.u, Ld = u * 1.2 + 60, q = c.P[(L0.i + Math.round(Ld / c.ds)) % c.N];
@@ -2284,7 +2296,7 @@ B.Game = function () {
       if (A.done != null) vt = Math.min(vt, 12);
       // keep clear of the boat ahead (rivals and you)
       const myD = A.lap * L + A.s, others = this.ai.filter((o) => o !== A).map((o) => ({ d: o.lap * L + o.s, o: o.o })).concat([{ d: (this.lap - 1) * L + (this.pS || 0), o: B.locate(c, pl.x, pl.z, this.pIdx).d }]);
-      // the gaps grow with the boat: a 400 m Erika Colossus keeps a lot more room than a jet ski
+      // the gaps grow with the boat: a 400 m Apex Colossus keeps a lot more room than a jet ski
       const TA = A.boat.T, gapL = Math.max(26, TA.len * 1.3), wid = Math.max(6, TA.beam * 1.9), big = TA.len > 30;
       let blocked = false; for (const o of others) { const gap = o.d - myD; if (gap > 0 && gap < gapL && Math.abs(o.o - A.o) < wid) { blocked = true; A.o += Math.sign(A.o - o.o || 1) * Math.max(4, TA.beam * .5) * dt; vt = Math.min(vt, A.v); } }
       const beside = big && others.find((o) => Math.abs(o.d - myD) < TA.len * 1.2 && Math.abs(o.o - A.o) < wid);
@@ -2342,7 +2354,7 @@ B.Game = function () {
     this.spray.update(dtF); this.trails.update(this.clock);
     this._render(dtF); this._hud(dtF);
     this.sound.update(this.player, live && this.mode !== 'menu');
-    B.music.update(live && this.rc && B.TYPES[this.rc.boat] && !!B.TYPES[this.rc.boat].music, this);   // the Erika 2000 and the Erika Colossus play the Erika song
+    B.music.update(live && this.rc && B.TYPES[this.rc.boat] && !!B.TYPES[this.rc.boat].music, this);   // the Apex 2000 and the Apex Colossus play the theme song
   };
   // wakes and spray, once per frame: a foam trail from every transom, sheets of spray off the chines, rooster tails from the props
   P._fx = function (dt) {
