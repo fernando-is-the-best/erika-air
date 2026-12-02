@@ -208,6 +208,27 @@ footer a:hover { color: #fff; border-color: #fff; }
   .card b { font-size: 28px; }
   .chips { display: none; }
 }
+/* sound settings: a speaker button in the top corner opens a small panel. Every game follows it (sound.js). */
+.snd { position: fixed; z-index: 20; top: max(14px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: grid; justify-items: end; gap: 10px; }
+.snd > button { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #fff;
+  background: rgba(20, 26, 36, .72); border: 1px solid var(--line); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+.snd > button:hover, .snd > button:focus-visible { border-color: rgba(255, 255, 255, .45); outline: none; }
+.snd > button svg { width: 24px; height: 24px; }
+.snd > button .x { display: none; } .snd.off > button .x { display: inline; } .snd.off > button .w { display: none; }
+.snd.off > button { color: #ff6b6b; }
+.snd .panel { width: min(300px, calc(100vw - 32px)); padding: 18px 18px 16px; border-radius: 20px; display: grid; gap: 14px;
+  background: rgba(14, 19, 27, .92); border: 1px solid var(--line); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); box-shadow: 0 30px 70px rgba(0, 0, 0, .6); }
+.snd .panel[hidden] { display: none; }
+.snd h2 { margin: 0; font: 800 20px/1 var(--wide); font-stretch: 112%; font-variation-settings: "wdth" 112; text-transform: uppercase; letter-spacing: .03em; }
+.snd .tip { margin: -6px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.4; }
+.snd .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 600 14px var(--body); }
+.snd .sw { position: relative; width: 52px; height: 30px; border-radius: 999px; border: 0; cursor: pointer; background: #3a4352; transition: background .2s; flex: none; }
+.snd .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.snd .sw[aria-checked="true"] { background: #2fd47a; } .snd .sw[aria-checked="true"]::after { transform: translateX(22px); }
+.snd label { display: grid; gap: 6px; font: 600 14px var(--body); }
+.snd label span { display: flex; justify-content: space-between; } .snd label b { color: var(--dim); font-weight: 600; }
+.snd input[type=range] { width: 100%; accent-color: #ffb52e; height: 22px; margin: 0; }
+.snd.off label { opacity: .4; }
 /* Apex Offline: the games saved on this device, plus the Install button */
 .offline { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px 22px; padding: 20px 22px; border-radius: 20px;
   background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .02)); border: 1px solid var(--line); }
@@ -233,6 +254,22 @@ footer a:hover { color: #fff; border-color: #fff; }
 </style>
 </head>
 <body>
+<div class="snd" id="snd">
+  <button type="button" id="sndBtn" aria-expanded="false" aria-controls="sndPanel" title="Sound settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><g class="w"><path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/></g><g class="x"><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></g></svg><span class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Sound settings</span></button>
+  <div class="panel" id="sndPanel" role="dialog" aria-label="Sound settings" hidden>
+    <h2>Sound</h2>
+    <p class="tip">Every game uses these settings.</p>
+    <div class="row">Sound on <button type="button" class="sw" id="sndOn" role="switch" aria-checked="true" aria-label="Sound on"></button></div>
+    <label>
+      <span>Game sounds <b id="sndFxV">100%</b></span>
+      <input type="range" id="sndFx" min="0" max="100" step="5" value="100">
+    </label>
+    <label>
+      <span>Erika song <b id="sndMusicV">100%</b></span>
+      <input type="range" id="sndMusic" min="0" max="100" step="5" value="100">
+    </label>
+  </div>
+</div>
 <div class="wrap">
   <header class="hero">
     <p class="mark" aria-hidden="true"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="logoG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8fb3c9"/></linearGradient><linearGradient id="logoBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3644"/><stop offset="1" stop-color="#0b1016"/></linearGradient></defs><rect width="100" height="100" fill="url(#logoBg)"/><path d="M50 14 L70 44 L60 44 L60 50 L80 86 L62 86 L50 62 L38 86 L20 86 L40 50 L40 44 L30 44 Z" fill="url(#logoG)"/><path d="M44 86 L50 72 L56 86 Z" fill="#3fd0e0"/></svg><span>APEX</span></p>
@@ -375,5 +412,23 @@ footer a:hover { color: #fff; border-color: #fff; }
 <script src="garage-data.js"></script>
 <script src="garage.js"></script>
 <script src="daily.js"></script>
+<script src="sound.js"></script>
+<script>
+// sound settings panel: saves to this browser through sound.js, and every game reads it
+(() => {
+  const S = window.ErikaSound; if (!S) return;
+  const box = document.getElementById('snd'), btn = document.getElementById('sndBtn'), panel = document.getElementById('sndPanel'), on = document.getElementById('sndOn');
+  const fx = document.getElementById('sndFx'), mu = document.getElementById('sndMusic'), fxV = document.getElementById('sndFxV'), muV = document.getElementById('sndMusicV');
+  const show = () => { const s = S.get(); on.setAttribute('aria-checked', s.on); box.classList.toggle('off', !s.on); fx.value = s.fx; mu.value = s.music; fxV.textContent = s.fx + '%'; muV.textContent = s.music + '%'; };
+  const open = (v) => { panel.hidden = !v; btn.setAttribute('aria-expanded', v); };
+  btn.addEventListener('click', () => open(panel.hidden));
+  on.addEventListener('click', () => S.set({ on: !S.get().on }));
+  fx.addEventListener('input', () => S.set({ fx: fx.value }));
+  mu.addEventListener('input', () => S.set({ music: mu.value }));
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) open(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') open(false); });
+  S.onChange(show); show();
+})();
+</script>
 </body>
 </html>

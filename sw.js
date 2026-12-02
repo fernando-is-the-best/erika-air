@@ -2,8 +2,8 @@
 // The first visit with internet saves every game page and the code it needs (three.js, the access system, fonts).
 // After that, pages come from the internet when it works (so updates still arrive) and from the saved copy when it doesn't.
 // Change VERSION to make every device save a fresh copy of the core files.
-const VERSION = 'erika-offline-v10';
-const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'photo.js', 'firebase-config.js', 'offline.js', 'intro.js', 'garage.js', 'garage-data.js', 'daily.js', 'manifest.webmanifest', 'icon-apex-192.png', 'icon-apex-512.png'];
+const VERSION = 'erika-offline-v13';
+const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'sound.js', 'photo.js', 'firebase-config.js', 'offline.js', 'intro.js', 'garage.js', 'garage-data.js', 'daily.js', 'howto.js', 'manifest.webmanifest', 'icon-apex-192.png', 'icon-apex-512.png'];
 const GAMES = ['air.html', 'gp.html', 'moto.html', 'boat.html', 'kart.html', 'train.html', 'rocket.html'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
