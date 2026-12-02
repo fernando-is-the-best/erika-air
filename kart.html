@@ -166,6 +166,7 @@ td:last-child { text-align: right } tr.me td { color: var(--accent); font-weight
 <script>window.ERIKA_GAME = 'kart';   // Apex Karts needs a karts code</script>
 <script src="gate.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="photo.js"></script>
 <script>
 'use strict';
 (function () {
@@ -194,7 +195,8 @@ const TRACK_ORDER = Object.keys(TRACKS);
 // boost pads, jumps, bounce pads and the wall ride: on every track (each gets what fits)
 const STUNT_TRACKS = Object.keys(TRACKS);   // every track (Fernando's choice, 2026-11-30)
 const PAD_LEN = 6, PAD_W = 3.4, BOOST_T = 1.3, BOOST_ACC = 7, BOOST_TOP = 7, JUMP_LEN = 5, JUMP_H = .65, JUMP_VY = 3.8;
-const TRICK_T = .42, HOP_VY = 3.4, HOP_LEN = 3, MEGA_LEN = 9, MEGA_H = 1.6, MEGA_VY = 6, GAP0 = 3, GAP1 = 13, BANK_IN = 11 / 2 + 1.1, BANK_OUT = 11 / 2 + 7 - .3, BANK_A = .5;   // tricks, bounce pads, the mega jump and its water gap, the wall ride (bank angle in radians)
+const LOOP_R = 5, LOOP_L = 9, LOOP_W = 4, PIPE_IN = 3.5, PIPE_R = 3, RING_PTS = 100, LOOP_PTS = 300;   // the loop (radius, how far on it comes down, lane shift), the half-pipe (flat floor half-width, curve radius), points
+const TRICKS = { roll: { t: .42, pts: 100, name: 'Barrel roll' }, spin: { t: .46, pts: 150, name: '360 spin' }, flip: { t: .52, pts: 200, name: 'Backflip' } }, TRICK_T = .42, HOP_VY = 3.4, HOP_LEN = 3, MEGA_LEN = 9, MEGA_H = 1.6, MEGA_VY = 6, GAP0 = 3, GAP1 = 13, BANK_IN = 11 / 2 + 1.1, BANK_OUT = 11 / 2 + 7 - .3, BANK_A = .5;   // tricks, bounce pads, the mega jump and its water gap, the wall ride (bank angle in radians)
 // put the pads just after corners (where you want speed) and the jumps on the long straights, away from the start grid
 function placeStunts(P, N) {
   const pads = [], jumps = [], hops = [], grid = (i, far) => i > N - 30 || i < (far ? 30 : 12), K = (i) => Math.abs(P[(i + N) % N].k);
@@ -224,7 +226,18 @@ function placeStunts(P, N) {
   for (const [r0, r1] of [[90, 110], [150, 180]]) { if (bank) break;
   for (let i = 0; i < N; i++) { if (K(i) < 1 / r0 || K(i - 1) >= 1 / r0) continue; let n = 0; const sg = Math.sign(P[i].k); while (n < 80 && K(i + n) >= 1 / r1 && Math.sign(P[(i + n) % N].k) === sg) n++;
     if (n > best && n >= 14 && !grid(i) && !grid((i + n) % N) && jumps.every((j) => { const d = (i - j.i + N) % N; return d > 60 && d < N - n - 8; })) { best = n; bank = { a: (i - 6 + N) % N, n: n + 12, side: -sg }; } } }
-  return { pads, jumps, hops, bank };
+  // the loop, the half-pipe: each needs its own clear straight, away from everything else
+  const occ = []; jumps.forEach((j) => occ.push([j.i - 5, j.mega ? 75 : 42])); pads.forEach((q) => occ.push([q.i - 3, 10])); hops.forEach((q) => occ.push([q.i - 3, 28])); if (bank) occ.push([bank.a, bank.n]);
+  const clearOf = (i, n) => occ.every(([a, m]) => ((i - a + N) % N) >= m && ((a - i + N) % N) >= n);
+  const spot = (n, flats, i0) => { for (const f of flats) for (let i = i0; i < N - 32; i += 2) { if (grid(i) || grid((i + n) % N) || !clearOf(i, n)) continue; let ok = true; for (let k = 0; ok && k < n; k++) ok = K(i + k) < 1 / f; if (ok) { occ.push([i, n]); return i; } } return -1; };
+  const loops = [], pipes = [], rings = [];
+  const li = spot(16, [220, 140, 90, 60], 45); if (li >= 0) loops.push({ i: (li + 3) % N, o: 0 });   // not right after the start, so everyone is up to speed
+  const pi = spot(30, [260, 160, 100, 70], 14); if (pi >= 0) pipes.push({ a: pi, n: 30 });
+  // rings to fly through, over the jumps and the bounce pads
+  for (const j of jumps) rings.push({ i: j.i, s: j.len + (j.mega ? 13 : 7), h: j.H + (j.mega ? 2.4 : .9), o: 0, R: j.mega ? 2.4 : 1.8 });
+  for (const q of hops) rings.push({ i: q.i, s: q.len + 5, h: 1.2, o: 0, R: 1.7 });
+  for (const q of pipes) for (const sd of [-1, 1]) rings.push({ i: q.a, s: q.n * DS / 2, h: PIPE_R + 1.9, o: sd * (PIPE_IN + PIPE_R - .4), R: 1.7 });   // and over each lip of the half-pipe
+  return { pads, jumps, hops, bank, loops, pipes, rings };
 }
 // where a kart is along a pad or a ramp that starts at sample i: metres past its start (negative before it)
 const relAlong = (Tk, k, i) => { const p = Tk.P[k.idx]; let r = ((k.idx - i + Tk.N) % Tk.N) * DS + (k.x - p.x) * Math.cos(p.h) + (k.z - p.z) * Math.sin(p.h); if (r > Tk.L / 2) r -= Tk.L; return r; };
@@ -234,8 +247,16 @@ function bankAt(Tk, k) {
   const B = Tk.bank; if (!B || Math.sign(k.d) !== B.side || Math.abs(k.d) < BANK_IN) return 0;
   const n = (k.idx - B.a + Tk.N) % Tk.N; if (n >= B.n) return 0; return Math.min(1, n / 6, (B.n - n) / 6);
 }
+// the half-pipe under a kart: how far up the curved wall (0 on the flat floor), and how much of the pipe it is in (tapers in and out)
+function pipeAt(Tk, k) {
+  for (const Pp of Tk.pipes) { const n = (k.idx - Pp.a + Tk.N) % Tk.N; if (n >= Pp.n) continue; const f = Math.min(1, n / 4, (Pp.n - n) / 4), e = Math.abs(k.d) - PIPE_IN; return { f, e: Math.max(0, e) }; }
+  return null;
+}
+const pipeH = (e) => { const c = Math.min(e, PIPE_R); return PIPE_R - Math.sqrt(Math.max(0, PIPE_R * PIPE_R - c * c)); };
 function stuntGround(Tk, k) {
-  k.bank = bankAt(Tk, k); k.ramp = null;
+  k.pipe = pipeAt(Tk, k); k.ramp = null;
+  if (k.pipe) { k.bank = 0; return k.pipe.f * pipeH(k.pipe.e); }
+  k.bank = bankAt(Tk, k);
   if (k.bank) return k.bank * (Math.min(Math.abs(k.d), BANK_OUT) - BANK_IN) * Math.tan(BANK_A);
   if (!Tk.jumps.length || Math.abs(k.d) > HW + .2 || Math.cos(wrapA(k.h - Tk.P[k.idx].h)) < .3) return 0;
   for (const j of Tk.jumps) { const r = relAlong(Tk, k, j.i); if (r >= 0 && r <= j.len) { k.ramp = j; return j.H * r / j.len; } }
@@ -270,8 +291,8 @@ function buildTrackData(key) {
   const Q = P.slice(best).concat(P.slice(0, best));
   Q.forEach((p, i) => { const a = Q[(i - 2 + N) % N], b = Q[(i + 2) % N]; p.h = Math.atan2(b.z - a.z, b.x - a.x); p.rx = -Math.sin(p.h); p.rz = Math.cos(p.h); });
   Q.forEach((p, i) => { p.k = wrapA(Q[(i + 4) % N].h - Q[(i - 4 + N) % N].h) / (8 * DS); });
-  const S = STUNT_TRACKS.includes(key) ? placeStunts(Q, N) : { pads: [], jumps: [], hops: [], bank: null };
-  return { key, t, P: Q, N, L: N * DS, pads: S.pads, jumps: S.jumps, hops: S.hops, bank: S.bank };
+  const S = STUNT_TRACKS.includes(key) ? placeStunts(Q, N) : { pads: [], jumps: [], hops: [], bank: null, loops: [], pipes: [], rings: [] };
+  return { key, t, P: Q, N, L: N * DS, pads: S.pads, jumps: S.jumps, hops: S.hops, bank: S.bank, loops: S.loops, pipes: S.pipes, rings: S.rings };
 }
 const locate = (T, x, z, hint) => {
   const P = T.P, N = T.N; let best = 0, bd = 1e18;
@@ -298,6 +319,12 @@ function buildWorld(T) {
   if (R3.world) { scene.remove(R3.world); R3.world.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); }); }
   const g = new THREE.Group(); R3.world = g; scene.add(g);
   scene.fog = new THREE.Fog(S.fog, S.near, S.far);
+  // a soft picture of this sky for shiny things to reflect: the paint, the metal and the visors
+  { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 128), hx = (v) => '#' + new THREE.Color(v).getHexString();
+    gr.addColorStop(0, hx(S.sky[0])); gr.addColorStop(.48, hx(S.sky[1])); const gc = '#' + new THREE.Color(S.ground).lerp(new THREE.Color(0x55585e), .75).multiplyScalar(.7).getHexString(); gr.addColorStop(.52, gc); gr.addColorStop(1, gc); x.fillStyle = gr; x.fillRect(0, 0, 256, 128);
+    if (!S.night) { const sg = x.createRadialGradient(70, 30, 0, 70, 30, 26); sg.addColorStop(0, 'rgba(255,255,240,1)'); sg.addColorStop(1, 'rgba(255,255,240,0)'); x.fillStyle = sg; x.fillRect(0, 0, 256, 128); }
+    const t = new THREE.CanvasTexture(c); t.mapping = THREE.EquirectangularReflectionMapping; t.encoding = THREE.sRGBEncoding;
+    const pm = new THREE.PMREMGenerator(R3.renderer); if (scene.environment) scene.environment.dispose(); scene.environment = pm.fromEquirectangular(t).texture; pm.dispose(); t.dispose(); }
   // sky dome: a vertical gradient
   const skyTex = canvasTex(4, 256, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#' + S.sky[0].toString(16).padStart(6, '0')); gr.addColorStop(.62, '#' + S.sky[1].toString(16).padStart(6, '0')); gr.addColorStop(1, '#' + S.fog.toString(16).padStart(6, '0')); x.fillStyle = gr; x.fillRect(0, 0, w, h); });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(2000, 24, 12), new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false })); g.add(sky); R3.sky = sky;
@@ -401,6 +428,47 @@ function buildWorld(T) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
     const bm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: bankT, side: THREE.DoubleSide })); bm.receiveShadow = true; g.add(bm);
     g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rail), B.n * 2, .09, 6, false), new THREE.MeshLambertMaterial({ color: S.night ? 0xff3df0 : 0xd8262e, emissive: S.night ? 0x551050 : 0 })));
+  }
+
+  if (T.loops.length) {   // the loop-the-loop: a striped track that goes up and right over, held by a frame
+    const loopT = canvasTex(128, 64, (x, w, h) => { x.fillStyle = '#20252c'; x.fillRect(0, 0, w, h); for (let n = 0; n < 8; n++) { x.fillStyle = n % 2 ? '#ffffff' : (S.night ? '#ff3df0' : '#d8262e'); x.fillRect(0, n * 8, 12, 8); x.fillRect(w - 12, n * 8, 12, 8); }
+      x.fillStyle = '#ffd400'; x.beginPath(); x.moveTo(40, 50); x.lineTo(64, 14); x.lineTo(88, 50); x.lineTo(76, 50); x.lineTo(64, 32); x.lineTo(52, 50); x.closePath(); x.fill(); }, [1, 1]);
+    const loopM = new THREE.MeshLambertMaterial({ map: loopT, side: THREE.DoubleSide }), railM = new THREE.MeshLambertMaterial({ color: S.night ? 0x2be8ff : 0xffd400, emissive: S.night ? 0x0b4450 : 0 });
+    for (const lp of T.loops) {
+      const at = (th, dd, up) => { const s2 = LOOP_R * Math.sin(th) + LOOP_L * th / (Math.PI * 2), d = lp.o - LOOP_W / 2 + LOOP_W * th / (Math.PI * 2) + dd, f = s2 / DS, i0 = Math.floor(f), a = P[(lp.i + i0 + N) % N], b = P[(lp.i + i0 + 1 + N) % N], t = f - i0, r = LOOP_R - up;
+        return new THREE.Vector3(lerp(a.x, b.x, t) + a.rx * d - Math.cos(a.h) * up * Math.sin(th), r === LOOP_R ? LOOP_R * (1 - Math.cos(th)) + .05 : LOOP_R - r * Math.cos(th) + .05, lerp(a.z, b.z, t) + a.rz * d - Math.sin(a.h) * up * Math.sin(th)); };
+      const M = 120, pos = [], uv = [], idx = [];
+      for (let j = 0; j <= M; j++) { const th = j / M * Math.PI * 2; for (const [dd, u] of [[-1.9, 0], [1.9, 1]]) { const v = at(th, dd, 0); pos.push(v.x, v.y, v.z); uv.push(u, j / 3); } }
+      for (let j = 0; j < M; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const lm = new THREE.Mesh(geo, loopM); lm.castShadow = lm.receiveShadow = true; g.add(lm);
+      for (const dd of [-1.95, 1.95]) { const pts = []; for (let j = 0; j <= 60; j++) pts.push(at(j / 60 * Math.PI * 2, dd, .25)); g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, .1, 6, false), railM)); }
+      const top = P[(lp.i + Math.round(LOOP_L / 2 / DS)) % N], fx = top.x + Math.cos(top.h) * (LOOP_L / 2 % DS), fz = top.z + Math.sin(top.h) * (LOOP_L / 2 % DS);   // the frame: two posts and a bar over the top
+      for (const sd of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(.4, LOOP_R * 2 + 1, .4), steel0); post.position.set(fx + top.rx * (lp.o + sd * 6.6), LOOP_R + .5, fz + top.rz * (lp.o + sd * 6.6)); post.castShadow = true; g.add(post); }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, 13.6), steel0); bar.position.set(fx + top.rx * lp.o, LOOP_R * 2 + 1, fz + top.rz * lp.o); bar.rotation.y = -top.h; g.add(bar);
+    }
+  }
+  if (T.pipes.length) {   // the half-pipe: both sides of the road curve up into walls you can ride and fly off
+    const pipeT = canvasTex(128, 128, (x, w, h) => { x.fillStyle = S.night ? '#2a2f3a' : '#b9bec6'; x.fillRect(0, 0, w, h); x.fillStyle = 'rgba(0,0,0,.08)'; for (let n = 0; n < 8; n++) x.fillRect(0, n * 16, w, 2);
+      x.fillStyle = S.night ? '#2be8ff' : '#2a7bd8'; x.fillRect(w - 18, 0, 18, h); x.fillStyle = S.night ? '#ff3df0' : '#ff6b3d'; x.fillRect(w - 30, 0, 8, h); }, [1, 1]);
+    const pipeM = new THREE.MeshLambertMaterial({ map: pipeT, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), copM = new THREE.MeshLambertMaterial({ color: 0xd8dde4 });
+    for (const Pp of T.pipes) for (const sd of [-1, 1]) {
+      const pos = [], uv = [], idx = [], cop = [], E = 10, C = E + 3;
+      for (let n = 0; n <= Pp.n; n++) { const pp = P[(Pp.a + n) % N], f = Math.min(1, n / 4, (Pp.n - n) / 4);
+        for (let m = 0; m <= E; m++) { const e = PIPE_R * m / E, o = sd * (PIPE_IN + e); pos.push(pp.x + pp.rx * o, f * pipeH(e) + .03, pp.z + pp.rz * o); uv.push(m / E, n * DS / 6); }
+        const o2 = sd * (PIPE_IN + PIPE_R); pos.push(pp.x + pp.rx * o2, 0, pp.z + pp.rz * o2); uv.push(1, n * DS / 6); pos.push(pp.x + pp.rx * (o2 + sd * .01), 0, pp.z + pp.rz * (o2 + sd * .01)); uv.push(1, n * DS / 6);
+        cop.push(new THREE.Vector3(pp.x + pp.rx * o2, f * PIPE_R + .1, pp.z + pp.rz * o2)); }
+      for (let n = 0; n < Pp.n; n++) { const a = n * C, b = a + C; for (let m = 0; m < E; m++) idx.push(a + m, a + m + 1, b + m, a + m + 1, b + m + 1, b + m); idx.push(a + E, a + E + 1, b + E, a + E + 1, b + E + 1, b + E); }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const pm = new THREE.Mesh(geo, pipeM); pm.receiveShadow = true; g.add(pm);
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cop), Pp.n * 2, .12, 6, false), copM));
+    }
+  }
+  R3.rings = [];
+  if (T.rings.length) {   // golden rings to fly through
+    const ringM = new THREE.MeshLambertMaterial({ color: 0xffc21a, emissive: 0x6a4a00 });
+    for (const rg of T.rings) { const f = rg.s / DS, i0 = Math.floor(f), a = P[(rg.i + i0) % N], b = P[(rg.i + i0 + 1) % N], t = f - i0, m = new THREE.Mesh(new THREE.TorusGeometry(rg.R, .16, 8, 32), ringM.clone());
+      m.position.set(lerp(a.x, b.x, t) + a.rx * rg.o, rg.h, lerp(a.z, b.z, t) + a.rz * rg.o); m.rotation.y = -a.h + Math.PI / 2; m.castShadow = true; g.add(m); R3.rings.push({ m, rg, t: 0 }); }
   }
   // tyre walls: stacks of tyres in alternating colours, instanced
   const tyreG = new THREE.CylinderGeometry(.42, .42, .9, 10), wallPts = [];
@@ -540,6 +608,7 @@ const Snd = {
     this.o1.frequency.setTargetAtTime(Math.max(20, f), t, .03); this.o2.frequency.setTargetAtTime(Math.max(20, f * (T.eng === 'e' ? 1.5 : .5)), t, .03);
     this.lp.frequency.setTargetAtTime((T.eng === 4 ? 350 : 700) + thr * (T.eng === 4 ? 900 : 2600), t, .06);
     this.eg.gain.setTargetAtTime(live ? (T.eng === 'e' ? .03 + .03 * thr : .05 + .07 * thr) : 0, t, .06); this.dg.gain.setTargetAtTime(live ? Math.min(.09, slip * .12) : 0, t, .05); },
+  rumble(v) { if (!this.ac || !this.on) return; const a = this.ac, o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.value = 48 + Math.random() * 10; g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.09 * v, a.currentTime + .005); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + .04); o.connect(g); g.connect(this.master); o.start(); o.stop(a.currentTime + .06); },
   beep(f, d) { if (!this.ac || !this.on) return; const a = this.ac, o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; g.gain.setValueAtTime(.0001, a.currentTime); g.gain.exponentialRampToValueAtTime(.3, a.currentTime + .01); g.gain.exponentialRampToValueAtTime(.0001, a.currentTime + d); o.connect(g); g.connect(this.master); o.start(); o.stop(a.currentTime + d + .05); },
   whoosh() { if (!this.ac || !this.on) return; const a = this.ac, t = a.currentTime, s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = this.ns.buffer; f.type = 'bandpass'; f.Q.value = 1.4;
     f.frequency.setValueAtTime(350, t); f.frequency.exponentialRampToValueAtTime(3200, t + .45); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.4, t + .04); g.gain.exponentialRampToValueAtTime(.0001, t + .7);
@@ -590,9 +659,23 @@ const Input = {
 // the rear wheels only, so a hard stop in a turn swaps the ends). Slip angles give the lateral forces, saturating smoothly, so a kart slides
 // when you ask too much and catches when you ease off.
 function newKart(id, ai, name, up) { const T = spec(id, up); return { id, T, ai, name, x: 0, z: 0, h: 0, u: 0, v: 0, r: 0, delta: 0, ax: 0, gear: 1, rpm: 0, idx: 0, d: 0, lap: 0, half: true, prog: 0, done: null, laps: [], lapStart: 0, skill: 1, lane: 0, laneBase: 0, mesh: null, slip: 0, wall: 0, y: 0, vy: 0, air: false, boost: 0 }; }
+// the loop: once you drive in, the kart follows the loop by itself; too slow and it slides back down
+function stepLoop(k, dt, Tk) {
+  const L = k.loop, lp = L.lp, sp = Math.sqrt(Math.max(4, L.u0 * L.u0 - 2 * G0 * k.y)); L.th += sp * dt / LOOP_R;
+  if (!L.ok && L.th > Math.PI * .6) { L.back = true; }
+  if (L.back) { L.th -= 2 * sp * dt / LOOP_R; if (L.th <= 0) { k.loop = null; k.y = 0; k.u = 2; k.v = 0; k.r = 0; k.loopFail = 1; return; } }
+  const th = Math.min(L.th, Math.PI * 2), s = LOOP_R * Math.sin(th) + LOOP_L * th / (Math.PI * 2), d = lp.o - LOOP_W / 2 + LOOP_W * th / (Math.PI * 2) + (L.d0 - lp.o + LOOP_W / 2) * Math.max(0, 1 - th / .8);
+  const f = s / DS, i0 = Math.floor(f), a = Tk.P[(lp.i + i0) % Tk.N], b = Tk.P[(lp.i + i0 + 1) % Tk.N], t = f - i0;
+  const px = lerp(a.x, b.x, t), pz = lerp(a.z, b.z, t); k.x = px + a.rx * d; k.z = pz + a.rz * d; k.h = a.h; k.y = LOOP_R * (1 - Math.cos(th)); k.u = sp; k.v = 0; k.r = 0; k.loopTh = th;
+  const Lc = locate(Tk, k.x, k.z, k.idx); k.idx = Lc.i; k.d = Lc.d;
+  if (L.th >= Math.PI * 2) { k.loop = null; k.y = 0; k.u = L.u0; k.loopTh = 0; k.stuntPts = (k.stuntPts || 0) + LOOP_PTS; k.loopDone = 1; if (!k.ai) k.boost = BOOST_T; }
+}
 function stepKart(k, inp, dt, Tk) {
+  if (k.loop) { stepLoop(k, dt, Tk); return; }
   const T = k.T, Lc = locate(Tk, k.x, k.z, k.idx); k.idx = Lc.i; k.d = Lc.d;
-  const air = k.air, bk = k.bank || 0, off = Math.abs(k.d) > HW + .25 && !air && !bk, mu = air ? 0 : T.mu * (off ? .62 : 1) * (1 + .5 * bk), m = T.m;   // on the banked wall the slope holds you in: more grip   // in the air the tyres have nothing to grip
+  const pk = Tk.P[k.idx].k, ad = Math.abs(k.d), kerb = !k.air && Math.abs(pk) >= 1 / 75 && Math.sign(k.d) === -Math.sign(pk) && ad > HW - .1 && ad < HW + 1.1; k.kerb = kerb;   // riding the kerb on the inside of a bend
+  if (!k.ai) k.temp = Math.min(1, (k.temp || 0) + dt * (Math.abs(k.u) / 900 + (k.slip || 0) * .25));   // your tyres start cold and grip a bit less until they warm up (sliding warms them faster)
+  const air = k.air, bk = k.bank || 0, pp = k.pipe, off = ad > HW + .25 && !air && !bk && !pp && !kerb, mu = air ? 0 : T.mu * (off ? .62 : kerb ? .94 : 1) * (1 + .5 * bk) * (k.ai ? 1 : .93 + .07 * (k.temp || 0)), m = T.m;   // on the banked wall the slope holds you in: more grip   // in the air the tyres have nothing to grip
   // steering: full lock (about 20 degrees) when slow; with keys or touch the lock tapers with speed like a careful driver's hands
   const u = k.u, au = Math.abs(u), sf = inp.analog ? 1 / (1 + au / 34) : 1 / (1 + au / 19), dT = inp.steer * .36 * sf;
   k.delta += clamp(dT - k.delta, -2.4 * dt, 2.4 * dt);
@@ -617,9 +700,12 @@ function stepKart(k, inp, dt, Tk) {
   const drag = T.kd * (1 - .32 * (k.draft || 0)) * (k.boost > 0 ? .5 : 1) * u * au +   // tucked in behind another kart the air is already moving: less drag
     Math.sign(u) * (air ? 0 : .016 * m * G0 + (off ? .1 * m * G0 : 0)) * Math.min(1, au / .3);
   // boost pad: a strong push forwards for a moment, past the kart's normal top speed
+  // on the half-pipe's curved wall gravity pulls you back down to the floor
+  let gU = 0, gV = 0; if (pp && pp.e > 0 && !air) { const sa = Math.min(1, pp.e / PIPE_R), ca = Math.sqrt(1 - sa * sa), pt = Tk.P[k.idx], gl = -Math.sign(k.d) * G0 * sa * Math.max(ca, .25) * pp.f;
+    gU = gl * (pt.rx * Math.cos(k.h) + pt.rz * Math.sin(k.h)); gV = gl * (-pt.rx * Math.sin(k.h) + pt.rz * Math.cos(k.h)); }
   let bst = 0; if (k.boost > 0) { k.boost -= dt; if (!air && u > 0 && u < T.top + BOOST_TOP && inp.thr > .2 && !(inp.brk > 0)) bst = BOOST_ACC; }   // lifting off or braking cancels the push
   const cd = Math.cos(k.delta), sd = Math.sin(k.delta);
-  const du = (Fxr + Fxf * cd - Fyf * sd - drag) / m + bst + k.v * k.r, dv = (Fyf * cd + Fxf * sd + Fyr) / m - u * k.r - (air || !bk ? 0 : bk * Tk.bank.side * G0 * Math.sin(BANK_A) * .6), dr = (AX * (Fyf * cd + Fxf * sd) - BX * Fyr) / T.Iz - 5 * k.r * Math.min(1, au / 6);   // the solid rear axle scrubs and resists yaw
+  const du = (Fxr + Fxf * cd - Fyf * sd - drag) / m + bst + gU + k.v * k.r, dv = (Fyf * cd + Fxf * sd + Fyr) / m + gV - u * k.r - (air || !bk ? 0 : bk * Tk.bank.side * G0 * Math.sin(BANK_A) * .6), dr = (AX * (Fyf * cd + Fxf * sd) - BX * Fyr) / T.Iz - 5 * k.r * Math.min(1, au / 6);   // the solid rear axle scrubs and resists yaw
   if (air) { k.u -= drag / m * dt; k.r = lerp(k.r, inp.steer * .55, Math.min(1, dt * 6)); } else { k.u += du * dt; k.v += dv * dt; k.r += dr * dt; } k.ax = du - k.v * k.r; k.axS = (k.axS || 0) + (k.ax - (k.axS || 0)) * Math.min(1, dt * 10);   // in the air you can turn a little (arcade air control), and the kart keeps flying where it points   // the chassis takes a moment to pitch
   if (au < .6 && !(inp.thr > 0) && Math.abs(drive) < 1) { k.v *= Math.exp(-dt * 8); k.r *= Math.exp(-dt * 8); if (au < .15 && inp.brk > 0 && u >= 0) k.u = 0; }
   k.h = wrapA(k.h + k.r * dt);
@@ -628,15 +714,27 @@ function stepKart(k, inp, dt, Tk) {
   // up and down: drive up a ramp, fly off the end, fall back down
   { const L1 = locate(Tk, k.x, k.z, k.idx); k.idx = L1.i; k.d = L1.d; const gh = stuntGround(Tk, k), y0 = k.y;
     if (k.air) { k.vy -= G0 * dt; k.y += k.vy * dt;
-      if (inp.trick && k.trick == null) k.trick = 0;   // a trick: a full barrel roll, only in the air
-      if (k.trick != null && k.trick < 1) k.trick = Math.min(1, k.trick + dt / TRICK_T);
-      if (k.y <= gh) { k.land = Math.max(k.land || 0, -k.vy); k.y = gh; k.vy = 0; k.air = false; k.mega = false;
-        if (k.trick != null) { if (k.trick >= 1) { k.trickLand = 1; if (!k.ai) k.boost = BOOST_T; } else { k.trickLand = -1; k.u *= .5; k.r += (Math.random() - .5) * 3; } k.trick = null; }   // land it straight: a free boost; land mid-roll: a big wobble
+      // tricks, only in the air: T alone = barrel roll, T while steering = 360 spin that way, T while braking = backflip. Finish one and start another for a combo
+      if (inp.trick && k.trick == null) { k.trick = 0; k.trickType = inp.brk > 0 ? 'flip' : Math.abs(inp.steer) > .3 ? 'spin' : 'roll'; k.trickDir = Math.sign(inp.steer) || 1; }
+      if (k.trick != null) { k.trick += dt / TRICKS[k.trickType].t;
+        if (k.trick >= 1) { k.combo = (k.combo || 0) + 1; const pts = TRICKS[k.trickType].pts * k.combo; k.airPts = (k.airPts || 0) + pts; k.trickDone = { type: k.trickType, pts, combo: k.combo }; k.trick = null; } }
+      if (k.y <= gh) { k.land = Math.max(k.land || 0, -k.vy); k.y = gh; k.vy = 0; k.air = false;
+        if (k.trick != null) { k.trickLand = -1; k.u *= .5; k.r += (Math.random() - .5) * 3; k.trick = null; }   // landed mid-trick: a big wobble and the points are lost
+        else if (k.combo) { const pts = (k.airPts || 0) * (k.mega ? 2 : 1); k.stuntPts = (k.stuntPts || 0) + pts; k.trickLand = pts; if (!k.ai) k.boost = BOOST_T; }   // landed clean: bank the points (double off the mega jump) and a free boost
+        k.combo = 0; k.airPts = 0; k.mega = false; k.pipeAir = false;   // land it straight: a free boost; land mid-roll: a big wobble
         for (const j of Tk.jumps) if (j.mega && Math.abs(k.d) < HW + 1) { const r = relAlong(Tk, k, j.i) - j.len; if (r > GAP0 && r < GAP1) { k.splash = 1; k.u = Math.min(k.u, 5); k.v = 0; k.r = 0; } } } }   // short of the far bank: into the water
-    else if (gh >= y0 - .02 || (k.bank && y0 - gh < .4) || (!k.lastRamp && y0 - gh < .15)) { k.vy = clamp((gh - y0) / dt, -4, k.ramp ? k.ramp.vmax : 4); k.y = gh; }   // up a ramp the climb is capped so the fastest karts don't fly right past the landing
+    else if (k.pipe && k.pipe.e >= PIPE_R * .93 && (gh >= y0 - .3)) {   // over the lip of the half-pipe: your sideways speed turns into straight-up speed
+      const pt = Tk.P[k.idx], ch = Math.cos(k.h), sh = Math.sin(k.h), vx = ch * k.u - sh * k.v, vz = sh * k.u + ch * k.v, out = Math.sign(k.d) * (vx * pt.rx + vz * pt.rz);
+      if (out > 1) { const nx = vx - Math.sign(k.d) * out * pt.rx, nz = vz - Math.sign(k.d) * out * pt.rz; k.u = nx * ch + nz * sh; k.v = -nx * sh + nz * ch; k.air = true; k.vy = Math.min(9, out); k.y = gh; k.noTrick = k.ai && Math.random() > .45; k.pipeAir = true; }
+      else { k.vy = 0; k.y = gh; } }
+    else if (gh >= y0 - .02 || ((k.bank || k.pipe) && y0 - gh < .4) || (!k.lastRamp && y0 - gh < .15)) { k.vy = clamp((gh - y0) / dt, -4, k.ramp ? k.ramp.vmax : k.pipe ? 12 : 4); k.y = gh; }   // up a ramp the climb is capped so the fastest karts don't fly right past the landing
     else { k.air = true; k.vy = Math.max(0, k.vy); k.y = y0 + k.vy * dt; k.noTrick = k.ai && Math.random() > .45; k.mega = !!(k.lastRamp && k.lastRamp.mega); if (k.mega && !k.ai) k.megaShow = true; }
     if (k.ramp) k.lastRamp = k.ramp; else if (!k.air) k.lastRamp = null;
     if (!k.air) for (const q of Tk.hops) { const r = relAlong(Tk, k, q.i); if (r >= 0 && r <= q.len && Math.abs(k.d - q.o) < q.w / 2 && k.u > 4) { k.air = true; k.vy = HOP_VY; k.y += .02; k.noTrick = k.ai && Math.random() > .45; k.hopHit = true; } }
+    if (k.pipe && Math.abs(k.d) > PIPE_IN + PIPE_R) { const pt = Tk.P[k.idx], bk2 = Math.sign(k.d) * (Math.abs(k.d) - PIPE_IN - PIPE_R); k.x -= pt.rx * bk2; k.z -= pt.rz * bk2; k.d -= bk2; }   // the top edge of the pipe
+    if (!k.air) for (const lp of Tk.loops) { const r = relAlong(Tk, k, lp.i); if (r >= 0 && r < 1.2 && Math.abs(k.d - lp.o) < 4 && k.u > 3 && Math.cos(wrapA(k.h - Tk.P[k.idx].h)) > .7) { k.loop = { lp, th: 0, d0: k.d, u0: k.u, ok: k.u >= Math.sqrt(5 * G0 * LOOP_R) * .93 }; return; } }
+    for (const rg of Tk.rings) { const r = relAlong(Tk, k, rg.i) - rg.s; if (Math.abs(r) < .8 && k.ringLast !== rg && Math.hypot(k.d - rg.o, k.y + .5 - rg.h) < rg.R) { k.ringLast = rg; k.stuntPts = (k.stuntPts || 0) + RING_PTS; k.ringHit = 1; if (!k.ai) k.boost = Math.max(k.boost || 0, .6); } }
+    if (!k.air) k.ringLast = null;
     if (!k.air && !(k.ai && T.top > 40)) for (const q of Tk.pads) {   // the very fastest computer karts can't handle the extra speed, so pads don't push them
      const r = relAlong(Tk, k, q.i); if (r >= 0 && r <= q.len && Math.abs(k.d - q.o) < q.w / 2 + .3) { if (!(k.boost > .2)) k.boostHit = true; k.boost = BOOST_T; } } }
   // engine revs and gears (direct drive karts rev with road speed above the clutch's bite; shifters change up and down by themselves)
@@ -651,7 +749,7 @@ function stepKart(k, inp, dt, Tk) {
 }
 function collide(a, b) {
   const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz), R = a.T.cla || b.T.cla ? 1.6 : 1.35;
-  if (d < R && d > .001 && Math.abs(a.y - b.y) < .7 && !a.bank && !b.bank) { const ma = a.T.m, mb = b.T.m, push = (R - d), nx = dx / d, nz = dz / d; a.x += nx * push * mb / (ma + mb); a.z += nz * push * mb / (ma + mb); b.x -= nx * push * ma / (ma + mb); b.z -= nz * push * ma / (ma + mb);
+  if (d < R && d > .001 && Math.abs(a.y - b.y) < .7 && !a.bank && !b.bank && !a.loop && !b.loop) { const ma = a.T.m, mb = b.T.m, push = (R - d), nx = dx / d, nz = dz / d; a.x += nx * push * mb / (ma + mb); a.z += nz * push * mb / (ma + mb); b.x -= nx * push * ma / (ma + mb); b.z -= nz * push * ma / (ma + mb);
     const ua = a.u, ub = b.u; a.u = lerp(ua, ub, .2 * mb / (ma + mb)); b.u = lerp(ub, ua, .2 * ma / (ma + mb)); }
 }
 // the racing speed for a kart class at each point of a track: cornering on most of its grip, braking with the brakes it has
@@ -674,7 +772,8 @@ function aiInput(k, Tk, others) {
   const prof = profileFor(Tk, T); let vt = 1e9; const dec = (T.frontBrakes ? .78 : .52) * T.mu * G0, bd = Math.min(140, u * u / (2 * dec) + 6);
   for (let s = 0; s < bd; s += DS * 2) vt = Math.min(vt, Math.sqrt(prof[(k.idx + Math.round(s / DS)) % N] ** 2 + 2 * dec * s));
   vt *= k.skill; const pk = P[k.idx].k; if (Math.abs(pk) > .004 && k.d * Math.sign(pk) < -HW + 2.2) vt *= .94;   // running out of road on the outside: ease off
-  return { trick: k.air && k.trick == null && k.vy > 2.3 && !k.noTrick && !k.mega, steer, thr: u < vt ? clamp((vt - u) * .8, .3, 1) : u < vt * 1.025 ? .15 : 0, brk: u > vt * 1.05 && (vt < T.top * k.skill * .99 || !(k.boost > 0)) ? clamp((u - vt) / 4, .2, 1) : 0, analog: true };
+  const aiTrick = k.air && k.trick == null && !k.combo && k.vy > 2.3 && !k.noTrick && !k.mega, tr = aiTrick ? (k.idx * 7 + k.num) % 3 : -1;   // computer karts do one trick of a kind that changes from jump to jump
+  return { trick: aiTrick, steer: aiTrick && tr === 1 ? 1 : steer, thr: u < vt ? clamp((vt - u) * .8, .3, 1) : u < vt * 1.025 ? .15 : 0, brk: aiTrick && tr === 2 ? 1 : u > vt * 1.05 && (vt < T.top * k.skill * .99 || !(k.boost > 0)) ? clamp((u - vt) / 4, .2, 1) : 0, analog: true };
 }
 
 // ------------------------------------------------------------------ 3D karts: a tube chassis on a floor tray, the front fairing with the number panel, side pods,
@@ -683,57 +782,95 @@ function aiInput(k, Tk, others) {
 function makeKart(T, num) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const c1 = new THREE.Color(T.col[0]), c2 = new THREE.Color(T.col[1]);
-  const paint = new THREE.MeshStandardMaterial({ color: c1, roughness: .35, metalness: .15 }), trim = new THREE.MeshStandardMaterial({ color: c2, roughness: .5 }),
-    tube = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: .3, metalness: .85 }), dark = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: .75 }),
-    alu = new THREE.MeshStandardMaterial({ color: 0xc9ced4, roughness: .35, metalness: .7 }), suit = new THREE.MeshStandardMaterial({ color: c2.clone().lerp(new THREE.Color(0x1b2530), .45), roughness: .7 });
+  const paint = new THREE.MeshPhysicalMaterial({ color: c1, roughness: .28, metalness: .1, clearcoat: 1, clearcoatRoughness: .08 }), trim = new THREE.MeshPhysicalMaterial({ color: c2, roughness: .35, clearcoat: .6, clearcoatRoughness: .2 }),
+    tube = new THREE.MeshStandardMaterial({ color: 0xb4bcc4, roughness: .22, metalness: .95 }), dark = new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: .6 }),
+    alu = new THREE.MeshStandardMaterial({ color: 0xd2d7dc, roughness: .25, metalness: .9 }), suit = new THREE.MeshStandardMaterial({ color: c2.clone().lerp(new THREE.Color(0x1b2530), .45), roughness: .8 }),
+    rubber = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: .95 }), glove = new THREE.MeshStandardMaterial({ color: 0x24262b, roughness: .85 }), seatM = new THREE.MeshPhysicalMaterial({ color: 0x1a1d22, roughness: .3, clearcoat: .8 }),
+    white = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .5 });
+  for (const m of [dark, suit, glove, seatM, trim]) m.envMapIntensity = .35; rubber.envMapIntensity = .12; paint.envMapIntensity = .6;   // only the paint and the metal shine much
   const add = (geo, mm, x, y, z, p) => { const o = new THREE.Mesh(geo, mm); o.position.set(x, y, z); o.castShadow = true; (p || body).add(o); return o; };
   const rod = (a, b, r, mm) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), o = add(new THREE.CylinderGeometry(r, r, d.length(), 8), mm, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); return o; };
+  // a box with rounded edges, like moulded kart plastic: x long, y high, z wide
+  const rbox = (w, h, d, r) => { const s = new THREE.Shape(), a = w / 2 - r, b = h / 2 - r, c = Math.min(a, b) * .5; s.moveTo(-a + c, -b); s.lineTo(a - c, -b); s.quadraticCurveTo(a, -b, a, -b + c); s.lineTo(a, b - c); s.quadraticCurveTo(a, b, a - c, b); s.lineTo(-a + c, b); s.quadraticCurveTo(-a, b, -a, b - c); s.lineTo(-a, -b + c); s.quadraticCurveTo(-a, -b, -a + c, -b);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: Math.max(.001, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 4 }); geo.translate(0, 0, -(d - 2 * r) / 2); geo.computeVertexNormals(); return geo; };
+  // the race number, white with black figures
+  const numTex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#f4f4f2'; x.beginPath(); x.arc(32, 32, 30, 0, 7); x.fill(); x.fillStyle = '#111'; x.font = '700 40px "Saira Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(num || 1), 32, 35); const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t; })();
+  const numM = new THREE.MeshStandardMaterial({ map: numTex, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 });
   // chassis rails and floor
   for (const sd of [-1, 1]) { rod([-.62, .1, sd * .32], [.55, .1, sd * .22], .016, tube); rod([.55, .1, sd * .22], [.78, .12, sd * .2], .016, tube); }
   rod([-.62, .1, -.32], [-.62, .1, .32], .02, tube); rod([.55, .1, -.22], [.55, .1, .22], .016, tube);
-  add(new THREE.BoxGeometry(.75, .015, .42), alu, .15, .09, 0);
-  rod([-.58, .18, -.62], [-.58, .18, .62], .025, tube);   // rear axle
+  add(new THREE.BoxGeometry(.75, .012, .42), alu, .15, .09, 0);
+  rod([-.58, .18, -.66], [-.58, .18, .66], .025, tube);   // rear axle, with the brake disc and its caliper
+  const disc = add(new THREE.CylinderGeometry(.09, .09, .012, 20), tube, -.58, .18, -.22); disc.rotation.x = Math.PI / 2; add(new THREE.BoxGeometry(.06, .07, .05), trim, -.52, .24, -.22);
   for (const sd of [-1, 1]) rod([.52, .17, sd * .25], [.52, .17, sd * .55], .014, tube);   // front stub axles
+  for (const sd of [-1, 1]) rod([.5, .2, sd * .5], [.62, .22, sd * .2], .008, tube);   // track rods to the steering
   if (T.bare) { rod([.55, .1, -.22], [.95, .16, 0], .014, tube); rod([.55, .1, .22], [.95, .16, 0], .014, tube); }   // the vintage kart: just a tube frame, no plastic
   else if (T.cla) {   // superkart: a full shell, a long nose, side radiators and a rear wing on two posts
-    const shell = add(new THREE.BoxGeometry(1.7, .28, 1.05), paint, .05, .32, 0); shell.scale.set(1, 1, 1);
-    const nose = add(new THREE.BoxGeometry(.6, .16, .9), paint, 1.0, .22, 0); nose.rotation.z = -.15;
-    add(new THREE.BoxGeometry(.06, .12, 1.3), trim, 1.3, .14, 0);
-    for (const sd of [-1, 1]) { add(new THREE.BoxGeometry(.7, .22, .12), trim, -.1, .32, sd * .58); rod([-.75, .35, sd * .3], [-.85, .75, sd * .3], .02, dark); }
-    add(new THREE.BoxGeometry(.32, .04, 1.1), trim, -.88, .78, 0);
-    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(.34, .2, .03), paint, -.88, .76, sd * .55);
+    add(rbox(1.7, .28, 1.05, .08), paint, .05, .32, 0);
+    add(rbox(.62, .16, .9, .06), paint, 1.0, .22, 0).rotation.z = -.15;
+    add(rbox(.1, .08, 1.3, .03), trim, 1.3, .14, 0);
+    for (const sd of [-1, 1]) { add(rbox(.7, .22, .12, .04), trim, -.1, .32, sd * .58); rod([-.75, .35, sd * .3], [-.85, .75, sd * .3], .02, dark); const n = add(new THREE.CircleGeometry(.11, 20), numM, -.1, .33, sd * .645); n.rotation.y = sd > 0 ? 0 : Math.PI; }
+    add(rbox(.34, .05, 1.1, .02), trim, -.88, .78, 0);
+    for (const sd of [-1, 1]) add(rbox(.36, .2, .03, .01), paint, -.88, .76, sd * .55);
   } else {
-    // front fairing (the nassau panel carries the number), nose cone, side pods and the rear bumper
-    const nas = add(new THREE.BoxGeometry(.05, .32, .34), paint, .62, .33, 0); nas.rotation.z = -.35;
-    add(new THREE.BoxGeometry(.32, .14, .9), paint, .86, .17, 0);
-    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(.66, .16, .16), paint, .03, .2, sd * .52);
-    add(new THREE.BoxGeometry(.22, .14, 1.3), trim, -.82, .18, 0);
-    // number on the nose
-    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = '#f4f4f2'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#111'; x.font = '700 44px "Saira Condensed", Arial Narrow, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(num || 1), 32, 36);
-    const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; const np = add(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ map: tex }), .66, .36, 0); np.rotation.y = Math.PI / 2; np.rotation.x = 0; np.rotateX(-.35);
+    // front fairing (the nassau panel carries the number), the nose cone, rounded side pods and the rear bumper
+    const nas = add(rbox(.06, .34, .38, .025), paint, .62, .33, 0); nas.rotation.z = -.35;
+    add(rbox(.34, .16, .95, .06), paint, .87, .17, 0);
+    add(rbox(.04, .03, .9, .012), trim, 1.02, .2, 0);   // a stripe across the nose
+    for (const sd of [-1, 1]) { add(rbox(.68, .17, .18, .06), paint, .03, .2, sd * .52); add(rbox(.5, .03, .185, .01), trim, .0, .25, sd * .52);
+      const n = add(new THREE.CircleGeometry(.07, 20), numM, .12, .2, sd * .612); n.rotation.y = sd > 0 ? 0 : Math.PI; }
+    add(rbox(.24, .16, 1.34, .06), trim, -.83, .18, 0);
+    const np = add(new THREE.CircleGeometry(.1, 20), numM, .655, .36, 0); np.rotation.y = Math.PI / 2; np.rotateX(-.35); np.position.x += .02;
   }
-  // seat, steering column and wheel, pedals
-  add(new THREE.BoxGeometry(.36, .36, .4), dark, -.22, .32, 0).rotation.z = .25;
-  rod([.5, .2, 0], [.26, .5, 0], .015, tube); const sw = add(new THREE.TorusGeometry(.14, .02, 6, 16), dark, .25, .52, 0); sw.rotation.y = Math.PI / 2; sw.rotation.x = .9; sw.rotation.z = .5;
-  // engine on the right with carb and exhaust, radiator on the left for the water-cooled two-strokes
-  if (T.eng !== 'e') { add(new THREE.BoxGeometry(.26, .28, .22), alu, -.3, .3, .38); add(new THREE.CylinderGeometry(.07, .07, .18, 10), dark, -.18, .44, .38);
-    const ex = add(new THREE.CylinderGeometry(.045, .06, .55, 10), tube, -.62, .32, .45); ex.rotation.z = Math.PI / 2; }
-  else add(new THREE.BoxGeometry(.5, .16, .5), dark, -.28, .22, .1);   // battery box
-  if (T.gears || T.eng === 2) add(new THREE.BoxGeometry(.06, .3, .26), alu, -.05, .38, -.42);
-  // driver: suit, arms to the wheel, helmet with a visor
-  add(new THREE.CylinderGeometry(.17, .21, .5, 12), suit, -.18, .66, 0).rotation.z = .25;
-  for (const sd of [-1, 1]) { rod([-.12, .82, sd * .16], [.12, .6, sd * .15], .045, suit); rod([.12, .6, sd * .15], [.25, .55, sd * .1], .04, suit); rod([-.05, .35, sd * .12], [.42, .28, sd * .12], .055, suit); }
-  add(new THREE.SphereGeometry(.16, 16, 12), paint, -.08, 1.02, 0);
-  const visor = add(new THREE.SphereGeometry(.163, 16, 8, -Math.PI / 3, Math.PI / 1.5, Math.PI / 3, Math.PI / 4), new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: .1, metalness: .6 }), -.08, 1.02, 0); visor.rotation.y = -Math.PI / 2;
-  // wheels: 10 in fronts, wider 11 in rears
-  const wheels = [];
+  // a bucket seat, the steering column and a three-spoke wheel
+  const seat = new THREE.Group(); seat.position.set(-.22, .2, 0); seat.rotation.z = .25; body.add(seat);
+  add(rbox(.34, .05, .36, .02), seatM, .02, 0, 0, seat); add(rbox(.05, .44, .38, .02), seatM, -.15, .22, 0, seat);
+  for (const sd of [-1, 1]) add(rbox(.3, .2, .04, .015), seatM, -.02, .1, sd * .19, seat);
+  rod([.5, .2, 0], [.26, .5, 0], .015, tube);
+  const swg0 = new THREE.Group(); swg0.position.set(.25, .52, 0); swg0.rotation.z = .9 - Math.PI / 2; body.add(swg0); const swg = new THREE.Group(); swg0.add(swg);
+  const swr = add(new THREE.TorusGeometry(.14, .02, 8, 24), dark, 0, 0, 0, swg); swr.rotation.y = Math.PI / 2;
+  for (const a of [0, 2.1, -2.1]) { const sp = add(new THREE.BoxGeometry(.012, .13, .022), alu, 0, Math.cos(a) * .065, Math.sin(a) * .065, swg); sp.rotation.x = -a; }
+  // engine on the right: finned cylinder, air box, chain to the axle and a curved exhaust; the electric kart has a battery box
+  if (T.eng !== 'e') {
+    add(rbox(.26, .2, .22, .03), alu, -.3, .26, .38);
+    for (let n = 0; n < 5; n++) add(new THREE.BoxGeometry(.2, .012, .2), alu, -.29, .38 + n * .028, .38);
+    add(new THREE.CylinderGeometry(.04, .04, .06, 10), dark, -.29, .52, .38);   // spark plug cap
+    add(rbox(.2, .14, .14, .04), dark, -.08, .34, .28);   // air box
+    const sprk = add(new THREE.CylinderGeometry(.085, .085, .012, 18), dark, -.58, .18, .3); sprk.rotation.x = Math.PI / 2;
+    rod([-.34, .2, .3], [-.58, .265, .3], .008, dark); rod([-.34, .16, .3], [-.58, .095, .3], .008, dark);   // the chain
+    const path = new THREE.CatmullRomCurve3([[-.3, .3, .5], [-.38, .36, .58], [-.55, .38, .6], [-.72, .34, .56], [-.82, .3, .52]].map((p) => new THREE.Vector3(...p)));
+    add(new THREE.TubeGeometry(path, 16, .045, 10, false), tube, 0, 0, 0);
+    const tip = add(new THREE.CylinderGeometry(.035, .05, .12, 10, 1, true), dark, -.86, .29, .5); tip.rotation.z = Math.PI / 2;
+  } else { add(rbox(.5, .16, .5, .04), dark, -.28, .22, .1); add(new THREE.BoxGeometry(.3, .02, .3), new THREE.MeshBasicMaterial({ color: 0x2be8ff, toneMapped: false }), -.28, .305, .1); }
+  if (T.gears || T.eng === 2) add(rbox(.06, .3, .26, .02), alu, -.05, .38, -.42);
+  // the driver: a shaped race suit, arms bent to the wheel, gloves, boots on the pedals, a neck brace and a striped helmet with a visor
+  const torso = add(new THREE.LatheGeometry([[0, -.26], [.16, -.25], [.2, -.12], [.205, .05], [.2, .16], [.15, .25], [.07, .28], [0, .285]].map(([x, y]) => new THREE.Vector2(x, y)), 16), suit, -.18, .63, 0);
+  torso.scale.set(.72, 1, 1); torso.rotation.z = .25;
+  add(new THREE.BoxGeometry(.06, .3, .3), trim, -.08, .66, 0).rotation.z = .25;   // a stripe down the front of the suit
+  for (const sd of [-1, 1]) { const sh = [-.12, .82, sd * .17], el = [.08, .62, sd * .2], hd = [.25, .56, sd * .12];
+    rod(sh, el, .048, suit); rod(el, hd, .042, suit); add(new THREE.SphereGeometry(.048, 10, 8), suit, ...el); add(new THREE.SphereGeometry(.05, 10, 8), suit, ...sh);
+    add(new THREE.SphereGeometry(.045, 10, 8), glove, ...hd).scale.set(1, 1.2, 1);
+    rod([-.1, .32, sd * .12], [.18, .38, sd * .13], .06, suit); rod([.18, .38, sd * .13], [.42, .26, sd * .12], .05, suit); add(new THREE.SphereGeometry(.058, 10, 8), suit, .18, .38, sd * .13);
+    add(rbox(.14, .07, .08, .025), dark, .46, .25, sd * .12); }
+  add(new THREE.TorusGeometry(.1, .035, 8, 16), dark, -.1, .87, 0).rotation.x = Math.PI / 2;   // neck brace
+  add(new THREE.SphereGeometry(.16, 20, 14), paint, -.08, 1.02, 0);
+  const band = add(new THREE.TorusGeometry(.158, .02, 6, 28), trim, -.08, 1.04, 0); band.rotation.y = Math.PI / 2; band.rotation.x = .25;
+  const visor = add(new THREE.SphereGeometry(.164, 16, 8, -Math.PI / 3, Math.PI / 1.5, Math.PI / 3, Math.PI / 4), new THREE.MeshStandardMaterial({ color: 0x0a0f14, roughness: .05, metalness: .9 }), -.08, 1.02, 0); visor.rotation.y = -Math.PI / 2;
+  // wheels: 10 in fronts, wider 11 in rears; round-shouldered slick tyres with a coloured sidewall line, and spoked rims
+  const wheels = [], tyreGeo = {}, tyreFor = (wd) => tyreGeo[wd] || (tyreGeo[wd] = new THREE.LatheGeometry([[.075, -wd / 2], [.118, -wd / 2], [.132, -wd / 2 + .012], [.14, -wd / 2 + .035], [.142, 0], [.14, wd / 2 - .035], [.132, wd / 2 - .012], [.118, wd / 2], [.075, wd / 2]].map(([x, y]) => new THREE.Vector2(x, y)), 26));
   for (const [x, z, front] of [[.52, .6, true], [.52, -.6, true], [-.58, .64, false], [-.58, -.64, false]]) {
-    const w = new THREE.Group(); w.position.set(x, .14, z); body.add(w); const wd = front ? .13 : .2;
-    const t = add(new THREE.CylinderGeometry(.14, .14, wd, 18), dark, 0, 0, 0, w); t.rotation.x = Math.PI / 2;
-    const rm = add(new THREE.CylinderGeometry(.08, .08, wd + .01, 10), alu, 0, 0, 0, w); rm.rotation.x = Math.PI / 2; wheels.push({ w, front });
+    const w = new THREE.Group(); w.position.set(x, .14, z); body.add(w); const wd = front ? .13 : .2, out = Math.sign(z);
+    const hub = new THREE.Group(); hub.rotation.x = Math.PI / 2; w.add(hub);   // the hub spins about its own y axis (render turns it)
+    add(tyreFor(wd), rubber, 0, 0, 0, hub);
+    const line = add(new THREE.TorusGeometry(.124, .005, 4, 28), trim, 0, out * (wd / 2 + .001), 0, hub); line.rotation.x = Math.PI / 2;
+    const rim = add(new THREE.CylinderGeometry(.078, .078, wd - .01, 18, 1, true), alu, 0, 0, 0, hub); rim.material = alu;
+    const face = add(new THREE.CylinderGeometry(.078, .078, .01, 18), alu, 0, out * (wd / 2 - .02), 0, hub);
+    for (let n = 0; n < 5; n++) { const a = n / 5 * Math.PI * 2, sp = add(new THREE.BoxGeometry(.024, .014, .07), tube, Math.cos(a) * .04, out * (wd / 2 - .012), Math.sin(a) * .04, hub); sp.rotation.y = -a + Math.PI / 2; }
+    add(new THREE.CylinderGeometry(.018, .018, .02, 6), trim, 0, out * (wd / 2 - .005), 0, hub);
+    wheels.push({ w, front, z, rear: !front });
   }
   if (T.sc) g.scale.setScalar(T.sc);   // a kid's kart
-  g.userData = { body, wheels }; return g;
+  g.userData = { body, wheels, swg }; return g;
 }
 
 // the driver's view: what you see from the seat (the kart's own model is hidden in this camera). The steering wheel sits
@@ -1037,6 +1174,8 @@ const Game = {
     $('rT').innerHTML = rows.map((r, i) => '<tr class="' + (r.k === me ? 'me' : '') + '"><td>' + (i + 1) + '</td><td><span class="sw" style="background:' + r.k.T.col[0] + '"></span>' + r.k.name + '</td><td>' + (r.k.done != null ? fmtT(r.t) : '+' + fmtT(r.t - rows[0].t)) + '</td></tr>').join('');
     if (earn) html += '+' + fmtN(earn) + ' credits'; if (pts) html += (html ? ' &middot; ' : '') + '+' + pts + ' licence points';
     if (!html) html = run.trial ? 'Time trials pay no credits' : fun ? 'The Apex Gold kart races for fun' : 'No prize money this time';
+    if (me.stuntPts) { const sk = 'stuntBest.' + run.track, sb = store.get(sk, 0); if (me.stuntPts > sb) store.set(sk, me.stuntPts);
+      html += '<small>Stunt points: ' + fmtN(me.stuntPts) + (me.stuntPts > sb ? ' · new best on this track!' : ' · best ' + fmtN(sb)) + '</small>'; }
     if (champLine) html += '<small>' + champLine + '</small>';
     if (standing) html += '<small>' + standing.slice(0, 8).map((s, i) => (i + 1) + '. ' + (s[0] === 'You' ? '<b style="color:var(--accent)">You</b>' : s[0]) + ' ' + s[1]).join(' &nbsp; ') + '</small>';
     if (rk1.i > rk0) html += '<small style="color:#46d98a">New licence: ' + rk1.name + '! New events and karts are open.</small>';
@@ -1058,19 +1197,27 @@ const Game = {
       stepRain(dt || 0, cam); Snd.rain(false); Song.update(false); R3.renderer.render(R3.scene, cam); return;
     }
     const me = this.player, live = (this.mode === 'run' || this.mode === 'done' || this.mode === 'count') && !this.paused;
+    for (const q of R3.rings || []) { q.t = Math.max(0, q.t - (dt || 0)); const sc = 1 + q.t * .6; q.m.scale.set(sc, sc, sc); q.m.material.emissive.setHex(q.t > 0 ? 0xb07000 : 0x6a4a00); }
     for (const k of this.karts) {
       const m = k.mesh, ud = m.userData, au = Math.abs(k.u); m.position.set(k.x, k.y, k.z); m.rotation.y = -k.h; m.visible = !(k === me && this.camMode === 2);
-      ud.body.rotation.x = clamp(-k.u * k.r * .006, -.06, .06) + (k.trick != null ? k.trick * Math.PI * 2 : 0) + (k.bank && T.bank ? -k.bank * BANK_A * T.bank.side : 0);   // a barrel roll in a trick; leaning with the banked wall k.pitch = lerp(k.pitch || 0, k.y > .01 ? Math.atan2(k.vy, Math.max(6, Math.abs(k.u))) * .9 : 0, Math.min(1, (dt || 0) * 9)); ud.body.rotation.z = clamp(-(k.ax || 0) * .004, -.03, .03) + k.pitch;   // nose up off the ramp, nose down coming in to land
-      for (const w of ud.wheels) { if (w.front) w.w.rotation.y = -k.delta * 1.1; w.w.children.forEach((c) => { c.rotation.y += k.u * dt / .14; }); }
+      const ay = k.air || k.loop ? 0 : k.u * k.r, lift = clamp((Math.abs(ay) - 11) * .007, 0, .055), rough = k.air || k.loop ? 0 : k.kerb ? .03 : Math.abs(k.d) > HW + .25 && !k.pipe && !k.bank ? .018 : 0;   // hard in a bend the kart leans out and lifts its inside rear wheel; kerbs and grass shake it
+      ud.body.position.y = rough * (Math.random() - .5) * Math.min(1, Math.abs(k.u) / 6); if (ud.swg) ud.swg.rotation.x = -k.delta * 4;
+      ud.body.rotation.x = clamp(-ay * .007, -.09, .09) + Math.sign(ay) * lift * -.6 + (k.trick != null && k.trickType === 'roll' ? k.trick * Math.PI * 2 : 0) + (k.bank && T.bank ? -k.bank * BANK_A * T.bank.side : 0) + (k.pipe && !k.air ? -Math.sign(k.d) * k.pipe.f * Math.asin(Math.min(1, k.pipe.e / PIPE_R)) : 0); k.pitch = lerp(k.pitch || 0, k.y > .01 && !k.loop ? Math.atan2(k.vy, Math.max(6, Math.abs(k.u))) * .9 : 0, Math.min(1, (dt || 0) * 9)); ud.body.rotation.z = clamp(-(k.axS || 0) * .006, -.05, .05) + k.pitch + (k.trick != null && k.trickType === 'flip' ? k.trick * Math.PI * 2 : 0) + (k.loop ? k.loopTh : 0); ud.body.rotation.y = k.trick != null && k.trickType === 'spin' ? -k.trickDir * k.trick * Math.PI * 2 : 0;   // nose up off the ramp, nose down coming in to land; the trick poses: roll, backflip, spin
+      for (const w of ud.wheels) { if (w.front) w.w.rotation.y = -k.delta * 1.1; if (w.rear) w.w.position.y = .14 + (Math.sign(w.z) === Math.sign(ay) ? lift : 0); w.w.children.forEach((c) => { c.rotation.y += k.u * dt / .14; }); }
       if (!live || this.mode === 'count') continue;
       // tyre smoke when sliding, dust on the grass
       const f = [Math.cos(k.h), Math.sin(k.h)], s = [-f[1], f[0]];
+      if (k === me && live && this.mode === 'run' && (k.kerb || rough) && Math.abs(k.u) > 4) { this.rumT = (this.rumT || 0) - dt; if (this.rumT <= 0) { this.rumT = k.kerb ? .055 : .09; Snd.rumble(k.kerb ? 1 : .5); } }   // brrrr over the kerb
       if (k.boostHit) { k.boostHit = false; if (k === me) { Snd.whoosh(); this.msg('BOOST!', '', .7); } }
       if (k.boost > 0) for (let n = 0; n < 3; n++) emit(k.x - f[0] * 1.05 + s[0] * (Math.random() - .5) * .5, k.y + .32, k.z - f[1] * 1.05 + s[1] * (Math.random() - .5) * .5, -f[0] * 6 + (Math.random() - .5), .6 + Math.random(), -f[1] * 6 + (Math.random() - .5), new THREE.Color(1, .45 + Math.random() * .4, .1), .35);   // boost flames
-      if (k.trickLand) { if (k === me) { if (k.trickLand > 0) { this.msg('Nice trick!', 'Free boost', 1.2); Snd.whoosh(); } else { this.msg('Bad landing!', 'Finish the spin before you land', 1.4); Snd.thud(8); } } k.trickLand = 0; }
+      if (k.trickDone) { if (k === me) { const d = k.trickDone; this.msg(TRICKS[d.type].name + '!', '+' + d.pts + (d.combo > 1 ? ' · combo x' + d.combo : ''), .9); Snd.beep(660 + d.combo * 110, .1); } k.trickDone = null; }
+      if (k.trickLand) { if (k === me) { if (k.trickLand > 0) { this.msg('Landed! +' + fmtN(k.trickLand), (k.mega ? 'Mega jump: double points · ' : '') + 'Free boost', 1.3); Snd.whoosh(); } else { this.msg('Bad landing!', 'Finish the spin before you land', 1.4); Snd.thud(8); } } k.trickLand = 0; }
       if (k.splash) { k.splash = 0; for (let n = 0; n < 40; n++) emit(k.x + (Math.random() - .5) * 2, .3, k.z + (Math.random() - .5) * 2, (Math.random() - .5) * 5, 3 + Math.random() * 4, (Math.random() - .5) * 5, new THREE.Color(.6, .8, 1), .9); if (k === me) { this.msg('Splash!', 'Too slow for the mega jump', 1.6); Snd.thud(10); } }
+      if (k.loopDone) { k.loopDone = 0; if (k === me) { this.msg('Loop! +' + LOOP_PTS, 'Free boost', 1.2); Snd.whoosh(); } }
+      if (k.loopFail) { k.loopFail = 0; if (k === me) { this.msg('Too slow!', 'Go faster into the loop', 1.4); Snd.thud(6); } }
+      if (k.ringHit) { k.ringHit = 0; const rr = R3.rings.find((q) => q.rg === k.ringLast); if (k === me) { if (rr) rr.t = .6; this.msg('Ring! +' + RING_PTS, '', .7); Snd.beep(1040, .08); setTimeout(() => Snd.beep(1400, .1), 70); for (let n = 0; n < 24; n++) emit(k.x, k.y + .6, k.z, (Math.random() - .5) * 6, Math.random() * 4, (Math.random() - .5) * 6, new THREE.Color(1, .8, .2), .6); } }
       if (k.hopHit) { k.hopHit = false; if (k === me) { Snd.beep(520, .08); setTimeout(() => Snd.beep(880, .12), 60); } }
-      if (k === me && k.air && !k.hinted && (this.trickHints || 0) < 3) { k.hinted = true; this.trickHints = (this.trickHints || 0) + 1; if (!this.msgT || this.msgT < .3) this.msg(this.touch ? 'Tap TRICK!' : 'Press T for a trick!', '', .8); }
+      if (k === me && k.air && !k.hinted && (this.trickHints || 0) < 3) { k.hinted = true; this.trickHints = (this.trickHints || 0) + 1; if (!this.msgT || this.msgT < .3) this.msg(this.touch ? 'Tap TRICK!' : 'Press T for a trick!', this.touch ? 'Hold ◀ ▶ to spin, BRAKE to flip' : 'Hold ← → to spin, ↓ to flip', 1); }
       if (!k.air) k.hinted = false;
       if (k.megaShow) { k.megaShow = false; this.msg('MEGA JUMP!', '', 1); }
       if (k.land) { if (k === me) Snd.thud(k.land); for (let n = 0; n < 14; n++) emit(k.x + (Math.random() - .5) * 1.6, .15, k.z + (Math.random() - .5) * 1.6, (Math.random() - .5) * 4, 1 + Math.random() * 2, (Math.random() - .5) * 4, new THREE.Color(.5, .5, .5), .6); if (k.land > 4) for (const sd of [-1, 1]) emit(k.x + s[0] * sd * .7, .1, k.z + s[1] * sd * .7, 0, 2, 0, new THREE.Color(1, .8, .3), .3); k.land = 0; }
@@ -1087,11 +1234,11 @@ const Game = {
     const f = [Math.cos(me.h), Math.sin(me.h)], au = Math.abs(me.u);
     if (this.cock) { this.cock.visible = this.camMode === 2; if (this.cock.visible) { this.cock.position.set(me.x, me.y, me.z); this.cock.rotation.y = -me.h; poseCockpit(this.cock, me); } }
     const near = this.camMode === 2 ? .06 : .3; if (cam.near !== near) { cam.near = near; cam.updateProjectionMatrix(); }
-    if (this.camMode === 2) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98 + me.y;   // your head leans out in the corners
+    if (this.camMode === 2) { const lean = clamp(me.u * me.r * .004, -.05, .05), ex = -.02, ez = lean, ey = .98 + me.y + (me.kerb && au > 4 ? (Math.random() - .5) * .03 : 0);   // your head leans out in the corners
       cam.position.set(me.x + f[0] * ex - f[1] * ez, ey, me.z + f[1] * ex + f[0] * ez); cam.lookAt(me.x + f[0] * 10 - f[1] * ez, ey - 1.7, me.z + f[1] * 10 + f[0] * ez); }
-    else { const mg = me.mega ? 1 : 0, back = (this.camMode === 1 ? 8.5 : 4.6) + mg * 4, up = (this.camMode === 1 ? 3.2 : 1.9) + mg * 1.5, slipA = au > 3 ? clamp(Math.atan2(me.v, me.u), -.7, .7) : 0, hd = me.h + slipA * .6, tx = me.x - Math.cos(hd) * back, tz = me.z - Math.sin(hd) * back;
+    else { const mg = me.mega || me.loop ? 1 : 0, back = (this.camMode === 1 ? 8.5 : 4.6) + mg * 4, up = (this.camMode === 1 ? 3.2 : 1.9) + mg * 1.5, slipA = au > 3 ? clamp(Math.atan2(me.v, me.u), -.7, .7) : 0, hd = me.h + slipA * .6, tx = me.x - Math.cos(hd) * back, tz = me.z - Math.sin(hd) * back;
       this.cp = this.cp || { x: tx, z: tz }; const k2 = 1 - Math.exp(-dt * 10); this.cp.x += (tx - this.cp.x) * k2; this.cp.z += (tz - this.cp.z) * k2;
-      this.cy = lerp(this.cy || 0, me.y, 1 - Math.exp(-dt * 14)); cam.position.set(this.cp.x, up + this.cy, this.cp.z); cam.lookAt(me.x + f[0] * 4, .8 + me.y, me.z + f[1] * 4); }   // the camera rises with you over a jump, a little behind
+      this.cy = lerp(this.cy || 0, me.y, 1 - Math.exp(-dt * 14)); cam.position.set(this.cp.x, up + this.cy + (me.kerb && au > 4 ? (Math.random() - .5) * .04 : 0), this.cp.z); cam.lookAt(me.x + f[0] * 4, .8 + me.y, me.z + f[1] * 4); }   // the camera rises with you over a jump, a little behind
     cam.fov += ((66 + Math.min(16, au * .32) + (me.boost > 0 ? 8 : 0)) - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix();
     R3.sun.position.set(me.x + 220, 300, me.z + 140); R3.sun.target.position.set(me.x, 0, me.z); R3.sky.position.set(cam.position.x, 0, cam.position.z);
     R3.renderer.render(R3.scene, cam);
@@ -1101,7 +1248,7 @@ const Game = {
     $('hL').textContent = 'Lap ' + clamp(me.lap, 1, run.laps) + ' / ' + run.laps;
     $('hC').textContent = fmtT(this.mode === 'count' ? 0 : me.done != null ? me.laps[me.laps.length - 1] : this.clock - me.lapStart);
     const best = me.laps.length ? Math.min(...me.laps) : null, rec = store.get(this.bestKey(T.key, run.kid, run.wet), null);
-    $('hS').textContent = 'Best ' + fmtT(best) + (rec ? ' · Record ' + fmtT(rec) : '');
+    $('hS').textContent = 'Best ' + fmtT(best) + (rec ? ' · Record ' + fmtT(rec) : '') + (me.stuntPts ? ' · Stunts ' + fmtN(me.stuntPts) : '');
     $('hV').textContent = Math.round(au * 3.6);
     $('hG').textContent = MT.gears > 1 ? (me.u < -.5 ? 'R' : String(me.gear)) : MT.eng === 'e' ? 'E' : 'D';
     const rp = clamp((me.rpm - MT.rev[0]) / (MT.rev[1] - MT.rev[0]), 0, 1), ri = $('hRi'); ri.style.width = Math.round(rp * 100) + '%'; ri.style.background = rp > .93 ? '#ff3d3d' : rp > .8 ? '#ffb52e' : '#cfd8e0';
@@ -1138,6 +1285,9 @@ const Game = {
       for (const j of T.jumps) tick(j.i + 1, j.mega ? 14 : 10, j.mega ? '#ff3df0' : '#ffd400', j.mega ? 7 : 5);
       for (const q of T.hops) { const [u, v] = F(P[(q.i + 1) % N]); b.beginPath(); b.arc(u, v, 4.5, 0, 7); b.fillStyle = '#19c95a'; b.fill(); }
       if (T.bank) { b.beginPath(); for (let n = 0; n <= T.bank.n; n += 2) { const pp = P[(T.bank.a + n) % N], [u, v] = F(pp), o = 11 * T.bank.side; if (n) b.lineTo(u + pp.rx * o, v + pp.rz * o); else b.moveTo(u + pp.rx * o, v + pp.rz * o); } b.strokeStyle = '#2a9bff'; b.lineWidth = 4; b.stroke(); }
+      for (const lp of T.loops) { const [u, v] = F(P[(lp.i + 2) % N]); b.beginPath(); b.arc(u, v, 6, 0, 7); b.strokeStyle = '#ff3df0'; b.lineWidth = 3.5; b.stroke(); }
+      for (const Pp of T.pipes) for (const sd of [-1, 1]) { b.beginPath(); for (let n = 0; n <= Pp.n; n += 2) { const pp = P[(Pp.a + n) % N], [u, v] = F(pp), o = 10 * sd; if (n) b.lineTo(u + pp.rx * o, v + pp.rz * o); else b.moveTo(u + pp.rx * o, v + pp.rz * o); } b.strokeStyle = '#2be8ff'; b.lineWidth = 3.5; b.stroke(); }
+      for (const rg of T.rings) { const [u, v] = F(P[(rg.i + Math.round(rg.s / DS)) % N]); b.beginPath(); b.arc(u, v, 3.5, 0, 7); b.strokeStyle = '#ffc21a'; b.lineWidth = 2.5; b.stroke(); }
       // the start / finish line: a short chequered bar across the track
       { const p = P[0], [u, v] = F(p), a = Math.atan2(p.rz, p.rx); b.save(); b.translate(u, v); b.rotate(a); for (let i = -3; i < 3; i++) for (let j = 0; j < 2; j++) { b.fillStyle = (i + j) % 2 ? '#10161c' : '#ffffff'; b.fillRect(i * 4, -4 + j * 4, 4, 4); } b.restore(); }
       // the direction of the race: a chevron just after the line
