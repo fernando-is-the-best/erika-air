@@ -1,0 +1,21 @@
+# Apex access server on Cloudflare (codes, admin desk, messages, alerts, Karts online rooms).
+# See cloudflare/README.md for the set-up steps.
+name = "apex-access"
+main = "src/worker.js"
+compatibility_date = "2026-08-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "apex-access"
+database_id = "PASTE_DATABASE_ID"   # the GitHub workflow fills this in (or: npx wrangler d1 create apex-access)
+
+[vars]
+# the websites allowed to talk to this server (comma separated)
+ALLOWED_ORIGINS = "https://fernando-is-the-best.github.io,http://localhost:8080,http://127.0.0.1:8080"
+# the "Client ID" of the Google sign-in button (Google Cloud console -> APIs & Services -> Credentials)
+GOOGLE_CLIENT_ID = "PASTE_GOOGLE_CLIENT_ID"
+# Secrets (not in this file): ADMIN_EMAIL (the Google account that may open the admin desk) and SESSION_SECRET.
+# The GitHub workflow .github/workflows/cloudflare.yml sets them from the GitHub secrets of the same names.
+
+[triggers]
+crons = ["17 * * * *"]   # once an hour: clear old Karts rooms and old guess counters

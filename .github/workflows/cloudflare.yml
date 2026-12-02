@@ -1,0 +1,53 @@
+# Puts the Apex access server (cloudflare/) on Fernando's Cloudflare account.
+# Needs these GitHub secrets (Settings -> Secrets and variables -> Actions):
+#   CLOUDFLARE_API_TOKEN   a Cloudflare API token made from the "Edit Cloudflare Workers" template, plus D1 Edit
+#   CLOUDFLARE_ACCOUNT_ID  shown on the Cloudflare dashboard (Workers & Pages page, right side)
+#   ADMIN_EMAIL            the Google account that may open the admin desk
+#   SESSION_SECRET         any long random text (40+ letters and numbers)
+# Runs by itself when something in cloudflare/ changes, or by hand from the Actions tab.
+name: Cloudflare access server
+on:
+  workflow_dispatch:
+  push:
+    paths: ['cloudflare/**', '.github/workflows/cloudflare.yml']
+concurrency: cloudflare
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: cloudflare } }
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Test on this computer first
+        run: npm i --no-save miniflare@4 && node test.mjs
+      - name: Stop here if Cloudflare is not connected yet
+        id: ready
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "Cloudflare secrets are not added yet, so nothing was put online."; echo "go=no" >> "$GITHUB_OUTPUT"
+          else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Make the database (first time only) and fill in its id
+        if: steps.ready.outputs.go == 'yes'
+        run: |
+          id=$(npx --yes wrangler@4 d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const d=JSON.parse(s).find(x=>x.name==='apex-access');console.log(d?d.uuid:'')})")
+          if [ -z "$id" ]; then
+            npx --yes wrangler@4 d1 create apex-access
+            id=$(npx --yes wrangler@4 d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s).find(x=>x.name==='apex-access').uuid)})")
+          fi
+          sed -i "s/PASTE_DATABASE_ID/$id/" wrangler.toml
+          npx --yes wrangler@4 d1 execute apex-access --remote --file schema.sql
+      - name: Put the server online
+        if: steps.ready.outputs.go == 'yes'
+        run: npx --yes wrangler@4 deploy
+      - name: Set the secrets
+        if: steps.ready.outputs.go == 'yes'
+        env:
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+        run: |
+          if [ -n "$ADMIN_EMAIL" ]; then printf '%s' "$ADMIN_EMAIL" | npx --yes wrangler@4 secret put ADMIN_EMAIL; fi
+          if [ -n "$SESSION_SECRET" ]; then printf '%s' "$SESSION_SECRET" | npx --yes wrangler@4 secret put SESSION_SECRET; fi
