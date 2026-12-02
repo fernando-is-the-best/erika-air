@@ -121,7 +121,7 @@
       const [t, label, stars] = TIERS[i], g = GAMES[c[0]], done = st.done && st.done[t];
       return '<a class="dch ' + g[0] + (done ? ' done' : '') + (fresh[t] ? ' pop' : '') + '" href="' + g[2] + '">' +
         '<span class="tier">' + label + '<i>' + star.repeat(stars) + '</i></span>' +
-        '<span class="game">Erika <i>' + esc(g[1]) + '</i></span>' +
+        '<span class="game">Apex <i>' + esc(g[1]) + '</i></span>' +
         '<b>' + esc(c[1]) + '</b><span class="how">' + esc(c[2]) + '</span>' +
         (done ? '<span class="ok">' + tick + 'Done! +' + stars + ' star' + (stars > 1 ? 's' : '') + '</span>' : '<span class="go">Play &rsaquo;</span>') + '</a>';
     }).join('');
