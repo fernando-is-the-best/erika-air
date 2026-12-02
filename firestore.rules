@@ -91,7 +91,7 @@ service cloud.firestore {
         && request.resource.data.seen == false;
     }
 
-    // Erika Karts online rooms. The host makes kartRooms/{code}; a friend who knows the code leaves one connection offer in
+    // Apex Karts online rooms. The host makes kartRooms/{code}; a friend who knows the code leaves one connection offer in
     // kartRooms/{code}/joins/{their id} and the host writes back an answer. After that the two computers talk directly, not through here.
     match /kartRooms/{room} {
       allow get: if request.auth != null;
