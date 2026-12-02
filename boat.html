@@ -927,7 +927,7 @@ B.hull = function (o, mats) {
 B.World.prototype.makeBoat = function (type, cols, num, mine) {
   const T = B.TYPES[type], g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const env = this.envMap || null, M = (c, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: .4, side: THREE.DoubleSide, envMap: env, envMapIntensity: .35 }, o || {}));
-  const hc = new THREE.Color(cols[0]), ac = new THREE.Color(cols[1]);
+  const hc = new THREE.Color(cols[0]).convertSRGBToLinear(), ac = new THREE.Color(cols[1]).convertSRGBToLinear();   // sRGB hex to linear: the paint shows its true, rich colour
   const hullM = M(hc, { roughness: .22, metalness: .1, envMapIntensity: .7 }), accM = M(ac, { roughness: .3, envMapIntensity: .55 }), bottomM = M(hc.clone().multiplyScalar(.45), { roughness: .5 });
   const dark = M(0x16191d, { roughness: .55 }), metal = M(0x9aa3ab, { roughness: .3, metalness: .8 }), deckM = M(0x2a2f35, { roughness: .9 });
   const glass = M(0x3a5060, { roughness: .02, metalness: .3, transparent: true, opacity: .3, depthWrite: false, envMapIntensity: 1.4 });
@@ -962,16 +962,22 @@ B.World.prototype.makeBoat = function (type, cols, num, mine) {
   const suitM = M(0x1b2530, { roughness: .7 }), gloveM = M(0x0e1114, { roughness: .8 }), visorM = M(0x0a0f14, { roughness: .05, metalness: .7, envMapIntensity: 1.2 });
   const driver = (x, y, z) => {
     const n0 = body.children.length;
-    const torso = add(new THREE.CylinderGeometry(.19, .23, .62, 12), suitM, x, y, z); torso.scale.z = .85;
-    const sh = add(new THREE.SphereGeometry(.2, 12, 8), suitM, x + .01, y + .27, z); sh.scale.set(.7, .45, 1.25);
-    for (const sd of [-1, 1]) {
-      const s0 = [x + .03, y + .25, z + sd * .2], el = [x + .25, y + .02, z + sd * .25], hd = [x + .46, y + .1, z + sd * .16];
-      rod(s0, el, .055, suitM); rod(el, hd, .05, suitM); add(new THREE.SphereGeometry(.055, 8, 6), gloveM, ...hd);
+    // torso: a lathe with a chest, a waist and hips, under a life jacket in the team colour with black straps
+    const tp = [[0, -.31], [.2, -.31], [.22, -.2], [.19, -.02], [.22, .14], [.21, .24], [.13, .31], [0, .32]].map(([r, q]) => new THREE.Vector2(r, q));
+    const torso = add(new THREE.LatheGeometry(tp, 14), suitM, x, y, z); torso.scale.set(.85, 1, 1.05);
+    const vest = add(new THREE.LatheGeometry(tp.slice(2, 7).map((v) => new THREE.Vector2(v.x + .035, v.y)), 14), accM, x, y, z); vest.scale.set(.9, 1, 1.06);
+    for (const q of [-.1, .08]) { const st = add(new THREE.TorusGeometry(.215, .014, 5, 18), dark, x, y + q, z); st.rotation.x = Math.PI / 2; st.scale.set(.93, 1.08, 1); }
+    for (const sd of [-1, 1]) {   // arms: shoulder, a tapered upper arm and forearm, the elbow, a glove on the wheel
+      const s0 = [x + .03, y + .23, z + sd * .21], el = [x + .25, y + .01, z + sd * .26], hd = [x + .46, y + .1, z + sd * .16];
+      add(new THREE.SphereGeometry(.075, 10, 8), accM, ...s0); rod(s0, el, .058, suitM); add(new THREE.SphereGeometry(.052, 8, 6), suitM, ...el); rod(el, hd, .046, suitM);
+      const gl = add(new THREE.SphereGeometry(.055, 10, 8), gloveM, ...hd); gl.scale.set(1.2, .9, 1);
     }
-    add(new THREE.CylinderGeometry(.07, .08, .1, 10), suitM, x + .01, y + .36, z);   // neck
-    const h = add(new THREE.SphereGeometry(.17, 16, 12), accM, x + .02, y + .47, z);
-    const v = add(new THREE.SphereGeometry(.172, 16, 8, -Math.PI / 2.4, Math.PI / 1.2, Math.PI / 3, Math.PI / 4), visorM, x + .02, y + .47, z); v.rotation.y = -Math.PI / 2;
-    const chin = add(new THREE.SphereGeometry(.12, 12, 8), accM, x + .1, y + .37, z); chin.scale.set(.8, .6, 1);
+    add(new THREE.CylinderGeometry(.065, .075, .1, 10), suitM, x + .01, y + .36, z);   // neck
+    // helmet: a slightly long shell, a big tinted visor across the face, a chin guard and a stripe over the top
+    const h = add(new THREE.SphereGeometry(.17, 18, 14), accM, x + .02, y + .48, z); h.scale.set(1.08, 1, .96);
+    const v = add(new THREE.SphereGeometry(.176, 18, 8, -Math.PI / 2.4, Math.PI / 1.2, Math.PI / 2.9, Math.PI / 3.6), visorM, x + .02, y + .48, z); v.rotation.y = -Math.PI / 2;
+    const chin = add(new THREE.SphereGeometry(.12, 12, 8), accM, x + .1, y + .38, z); chin.scale.set(.85, .6, 1);
+    const stripe = add(new THREE.TorusGeometry(.172, .02, 5, 20, Math.PI), hullM, x + .02, y + .48, z); stripe.scale.set(1.08, 1, 1);
     if (!g.userData.eye) { const e = new THREE.Object3D(); e.position.set(x + .09, y + .48, z); body.add(e); g.userData.eye = e; g.userData.me = body.children.slice(n0).filter((o) => o !== e); }
     return h;
   };
@@ -995,7 +1001,9 @@ B.World.prototype.makeBoat = function (type, cols, num, mine) {
       rod([-L * .16, .58, sd * .2], [-.12, .92, sd * .17], .075, suit); rod([-.12, .92, sd * .17], [-.3, 1.25, sd * .14], .085, suit);   // shin, thigh
       rod([.1, 1.72, sd * .19], [L * .06, 1.2, sd * .3], .055, suit);                                     // arm to the grip
     }
-    rod([-.3, 1.25, 0], [.12, 1.75, 0], .2, suit);                                                        // torso, leaning forward
+    rod([-.3, 1.25, 0], [.12, 1.75, 0], .17, suit);                                                       // torso, leaning forward
+    { const vt = rod([-.2, 1.37, 0], [.08, 1.72, 0], .215, accM); vt.scale.set(1, 1, 1.1); add(new THREE.SphereGeometry(.17, 12, 8), suit, -.3, 1.25, 0).scale.set(1, .8, 1.25);   // life jacket, hips
+      for (const sd of [-1, 1]) { add(new THREE.SphereGeometry(.08, 10, 8), accM, .1, 1.72, sd * .19); const bt = add(new THREE.BoxGeometry(.3, .12, .13), dark, -L * .16 + .08, .53, sd * .2); bt.rotation.z = .1; } }   // shoulders, boots
     add(new THREE.SphereGeometry(.16, 14, 10), accM, .22, 1.92, 0);
     const v = add(new THREE.SphereGeometry(.162, 14, 8, -Math.PI / 2.4, Math.PI / 1.2, Math.PI / 3, Math.PI / 4), visorM, .22, 1.92, 0); v.rotation.y = -Math.PI / 2;
     g.userData.me = body.children.slice(n0); const e = new THREE.Object3D(); e.position.set(-.22, 1.95, 0); body.add(e); g.userData.eye = e; g.userData.ck = { kind: 'bars', bars: [L * .06, 1.2], pitch: -.34 };
