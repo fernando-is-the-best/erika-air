@@ -1,7 +1,11 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body class="neo neo-air">
 <meta charset="utf-8">
-<title>Erika Air</title>
+<title>Apex Air</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-apex-192.png">
+<script src="offline.js" defer></script>
+<script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&family=Saira:wdth,wght@100..125,600..800&family=Barlow:wght@400;500;600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
@@ -219,7 +223,7 @@ input[type=range] { accent-color: var(--accent); width: 140px; }
 @media (max-height: 520px) and (min-width: 600px) { .brand h1 { font-size: 26px; } .sheet { padding-top: 8px; } .panes { padding-top: 8px; } }
 .em{display:inline-block;font:700 10px/1 system-ui;letter-spacing:.06em;background:#c2331f;color:#fff;border-radius:4px;padding:3px 5px;margin-right:6px;vertical-align:2px}
 
-/* ---------- Erika Pro look: one design for every screen. Inter for text, Barlow Condensed for titles, solid dark panels with hairline
+/* ---------- Apex Pro look: one design for every screen. Inter for text, Barlow Condensed for titles, solid dark panels with hairline
    borders, colour only on what is selected and on the main button ---------- */
 :root { --f-body: "Inter", "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --pro-panel: linear-gradient(180deg, rgba(20,25,33,0.96), rgba(11,14,19,0.96));
   --pro-raise: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.025)); --pro-line: rgba(255,255,255,0.08); --pro-line2: rgba(255,255,255,0.16);
@@ -309,7 +313,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
 
   <section id="menu">
     <div class="sheet">
-      <div class="brand"><a class="racelink" href="./" title="Back to the home page with every game">&lsaquo; All games</a><h1>Erika <b>Air</b></h1><span id="brandSub">aircraft &middot; airfields &middot; 6-DOF physics</span><a class="racelink" href="gp.html" title="Erika Racing: circuit racing in a second game">Racing &rsaquo;</a><a class="racelink" href="boat.html" title="Erika Boats: powerboat racing">Boats &rsaquo;</a><a class="racelink" href="moto.html" title="Erika Moto: Grand Prix bikes">Moto &rsaquo;</a><a class="racelink" href="kart.html" title="Erika Karts: kart racing">Karts &rsaquo;</a><a class="racelink" href="train.html" title="Erika Trains: drive real trains">Trains &rsaquo;</a><a class="racelink" href="rocket.html" title="Erika Rockets: launch real rockets">Rockets &rsaquo;</a><a class="racelink" href="#" title="Send Fernando a message" onclick="if (window.ErikaAccess &amp;&amp; ErikaAccess.message) ErikaAccess.message(); return false;">Message Fernando</a><div class="wallet" id="wallet" title="Earn credits by completing challenges"></div></div>
+      <div class="brand"><a class="racelink" href="./" title="Back to the home page with every game">&lsaquo; All games</a><h1>Apex <b>Air</b></h1><span id="brandSub">aircraft &middot; airfields &middot; 6-DOF physics</span><a class="racelink" href="gp.html" title="Apex Racing: circuit racing in a second game">Racing &rsaquo;</a><a class="racelink" href="boat.html" title="Apex Boats: powerboat racing">Boats &rsaquo;</a><a class="racelink" href="moto.html" title="Apex Moto: Grand Prix bikes">Moto &rsaquo;</a><a class="racelink" href="kart.html" title="Apex Karts: kart racing">Karts &rsaquo;</a><a class="racelink" href="train.html" title="Apex Trains: drive real trains">Trains &rsaquo;</a><a class="racelink" href="rocket.html" title="Apex Rockets: launch real rockets">Rockets &rsaquo;</a><a class="racelink" href="#" title="Send Fernando a message" onclick="if (window.ErikaAccess &amp;&amp; ErikaAccess.message) ErikaAccess.message(); return false;">Message Fernando</a><div class="wallet" id="wallet" title="Earn credits by completing challenges"></div></div>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" data-tab="free" aria-selected="true">Free flight</button>
         <button class="tab" role="tab" data-tab="chal" aria-selected="false">Challenges</button>
@@ -2426,9 +2430,9 @@ SIM.AIRLINER_TYPES = [
   add('a346', { id: 'il86', name: 'Ilyushin Il-86', maker: 'Ilyushin', cls: 'Soviet widebody', len: 59.5, dia: 6.08, span: 48.06, S: 320, sweep: 35, oew: 117000, mtow: 208000, fuel: 86000, thr: 128e3, fanR: 0.75, nac: 'lbp', eng: [0.3, 0.56], tips: 'none', tailH: 15.8, gear: { main: 4, body: 1, bodyW: 4 }, cruiseM: 0.8, tsfc: 2.2e-5, vref: 75, blurb: 'The first Soviet widebody: four slim NK-86 engines on a big swept wing, a centre main gear and stairs built into the lower deck.', stats: ['4 x NK-86', 'Vref ~146 kt', 'Cruise M0.80', 'Ceiling FL360'] });
   add('e195', { id: 'e290', name: 'Embraer E190-E2', len: 36.2, span: 33.7, S: 103, oew: 31000, mtow: 56400, fuel: 13500, thr: 102e3, legExtra: 0.6, vref: 62, blurb: 'The shorter E2: a long high-aspect wing and big geared fans on a light body. Climbs hard and lands very slowly.', stats: ['2 x PW1900G', 'Vref ~120 kt', 'Cruise M0.78', 'Ceiling FL410'] });
   add('b707', { id: 'cv990', name: 'Convair 990A Coronado', maker: 'Convair', cls: 'First-generation jetliner', len: 42.5, span: 36.6, S: 209, sweep: 39, oew: 54400, mtow: 115700, fuel: 48000, thr: 71e3, fanR: 0.55, eng: [0.36, 0.64], tailH: 12.0, cruiseM: 0.84, vref: 74, blurb: 'The fastest subsonic airliner of its day: a slim body, a sharply swept wing with anti-shock bodies and four aft-fan CJ805s.', stats: ['4 x CJ805-23', 'Vref ~144 kt', 'Cruise M0.84', 'Ceiling FL410'] });
-  // the Erika Titan: an imaginary giant, far bigger than anything ever built. Twice the A380's length, a 180 m wing and twenty
+  // the Apex Titan: an imaginary giant, far bigger than anything ever built. Twice the A380's length, a 180 m wing and twenty
   // 4-metre fans (ten under each wing). Same flight model as the real airliners, just scaled up
-  L.push({ id: 'titan', name: 'Erika Titan', maker: 'Erika Aerospace', cls: 'Imaginary super-giant', len: 140, dia: 11, hs: 1.25, span: 180, S: 5200, sweep: 33, taper: 0.22, dih: 6, oew: 1400000, mtow: 3200000, fuel: 1300000, thr: 560e3, n: 20, mount: 'wing', fanR: 2.0, nac: 'hbp', eng: [0.130, 0.204, 0.279, 0.353, 0.428, 0.502, 0.576, 0.651, 0.725, 0.800], tail: 'conv', tailH: 40, stab: 0.3, tips: 'shark', deck: 'full', gear: { main: 6, body: 2, bodyW: 6 }, cruiseM: 0.85, vref: 64, tsfc: 1.4e-5, doors: [0.08, 0.2, 0.33, 0.47, 0.61, 0.75, 0.88], blurb: 'The biggest plane imaginable: 140 m long, a 180 m wing, two full decks and twenty of the biggest jet engines ever, ten under each wing. 3,200 tonnes at take-off. Turn early, flare gently.', stats: ['20 x Erika E-200 superfans', 'Vref ~125 kt', 'Cruise M0.85', 'Ceiling FL410'] });
+  L.push({ id: 'titan', name: 'Apex Titan', maker: 'Apex Aerospace', cls: 'Imaginary super-giant', len: 140, dia: 11, hs: 1.25, span: 180, S: 5200, sweep: 33, taper: 0.22, dih: 6, oew: 1400000, mtow: 3200000, fuel: 1300000, thr: 560e3, n: 20, mount: 'wing', fanR: 2.0, nac: 'hbp', eng: [0.130, 0.204, 0.279, 0.353, 0.428, 0.502, 0.576, 0.651, 0.725, 0.800], tail: 'conv', tailH: 40, stab: 0.3, tips: 'shark', deck: 'full', gear: { main: 6, body: 2, bodyW: 6 }, cruiseM: 0.85, vref: 64, tsfc: 1.4e-5, doors: [0.08, 0.2, 0.33, 0.47, 0.61, 0.75, 0.88], blurb: 'The biggest plane imaginable: 140 m long, a 180 m wing, two full decks and twenty of the biggest jet engines ever, ten under each wing. 3,200 tonnes at take-off. Turn early, flare gently.', stats: ['20 x Apex E-200 superfans', 'Vref ~125 kt', 'Cruise M0.85', 'Ceiling FL410'] });
 })();
 
 // ---------- airliner_defs.js : turns SIM.AIRLINER_TYPES into flight-model specs (scaled from the tuned 737-800 / 747 templates) ----------
@@ -6073,6 +6077,309 @@ SIM.Models = (function () {
   });
 })();
 
+// ---------- balloon.js : hot air balloon (spec, flight model and model) ----------
+// A balloon floats because the air in its envelope is hotter (lighter) than the air outside. Lift = outside air density x
+// envelope volume x g x (1 - outside temp / inside temp). The burner heats the air, the envelope loses heat all the time, and
+// the parachute vent at the top lets hot air out to go down fast. There is no steering: the wind carries you, and the wind
+// blows slower near the ground and turns as you go higher, so you steer by picking your height.
+// Controls: Up arrow / W = burner (go up), Down arrow / S = vent (go down), Q / E or Left / Right = turning vents (spin the
+// basket). With "assist" on, letting go holds your height (the pilot works the burner for you). Throttle = steady burner.
+(function () {
+  const U = SIM.U, Q = U.Q, G0 = U.G0, clamp = U.clamp, smooth = U.smooth, D = Math.PI / 180, P = SIM.Aircraft.prototype;
+  const A = SIM.AIRCRAFT;
+  const CP = 1005;   // heat capacity of air, J/(kg K)
+
+  A.balloon = {
+    id: 'balloon', name: 'Hot Air Balloon', cls: 'Hot air balloon', kind: 'balloon', model: 'balloon', balloon: { V: 2550, Tmax: 393, kLoss: 6200, kVent: 45000, Cd: 0.45, A: 266 },
+    blurb: 'Float with the wind! Hold Up to fire the burner and climb, Down to open the vent and sink. You cannot steer: the wind blows a different way up high, so pick your height to go where you want. Land softly on the big X.',
+    emptyMass: 290, payload: 240, fuelCap: 140, fuelDefault: 0.9, inertia: [9000, 7000, 9000],
+    S: 10, b: 17, c: 1.5, wingDY: 0, washFrac: 0, thrustOffset: 0, fixedGear: true, restPitch: 0, takeoffTrim: 0, gearTime: 1, flapRate: 0.3,
+    stallRoll: 0, spoilerCL: 0, spoilerCD: 0, spoilerCm: 0, gearCD: 0, flaps: null,
+    aero: { CL0: 0, CLa: 0.1, aS: 0.5, aSn: -0.5, CD0: 0.5, k: 0.1, CDb: 0.5, CYb: -0.5, CYdr: 0.02, Cm0: 0, Cma: -0.2, Cmq: -5, Cmde: 0.4, Cmtrim: 0.4, Cmstall: 0,
+      Clb: -0.05, Clp: -0.3, Clr: 0.05, Clda: 0.1, Cldr: 0.01, Cnb: 0.05, Cnr: -0.1, Cnp: 0, Cndr: 0.05, Cnda: 0 },
+    fcs: { law: 'direct', vRef: 10, bwQ: 2, bwTh: 1, bwP: 2, bwR: 1, qMax: 0.5, nzCmdMax: 2.5, pMax: 1, pSched: 0, levelBank: 30, Kphi: 0.7, holdPitch: 0.8, attHold: true,
+      apBank: 0.45, apHdgK: 1.2, vMinAP: 0, apAoaOff: 0, surfRate: 3, Kalpha: 0, groundYawDamp: 0 },
+    engine: { type: 'burner', name: 'Double propane burner (4.5 MW)', P: 4.5e6 },
+    // the wicker basket: four corners that drag along the ground in the wind
+    gear: [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].map((c, i) => ({ name: 'basket' + i, pos: [c[0], -0.95, c[1]], k: 32000, c: 7000, travel: 0.3, brake: false, lat: 0.9, rollMul: 22 })),
+    hardpoints: [
+      { name: 'Envelope', pos: [-8.2, 15, 0], soft: true }, { name: 'Envelope', pos: [8.2, 15, 0], soft: true }, { name: 'Envelope', pos: [0, 15, -8.2], soft: true }, { name: 'Envelope', pos: [0, 15, 8.2], soft: true },
+      { name: 'Envelope', pos: [0, 25.5, 0], soft: true }, { name: 'Envelope', pos: [-3, 5, 0], soft: true }, { name: 'Envelope', pos: [3, 5, 0], soft: true }],
+    speeds: { vs0: 0, vs1: 0, vr: 0, vy: 0, vne: 45, vfe: 45, vno: 30, vcruise: 6, vref: 2 },
+    gLimit: [12, -6], crashSink: 6.5, hardSink: 3.5,   // the light basket stops hard against the heavy envelope above it: high peak G is normal
+    ap: { vsMax: 2 }, eye: [0.3, 0.72, 0.3], chase: 44, camLook: 9, units: { spd: 'kt' },
+    stats: ['Floats with the wind', 'Burner up, vent down', 'Pick your height to steer', 'Lands in a field'],
+  };
+  SIM.deriveSpec(A.balloon);
+
+  // ---------------- flight model ----------------
+  const forces0 = P._forces, engine0 = P.updateEngine, laws0 = P.controlLaws, place0 = P.place, autoTrim0 = P.autoTrim;
+
+  // envelope temperature that floats this weight at this height
+  P.balTeq = function () {
+    const B = this.spec.balloon, atm = SIM.isa(this.p.y, this.atm), m = this.spec.emptyMass + this.fuel + this.payload;
+    return atm.T / (1 - clamp(m / (atm.rho * B.V), 0.02, 0.6));
+  };
+  P.balTrim = function () {   // float level, moving with the wind
+    const b = this.bal; b.T = this.balTeq(); b.hold = this.p.y; b.burn = 0; b.vent = 0;
+    this.env.wind(this.p, this.t, this.wv, 500); this._balWind();
+    this.v.x = this.wv.x; this.v.z = this.wv.z; this.v.y = 0;
+  };
+  P.place = function (x, y, z, h, opt) {
+    const r = place0.call(this, x, y, z, h, opt);
+    if (this.spec.balloon) {
+      this.mass = this.spec.emptyMass + this.fuel + this.payload;
+      this.bal = { T: 0, burn: 0, vent: 0, turn: 0, hold: null, hot: false, Ploss: 0 };
+      this.bal.T = this.balTeq() - 7;   // warm but a little heavy: it sits in the field until you burn
+      this.v.x = this.v.y = this.v.z = 0; this.ctl.trim = 0;
+    }
+    return r;
+  };
+
+  // the wind a balloon pilot feels: slow near the ground, faster and turning right as you climb, plus a gentle breeze up high
+  // from another direction even on a calm day, so there is always a way to steer by picking your height
+  P._balWind = function () {
+    const wv = this.wv, agl = Math.max(0, this.agl || 0), wx = this.env.weather || {};
+    const f = 0.45 + 0.75 * smooth(0, 500, agl), th = smooth(80, 900, agl) * 55 * D, c = Math.cos(th), s = Math.sin(th);
+    const hx = wv.x * c - wv.z * s, hz = wv.x * s + wv.z * c;
+    const bd = ((wx.windDeg || 0) + 100) * D, bk = 2.6 * smooth(150, 800, agl);
+    wv.x = hx * f + Math.sin(bd) * bk; wv.z = hz * f - Math.cos(bd) * bk;
+  };
+
+  P._balForces = function (dt, dry) {
+    const s = this.spec, B = s.balloon, b = this.bal, p = this.p, v = this.v, q = this.q, w = this.w, I = s.inertia;
+    const F = this._F || (this._F = { fx: 0, fy: 0, fz: 0, mx: 0, my: 0, mz: 0, gx: 0, gy: 0, gz: 0 });
+    const atm = SIM.isa(p.y, this.atm), rho = atm.rho, Ta = atm.T;
+    if (!dry) this._balWind();
+    const wv = this.wv, rx = v.x - wv.x, ry = v.y - wv.y, rz = v.z - wv.z, V = Math.hypot(rx, ry, rz);
+    this.V = V; this.tas = V; this.alpha = 0; this.beta = 0; this.sigma = 0; this.stalled = false; this.stallWarn = false; this.stickShake = 0;
+    const m = this.mass, Tin = Math.max(b.T, Ta + 0.1);
+    // hot air inside and the air pushed aside move with the balloon: it is slow to start and slow to stop
+    const Meff = m + rho * B.V * (Ta / Tin) + 0.25 * rho * B.V;
+    const lift = rho * B.V * G0 * (1 - Ta / Tin), kd = 0.5 * rho * B.Cd * B.A * V;
+    let ax = -kd * rx, ay = lift - m * G0 - kd * ry, az = -kd * rz;
+    const turb = this.env.turbulence || 0;
+    if (turb > 0) { ax += turb * 0.04 * m * G0 * U.snoise(this.t * 0.4, 3.1, 0.7); az += turb * 0.04 * m * G0 * U.snoise(this.t * 0.37, 8.2, 1.9); }
+    // world force the integrator needs so that a = (our net force) / Meff, with its own gravity added back
+    const k = m / Meff, fw = this._bf || (this._bf = { x: 0, y: 0, z: 0 });
+    Q.rotInv(q, ax * k, ay * k + m * G0, az * k, fw);
+    // the basket hangs under the envelope: a strong pendulum keeps it upright and damps the swing
+    const up = Q.rot(q, 0, 1, 0, this._t1), Kt = 1.6 * I[0], tq = Q.rotInv(q, -up.z * Kt, 0, up.x * Kt, this._t2);
+    let mx = tq.x - 1.7 * I[0] * w.x, my = tq.y, mz = tq.z - 1.7 * I[2] * w.z;
+    // turning vents spin the balloon slowly about its middle
+    my += I[1] * ((-b.turn * 0.22) - w.y) * 0.9;
+    if (turb > 0) { mx += turb * 0.3 * I[0] * U.snoise(this.t * 0.8, 1.2, 4.4); mz += turb * 0.3 * I[2] * U.snoise(this.t * 0.7, 5.5, 2.3); }
+    // heat: the burner adds it, the envelope loses it (more when air rushes past), the vent dumps it
+    if (!dry && dt > 0) {
+      const lit = this.eng.running && this.fuel > 0;
+      const Pb = lit ? b.burn * s.engine.P * this.fail.thr : 0;
+      b.Ploss = B.kLoss * (1 + 0.08 * V) * (Tin - Ta);
+      const loss = b.Ploss + b.vent * B.kVent * (Tin - Ta), C = rho * (Ta / Tin) * B.V * CP;
+      b.T = Math.max(Ta, b.T + (Pb - loss) / C * dt);
+      b.Pb = Pb; b.hot = b.T > B.Tmax - 3;
+      if (b.T > B.Tmax + 12 && !this.crashed) this._crash('Envelope overheated');
+    }
+    F.fx = fw.x; F.fy = fw.y; F.fz = fw.z; F.mx = mx; F.my = my; F.mz = mz;
+    F.gx = F.gy = F.gz = 0;
+    if (dry) return F;
+    this._gear(dt, F);
+    return F;
+  };
+
+  // burner fuel (propane, about 46 MJ per kg)
+  P._balEngine = function (dt) {
+    const eng = this.eng, b = this.bal;
+    if (this.fuel <= 0) { this.fuel = 0; }
+    eng.fuelFlow = (b.Pb || 0) / 46e6;
+    this.fuel = Math.max(0, this.fuel - eng.fuelFlow * dt);
+    eng.thrFrac = b.burn; eng.thrust = 0; eng.power = b.Pb || 0; eng.n1 = b.burn; eng.rpm = 0;
+  };
+
+  // the pilot's hands: burner and vent. With assist on the pilot holds your height when you let go.
+  P._balLaws = function (dt) {
+    const s = this.spec, B = s.balloon, c = this.ctl, b = this.bal;
+    this.surf.de = this.surf.da = this.surf.dr = 0;
+    const upIn = clamp(-c.pitch, 0, 1), downIn = clamp(c.pitch, 0, 1);
+    b.turn = clamp(c.yaw + c.roll, -1, 1);
+    if (this.assist) {
+      let vsCmd;
+      if (upIn > 0.05) { vsCmd = 3.2 * upIn; b.hold = null; }
+      else if (downIn > 0.05) { vsCmd = -3.2 * downIn; b.hold = null; }
+      else {
+        if (b.hold == null) b.hold = this.p.y + this.vs * Math.abs(this.vs) * 3.6;   // stop gently: aim a little past where you let go
+        vsCmd = clamp((b.hold - this.p.y) * 0.07, -1.5, 1.5);
+      }
+      const atm = this.atm, rho = atm.rho, Ta = atm.T, m = this.mass, Tin = Math.max(b.T, Ta + 0.1);
+      const Meff = m + rho * B.V * (Ta / Tin) + 0.25 * rho * B.V, kdv = 0.5 * rho * B.Cd * B.A;
+      let need = m * G0 + kdv * vsCmd * Math.abs(vsCmd) + (vsCmd - this.vs) * Meff * 0.12;
+      if (this.onGround && upIn < 0.05) need = m * G0 * 0.93;   // sitting in the field: stay a little heavy
+      const Tt = Ta / (1 - clamp(need / (rho * B.V * G0), 0.02, 0.55)), err = Math.min(Tt, B.Tmax) - b.T;
+      const C = rho * (Ta / Tin) * B.V * CP;
+      b.burn = clamp(((b.Ploss || 0) + err * C * 0.6) / s.engine.P, 0, 1);
+      b.vent = clamp((-err - 1.5) * 0.12, 0, 1);
+    } else {
+      b.burn = Math.max(c.throttle, upIn); b.vent = Math.max(downIn, c.spoiler || 0);
+      if (b.T > B.Tmax + 4) b.burn = 0;   // the burner's own high-limit cut-out
+    }
+  };
+  P.balAlerts = function () {
+    const b = this.bal; if (!b || this.crashed) return [];
+    const out = [];
+    if (b.hot) out.push(['ENVELOPE HOT', '#ff8020']);
+    if (this.fuel < this.spec.fuelCap * 0.1) out.push([this.fuel <= 0 ? 'OUT OF GAS' : 'LOW GAS', '#ffcc30']);
+    return out;
+  };
+
+  P._forces = function (dt, dry) { return this.spec.balloon ? this._balForces(dt, dry) : forces0.call(this, dt, dry); };
+  P.updateEngine = function (dt) { return this.spec.balloon ? this._balEngine(dt) : engine0.call(this, dt); };
+  P.controlLaws = function (dt) { return this.spec.balloon ? this._balLaws(dt) : laws0.call(this, dt); };
+  P.autoTrim = function () { return this.spec.balloon ? 0 : autoTrim0.call(this); };
+
+  // ---------------- colours (picked in the livery menu) ----------------
+  const LIST = [
+    { id: 'rainbow', name: 'Rainbow', info: 'Every colour of the rainbow', gores: ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'] },
+    { id: 'sunset', name: 'Sunset', info: 'Purple at the bottom, gold at the top', bands: ['#5e2b8a', '#c2185b', '#e8502a', '#f39a1e', '#f9d34a'] },
+    { id: 'ocean', name: 'Ocean Blue', info: 'Blue and white stripes', gores: ['#1565c0', '#f4f4f2', '#29b6f6', '#f4f4f2'], crown: '#0d3c78' },
+    { id: 'candy', name: 'Candy Stripes', info: 'Pink and white with a red top', gores: ['#ec407a', '#fff3f6'], crown: '#c62828' },
+    { id: 'fire', name: 'Fire', info: 'Flames climbing up a red balloon', fire: true },
+    { id: 'night', name: 'Starry Night', info: 'Dark blue with yellow stars', night: true },
+    { id: 'erika', name: 'Apex Air', info: 'Cream with orange and navy, APEX AIR on the side', erika: true },
+    { id: 'checks', name: 'Green & Gold Checks', info: 'A checkerboard balloon', checks: ['#2e7d32', '#f2c230'] },
+  ];
+  SIM.Liveries.ga.balloon = LIST;
+  SIM.BALLOON_LOOKS = LIST;
+
+  const K = SIM.Kit, M = SIM.Models;
+  const NG = 16;   // gores (the long panels sewn together to make the envelope)
+  function envTex(L) {
+    const W = 1024, H = 512, c = K.canvas(W, H), x = c.getContext('2d'), gw = W / NG;
+    // canvas y: 0 = crown (top), H = mouth (bottom)
+    if (L.bands) { L.bands.forEach((col, i) => { const n = L.bands.length; x.fillStyle = col; x.fillRect(0, H * (n - 1 - i) / n, W, H / n + 1); }); }
+    else if (L.fire) {
+      x.fillStyle = '#c62828'; x.fillRect(0, 0, W, H);
+      for (let i = 0; i < NG; i++) {
+        [['#ff9800', 0.62], ['#ffd54f', 0.8]].forEach(([col, hgt]) => {
+          x.fillStyle = col; x.beginPath(); x.moveTo(i * gw, H);
+          for (let k = 0; k <= 6; k++) { const px = i * gw + gw * k / 6, py = H - H * hgt * (k % 2 ? 1 : 0.55) * (0.85 + 0.15 * Math.sin(i * 3 + k)); x.lineTo(px, py); }
+          x.lineTo((i + 1) * gw, H); x.closePath(); x.fill();
+        });
+      }
+    } else if (L.night) {
+      x.fillStyle = '#16204a'; x.fillRect(0, 0, W, H);
+      const star = (cx, cy, r) => { x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * 0.45 : r; x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.55); } x.closePath(); x.fill(); };
+      x.fillStyle = '#ffe066';
+      for (let i = 0; i < NG; i++) for (let j = 0; j < 4; j++) star(i * gw + gw * (0.3 + 0.4 * ((i + j) % 2)), H * (0.2 + j * 0.2), 10 + 5 * ((i * 7 + j) % 3));
+      x.fillStyle = '#f2f2f2'; x.fillRect(0, H * 0.9, W, H * 0.1);
+    } else if (L.erika) {
+      x.fillStyle = '#f6efe2'; x.fillRect(0, 0, W, H);
+      x.fillStyle = '#e8702a'; x.fillRect(0, H * 0.36, W, H * 0.2);
+      x.fillStyle = '#1f2f5c'; x.fillRect(0, H * 0.56, W, H * 0.05); x.fillRect(0, 0, W, H * 0.08); x.fillRect(0, H * 0.88, W, H * 0.12);
+      x.fillStyle = '#ffffff'; x.font = 'bold 62px Georgia,serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      [0.25, 0.75].forEach((u) => { x.save(); x.translate(W * u, H * 0.46); x.scale(1, 1.25); x.fillText('APEX AIR', 0, 0); x.restore(); });
+    } else if (L.checks) {
+      const rows = 8;
+      for (let i = 0; i < NG; i++) for (let j = 0; j < rows; j++) { x.fillStyle = L.checks[(i + j) % 2]; x.fillRect(i * gw, j * H / rows, gw + 1, H / rows + 1); }
+    } else {
+      for (let i = 0; i < NG; i++) { x.fillStyle = L.gores[i % L.gores.length]; x.fillRect(i * gw, 0, gw + 1, H); }
+    }
+    if (L.crown) { x.fillStyle = L.crown; x.fillRect(0, 0, W, H * 0.14); }
+    // seams and load tapes
+    x.fillStyle = 'rgba(30,20,10,0.28)';
+    for (let i = 0; i <= NG; i++) x.fillRect(i * gw - 1.5, 0, 3, H);
+    for (let j = 1; j < 10; j++) x.fillRect(0, H * j / 10 - 1, W, 2);
+    return K.tex(c);
+  }
+  function wickerTex() {
+    const c = K.canvas(128, 128), x = c.getContext('2d');
+    x.fillStyle = '#9c6b38'; x.fillRect(0, 0, 128, 128);
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { x.fillStyle = (i + j) % 2 ? '#b98549' : '#7d5228'; x.fillRect(i * 8, j * 8, 8, 4); x.fillStyle = 'rgba(0,0,0,0.12)'; x.fillRect(i * 8, j * 8 + 4, 8, 1); }
+    x.fillStyle = '#4a2e14'; x.fillRect(0, 0, 128, 7); x.fillRect(0, 121, 128, 7);
+    const t = K.tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+  }
+  // the envelope's shape, from the mouth (bottom) up to the crown, as [radius, height above the basket's middle]
+  const PROF = [[1.75, 4.1], [2.7, 5.6], [4.3, 7.6], [6.0, 9.8], [7.4, 12.2], [8.3, 14.8], [8.6, 17.0], [8.4, 19.2], [7.6, 21.4], [6.0, 23.4], [3.6, 25.0], [0.02, 25.8]];
+  let FLAME = null;
+  function flameMat() {
+    if (!FLAME) { FLAME = new THREE.MeshBasicMaterial({ map: K.flameTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }); }
+    return FLAME;
+  }
+
+  // build a balloon of look L. o.lite: fewer polygons and no people (the balloons floating around the airport)
+  SIM.buildBalloon = function (L, o) {
+    o = o || {};
+    const g = new THREE.Group(), a = new M.Anim(), lite = !!o.lite;
+    const curve = new THREE.SplineCurve(PROF.map((p) => new THREE.Vector2(p[0], p[1])));
+    const pts = curve.getPoints(lite ? 18 : 40).map((p) => new THREE.Vector2(Math.max(0.02, p.x), p.y));
+    const geo = new THREE.LatheGeometry(pts, lite ? NG : NG * 4);
+    // a real envelope is not a smooth egg: the hot air pushes the fabric of each gore out between the load tapes (scallops)
+    if (!lite) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), th = Math.atan2(z, x), f = ((th / (Math.PI * 2) * NG) % 1 + 1) % 1;
+        const k = 1 + .035 * Math.sin(f * Math.PI) * Math.min(1, Math.max(0, (y - 4.5) / 3)) * Math.min(1, Math.max(0, (25.4 - y) / 2)); p.setX(i, x * k); p.setZ(i, z * k); } geo.computeVertexNormals(); }
+    const tex = envTex(L);
+    const em = new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.75, metalness: 0, side: THREE.DoubleSide });
+    const env = new THREE.Mesh(geo, em); g.add(env); a.envelope = env; a.envMat = em;
+    // the scoop / skirt below the mouth, and the parachute vent at the crown (lifts when you vent)
+    const skirtM = new THREE.MeshStandardMaterial({ color: 0x3a3a40, roughness: 0.9, side: THREE.DoubleSide });
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.45, 1.3, lite ? 12 : 20, 1, true), skirtM); skirt.position.y = 3.75; g.add(skirt);
+    const ventG = new THREE.Group(); ventG.position.y = 25.2; g.add(ventG);
+    const vent = new THREE.Mesh(new THREE.SphereGeometry(3.9, lite ? 10 : 20, 6, 0, Math.PI * 2, 0, 0.5), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.75, side: THREE.DoubleSide }));
+    vent.position.y = -3.3; ventG.add(vent); a.vent = ventG;
+    // basket: wicker box with a leather rim, the burner frame above it and the cables to the mouth
+    const wick = K.mat(0xffffff, { r: 0.9, map: wickerTex(), ei: 0.2 }), rim = K.mat(0x4a2e14, { r: 0.7 }), steel = K.mat(0xb8bcc2, { r: 0.35, m: 0.6 }), dark = K.mat(0x222428, { r: 0.6 });
+    // an open-topped wicker basket: you see down into it, past the rim, to the floor and the gas tanks
+    const wick2 = wick.clone(); wick2.side = THREE.DoubleSide; const hide = new THREE.MeshBasicMaterial({ visible: false });
+    const bas = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.1, 1.36), [wick2, wick2, hide, wick2, wick2, wick2]); bas.position.y = -0.4; g.add(bas);
+    for (const [rx, rz, rw, rd] of [[0, 0.68, 1.44, 0.08], [0, -0.68, 1.44, 0.08], [0.68, 0, 0.08, 1.44], [-0.68, 0, 0.08, 1.44]]) { const rimT = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.1, rd), rim); rimT.position.set(rx, 0.17, rz); g.add(rimT); }
+    [[0, -0.46, 1.0, 0.06], [0, 0.46, 1.0, 0.06], [-0.46, 0, 0.06, 1.0], [0.46, 0, 0.06, 1.0], [0, 0, 1.0, 0.05], [0, 0, 0.05, 1.0]].forEach(([fx, fz, w, d]) => { const bar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, d), steel); bar.position.set(fx, 2.45, fz); g.add(bar); });   // open burner frame: you can look up past it
+    const burner = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.4, 12), steel); burner.position.y = 2.65; g.add(burner);
+    if (!lite) {   // the burner's coiled vapour pipe, its jets and the blast valve handles, and the hoses down to the gas tanks
+      for (let k = 0; k < 4; k++) { const coil = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 20), steel); coil.rotation.x = Math.PI / 2; coil.position.y = 2.5 + k * 0.08; g.add(coil); }
+      const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.12, 10), dark); jet.position.y = 2.9; g.add(jet);
+      [[-1, 0], [1, 0]].forEach(([sx]) => { g.add(K.round([sx * 0.2, 2.55, 0], [sx * 0.42, 2.2, 0.1], 0.02, 0.02, dark, 5)); });
+      const hoseM = K.mat(0x1a1a1c, { r: 0.8 }); [[-0.42, -0.42], [0.42, 0.42]].forEach(([px, pz]) => g.add(K.round([px, 0.0, pz], [px * 0.5, 2.45, pz * 0.5], 0.025, 0.025, hoseM, 5)));
+      const pad = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.06, 6, 4), K.mat(0x5a3418, { r: 0.85 })); pad.rotation.x = Math.PI / 2; pad.rotation.z = Math.PI / 4; pad.scale.set(1.41, 1.41, 1); pad.position.y = 0.2; g.add(pad);   // the padded suede rim
+      for (const [sx, sz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const hd = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.018, 5, 10, Math.PI), K.mat(0xc9b48a, { r: 0.9 })); hd.position.set(sx * 0.69, -0.2, sz * 0.69); hd.rotation.y = sx ? Math.PI / 2 : 0; hd.rotation.z = Math.PI; g.add(hd); }   // rope hand holds
+    }
+    const cables = [];
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      g.add(K.round([sx * 0.66, 0.17, sz * 0.66], [sx * 0.46, 2.45, sz * 0.46], 0.025, 0.025, steel, 5));   // burner frame poles
+      cables.push(sx * 0.66, 0.2, sz * 0.66, sx * 1.2, 4.1, sz * 1.2);
+      cables.push(sx * 0.46, 2.45, sz * 0.46, sx * 1.6 * 0.71, 4.1, -sz * 1.6 * 0.71);
+    });
+    for (let i = 0; i < NG; i++) { const t = i / NG * Math.PI * 2; cables.push(Math.cos(t) * 1.15, 3.0, Math.sin(t) * 1.15, Math.cos(t) * 1.75, 4.1, Math.sin(t) * 1.75); }
+    g.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(cables, 3)), new THREE.LineBasicMaterial({ color: 0x2a2a2a })));
+    if (!lite) {
+      // gas tanks in the corners and two people in the basket
+      [[-0.42, -0.42], [0.42, 0.42]].forEach(([px, pz]) => { const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.8, 10), K.mat(0xd8d8d0, { r: 0.4, m: 0.4 })); tk.position.set(px, -0.45, pz); g.add(tk); });
+      const shirt = [K.mat(0x2a6fb5, { r: 0.8 }), K.mat(0xd84a3a, { r: 0.8 })], skin = K.mat(0xe0b48c, { r: 0.7 }), cap = K.mat(0x2b2b30, { r: 0.7 });
+      [[0.3, 0.3], [-0.3, -0.3]].forEach(([px, pz], i) => {
+        const body = K.ellipsoid(0.2, 0.32, 0.15, shirt[i], 12); body.position.set(px, 0.35, pz); g.add(body);
+        const head = K.ellipsoid(0.11, 0.13, 0.12, skin, 12); head.position.set(px, 0.8, pz); g.add(head);
+        const hat = K.ellipsoid(0.12, 0.06, 0.13, cap, 10); hat.position.set(px, 0.9, pz); g.add(hat);
+        const arms = []; [-1, 1].forEach((sd) => { const ox = -pz * sd * 0.22 / 0.42 * 0.7, oz = px * sd * 0.22 / 0.42 * 0.7; const arm = K.round([px + ox, 0.55, pz + oz], [px * 1.5 + ox * 1.15, 0.26, pz * 1.5 + oz * 1.15], 0.045, 0.04, shirt[i], 6); g.add(arm); arms.push(arm);
+          const hand = K.ellipsoid(0.045, 0.04, 0.045, skin, 8); hand.position.set(px * 1.5 + ox * 1.15, 0.26, pz * 1.5 + oz * 1.15); g.add(hand); arms.push(hand); });   // arms resting on the basket rim
+        a.eyePilot = (a.eyePilot || []).concat(i === 0 ? [body, head, hat, ...arms] : []);
+      });
+    }
+    // burner flame: two crossed planes with the afterburner flame texture, pointing up into the envelope
+    const fl = new THREE.Group(); fl.position.y = 2.8; g.add(fl);
+    [0, Math.PI / 3, -Math.PI / 3].forEach((r) => { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 2.6), flameMat()); pl.position.y = 1.3; pl.rotation.y = r; fl.add(pl); });
+    fl.visible = false; a.burnFlame = fl;
+    a.tick = function (dt, ac) {
+      const b = ac && ac.bal, burn = b ? (ac.crashed ? 0 : b.burn) : (o.burn || 0);
+      // real burners blast on and off: show the flame in puffs, longer for more burn
+      this._bt = (this._bt || 0) + dt;
+      const on = burn > 0.6 || (burn > 0.03 && (this._bt * (0.5 + burn)) % 1 < 0.25 + burn);
+      fl.visible = on; if (b) b.flameOn = on;
+      if (on) { const k = 0.6 + 0.5 * Math.min(1, burn * 2) + Math.random() * 0.15; fl.scale.set(0.8 + Math.random() * 0.2, k, 0.8 + Math.random() * 0.2); }
+      this._glow = (this._glow || 0) + ((on ? 0.55 : 0) - (this._glow || 0)) * Math.min(1, dt * 8);
+      em.emissiveIntensity = this._glow * (o.night != null ? o.night : SIM.balloonGlow || 0.35);
+      const vt = b ? b.vent : 0; this._vo = (this._vo || 0) + (vt - (this._vo || 0)) * Math.min(1, dt * 3); ventG.position.y = 25.2 + this._vo * 1.6;
+    };
+    return { group: g, anim: a };
+  };
+  M.reg('balloon', function (spec) { return SIM.buildBalloon(SIM.Liveries.get(spec.id)); });
+})();
+
 // ---------- models_heli.js : helicopters (R44, H125, UH-60, CH-47). Rotors spin at the real rotor speed and tilt with the cyclic ----------
 // Body frame as everywhere: x right, y up, z back (forward = -z), origin at the CG.
 (function () {
@@ -7984,7 +8291,7 @@ function build(C, spec) {
 (function () {
   const A = SIM.AIRCRAFT;
   // the original ten aircraft are free; everything new is earned
-  const FREE = ['c172', 'c208', 'c337', 'cub', 'extra', 'glider', 'b738', 'b747', 'concorde', 'f16', 'titan'];
+  const FREE = ['c172', 'c208', 'c337', 'cub', 'extra', 'glider', 'b738', 'b747', 'concorde', 'f16', 'titan', 'balloon'];
   const PRICE = {
     // Boeing
     b732: 3000, b717: 3500, b727: 4500, b707: 6000, b738m: 7000, b752: 7500, b763: 9000, b789: 12500, b777: 15000, b748: 18000,
@@ -8024,6 +8331,7 @@ function build(C, spec) {
     { id: 'giant', name: 'Giants', ids: ['titan'] },
     { id: 'supersonic', name: 'Supersonic', ids: ['concorde', 'xb1', 'tu144', 'overture', 'sr71', 'xb70'] },
     { id: 'fighter', name: 'Fighters', ids: ['t38', 'f86', 'f5', 'a10', 'mig21', 'f4', 'f104', 'f16', 'mig29', 'f18', 'f14', 'f15', 'f22', 'f35'] },
+    { id: 'balloon', name: 'Hot air balloons', ids: ['balloon'] },
     { id: 'heli', name: 'Helicopters', ids: ['r22', 'r44', 'md500', 'b206', 'b407', 'h125', 'h135', 'h145', 'uh1h', 's76', 'uh60', 'aw139', 'ah64', 'mi8', 'ch47'] },
   ];
   SIM.FLEET = { PRICE, GROUPS, FREE };
@@ -8774,7 +9082,7 @@ SIM.Cockpit = (function () {
     this.st = { t: 0, vsS: 0, varioS: 0, turn: 0, iasTrend: 0, heat: 0.1, hobbs: 1234.5, hdgMag: 0, n1e: [0, 0, 0, 0], ap: {}, ndRange: 20 };
     this.defPitch = -0.08; this.held = null; this.mfdPages = {}; this.nightK = 1;
     this.cls = spec.fighter ? 'fighter' : spec.glider ? 'glider' : spec.airliner ? 'airliner' : 'ga';
-    if (spec.para || spec.heli) { this.ok = false; return; }
+    if (spec.para || spec.heli || spec.balloon) { this.ok = false; return; }
     try {
       if (this.cls === 'fighter') buildFighter(this, spec);
       else if (this.cls === 'glider') buildGlider(this, spec);
@@ -9589,6 +9897,7 @@ SIM.Entity = (function () {
     this._flex(dt);
     const ac = this.ac, a = this.anim, s = this.spec;
     this.t += dt;
+    if (a && a.tick) a.tick(dt, ac, this);   // models with their own moving parts (the balloon's burner flame and vent)
     // propeller / fan spin
     if (a.prop) {
       const rpmT = s.engine.type === 'piston' ? ac.eng.rpm : ac.eng.n1 * 4200;
@@ -9809,19 +10118,19 @@ SIM.Entity = (function () {
         const back = Q.rot(ac.q, Math.sin(yaw) * Math.cos(pit), 0, Math.cos(yaw) * Math.cos(pit), this._q);
         dirx = back.x; diry = back.y + Math.sin(pit) + 0.06; dirz = back.z;
       }
-      const tx = ac.p.x + dirx * dist, ty = ac.p.y + diry * dist + 1.2, tz = ac.p.z + dirz * dist;
+      const cl = s.camLook || 0, tx = ac.p.x + dirx * dist, ty = ac.p.y + diry * dist + 1.2 + cl, tz = ac.p.z + dirz * dist;
       if (!this._camInit) { this._camP = { x: tx, y: ty, z: tz }; this._camInit = true; }
       const k = 1 - Math.exp(-dt * 7);
       this._camP.x += (tx - this._camP.x) * k; this._camP.y += (ty - this._camP.y) * k; this._camP.z += (tz - this._camP.z) * k;
       // keep the camera above the ground
       if (this.world3d.terrain) { const gh = this.world3d.terrain.heightAt(this._camP.x, this._camP.z) + 2.5; if (this._camP.y < gh) this._camP.y = gh; }
       camera.position.set(this._camP.x, this._camP.y, this._camP.z);
-      camera.lookAt(ac.p.x, ac.p.y + 0.3, ac.p.z);
+      camera.lookAt(ac.p.x, ac.p.y + 0.3 + cl, ac.p.z);
       { const bf = ac.spoilPos * U.clamp(ac.ias / 130, 0, 1) * (ac.onGround ? 0.5 : 1);   // airbrake buffet
         if (bf > 0.02) { const jx = (Math.random() - 0.5) * 0.012 * bf * this.camDist, jy = (Math.random() - 0.5) * 0.012 * bf * this.camDist; camera.position.x += jx; camera.position.y += jy; } }
     }
     // helicopters have no separate 3D cockpit: you sit in the real cabin, minus your own body
-    this.group.visible = this.camMode !== 'cockpit' || !!s.heli;
+    this.group.visible = this.camMode !== 'cockpit' || !!s.heli || !!s.balloon;   // in a balloon you stand in the basket under the envelope
     if (this.anim && this.anim.eyePilot) this.anim.eyePilot.forEach((m) => { m.visible = this.camMode !== 'cockpit'; });
   };
 
@@ -10516,6 +10825,7 @@ SIM.HUD = (function () {
     const warn = (text, color) => { ctx.fillStyle = color; ctx.font = 'bold 15px Consolas,monospace'; ctx.textAlign = 'center'; ctx.fillText(text, W / 2, warnY); warnY += 22; any = true; };
     if ((ac.stallWarn || ac.stalled) && !s.heli) warn('STALL', '#ff4040');
     if (s.heli && ac.heliAlerts) ac.heliAlerts().forEach((w) => warn(w[0], w[1]));
+    if (s.balloon && ac.balAlerts) ac.balAlerts().forEach((w) => warn(w[0], w[1]));
     if (ac.overspeed) warn('OVERSPEED', '#ff8020');
     if (ac.gearWarn) warn('GEAR', '#ffcc30');
     if (ac.flapOver) warn('FLAP SPEED', '#ff8020');
@@ -10553,6 +10863,11 @@ SIM.HUD = (function () {
     ctx.fillStyle = 'rgba(8,14,20,0.55)'; ctx.fillRect(x, y, w, h);
     ctx.font = '12px Consolas,monospace'; ctx.fillStyle = '#cfe';
     let str = '';
+    if (s.balloon && ac.bal) {   // envelope heat, burner, vent, climb rate and the height helper
+      const b = ac.bal, vs = ac.vs || 0;
+      str = 'HEAT ' + fmt(b.T - 273.15, 0) + '\u00b0C  BURN ' + fmt(b.burn * 100, 0) + '%' + (b.vent > 0.05 ? '  VENT' : '') + '  ' + (vs >= 0 ? '\u2191' : '\u2193') + fmt(Math.abs(vs), 1) + ' m/s' + (ac.assist && b.hold != null && !ac.onGround ? '  HOLD' : '');
+      ctx.fillText(str, x + 10, y + 20); return;
+    }
     if (s.heli && ac.rot) {   // rotor RPM, torque, collective, and the holds the flight control system is running
       const R = ac.rot, nr = R.om / s.heli._k.om0;
       str = 'NR ' + fmt(nr * 100, 0) + '%  TQ ' + fmt((ac.eng.torque || 0) * 100, 0) + '%  COLL ' + fmt(U.clamp(ac.ctl.throttle + (R.cb || 0), 0, 1) * 100, 0) + '%' + (R.hHold != null ? '  HT HOLD' : '') + (R.holdP && ac.gs < 9 && !ac.onGround ? '  HOVER' : '');
@@ -11455,6 +11770,87 @@ SIM.Challenges = (function () {
       cleanup(g) { g.setNav(null); },
     };
   }
+
+  // ================= BALLOON: land on the X =================
+  // You start floating upwind of a big X in a field. The wind carries you towards it; higher up the wind turns right, so you
+  // steer by picking your height. Score: how close the basket comes to rest to the middle of the X, and how softly you land.
+  function balloonX(o) {
+    return {
+      id: o.id, kind: 'balloon', title: o.title, blurb: o.blurb, diff: o.diff, aircraft: ['balloon'], airport: o.airport,
+      rwy: o.rwy || 0, end: o.end || 0, weather: o.weather, tod: o.tod, brief: o.brief,
+      init(g) {
+        const THREE = g.THREE, R = g.rwy(o.airport, o.rwy || 0, o.end || 0), wd = g.weather.windDeg * U.D2R;
+        const wx = Math.sin(wd), wz = -Math.cos(wd), rx = -wz, rz = wx, D = o.dist || 2200;
+        const land = (x, z) => { const sf = g.env.surface(x, z); return !(sf && sf.water) && g.terrain.heightAt(x, z) > 0.5; };
+        // the X sits downwind of the airfield, a little to the right; try a few spots until both ends are on land
+        let tx = 0, tz = 0, sx = 0, sz = 0;
+        for (let i = 0; i < 24; i++) {
+          const a = (i % 2 ? 1 : -1) * Math.floor((i + 1) / 2) * 0.35, ca = Math.cos(a), sa = Math.sin(a);
+          const fx = wx * ca - wz * sa, fz = wx * sa + wz * ca, gx = -fz, gz = fx;   // the layout turned by a
+          const k = 1 + (i % 3) * 0.15;
+          sx = R.x - fx * D * 0.15 * k; sz = R.z - fz * D * 0.15 * k;
+          tx = sx + fx * D * k + gx * D * 0.35 * k; tz = sz + fz * D * k + gz * D * 0.35 * k;
+          if (land(tx, tz) && land(sx, sz)) break;
+        }
+        const ty = g.terrain.heightAt(tx, tz), grp = new THREE.Group();
+        const mat = (c) => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        [[150, 0xffffff], [100, 0xffd23d], [50, 0xffffff]].forEach((q, j) => { const m = new THREE.Mesh(new THREE.RingGeometry(q[0] - 3, q[0], 48), mat(q[1])); m.rotation.x = -Math.PI / 2; m.position.y = 0.4 + j * 0.05; grp.add(m); });
+        [Math.PI / 4, -Math.PI / 4].forEach((r) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 9), mat(0xe53935)); m.rotation.x = -Math.PI / 2; m.rotation.z = r; m.position.y = 0.6; grp.add(m); });
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 300, 8), new THREE.MeshBasicMaterial({ color: 0xffc83d, transparent: true, opacity: 0.45, fog: false })); pil.position.y = 150; grp.add(pil);
+        grp.position.set(tx, ty, tz); g.addMarker(grp);
+        // a ring on the ground right under you, so you can see where the basket would land
+        const me = new THREE.Mesh(new THREE.RingGeometry(5, 8, 28), new THREE.MeshBasicMaterial({ color: 0x4cff88, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthTest: false }));
+        me.rotation.x = -Math.PI / 2; me.renderOrder = 10; g.addMarker(me);
+        const sy = g.terrain.heightAt(sx, sz) + (o.startAGL || 260);
+        g.placeAir(sx, sy, sz, U.wrap360(Math.atan2(tx - sx, -(tz - sz)) * U.R2D), { speed: 0, throttle: 0 }); g.ac.balTrim();
+        g.assist(true);
+        g.hud.flash('Higher up, the wind turns right. Pick your height to steer!', 'info');
+        return { tx, ty, tz, me, t: 0, rest: 0, done: false, sink: 0, best: 1e9, D: Math.hypot(tx - sx, tz - sz) };
+      },
+      update(g, dt, st) {
+        if (st.done) return;
+        const ac = g.ac; st.t += dt;
+        if (ac.crashed) return this._end(g, st, true);
+        const d = Math.hypot(ac.p.x - st.tx, ac.p.z - st.tz); st.best = Math.min(st.best, d);
+        st.me.position.set(ac.p.x, g.terrain.heightAt(ac.p.x, ac.p.z) + 0.8, ac.p.z); st.me.visible = !ac.onGround;
+        g.events.forEach((e) => { if (e.type === 'touchdown') st.sink = Math.max(st.sink, e.sink); });
+        g.setNav({ label: 'X', x: st.tx, z: st.tz, y: st.ty + 20 });
+        g.setObjective('Land on the X  ·  ' + (d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m') + ' to go  ·  Up = burner, Down = vent', fmtT(st.t));
+        // the basket has stopped in a field: that is your landing
+        if (ac.onGround && ac.gs < 0.8) st.rest += dt; else st.rest = 0;
+        if (st.rest > 2.5 && st.t > 8) return this._end(g, st, false, d);
+        if (ac.fuel <= 0 && ac.onGround) return this._end(g, st, false, d);
+        const along = ((ac.p.x - st.tx) * (st.tx - g.R.x) + (ac.p.z - st.tz) * (st.tz - g.R.z)) / Math.max(1, Math.hypot(st.tx - g.R.x, st.tz - g.R.z));
+        if (st.t > (o.timeout || 900)) return this._end(g, st, 'timeout', d);
+        if (along > 2500 && d > 2500) return this._end(g, st, 'missed', d);
+      },
+      _end(g, st, fail, d) {
+        st.done = true; g.setNav(null);
+        const lines = [['Distance from the X', fail === true ? '—' : Math.round(d) + ' m', 0], ['Closest you came', Math.round(st.best) + ' m', 0], ['Landing bump', st.sink ? st.sink.toFixed(1) + ' m/s' : 'feather soft', 0], ['Time', fmtT(st.t), 0]];
+        if (fail === true) return g.finish({ success: false, score: 0, headline: 'Crashed', lines: lines.concat([['Cause', g.ac.crashReason]]) });
+        if (fail) return g.finish({ success: false, score: 0, headline: fail === 'missed' ? 'The wind took you past the X' : 'Out of time', lines });
+        const near = U.clamp(1 - (d - 10) / 390, 0, 1), soft = U.clamp(1 - (st.sink - 1.5) / 3, 0.4, 1);
+        const score = Math.round(100 * near * soft);
+        g.finish({ success: score >= 30, score, headline: d < 15 ? 'Right on the X!' : score >= 75 ? 'Great landing' : score >= 30 ? 'Landed near the X' : 'Too far from the X', lines });
+      },
+      cleanup(g) { g.setNav(null); },
+    };
+  }
+  defs.push(balloonX({
+    id: 'balloon-x', title: 'Balloon: Land on the X', diff: 1, airport: 'EGLL', tod: 8, dist: 2000,
+    blurb: 'Float over the green fields and land your hot air balloon on the big X.',
+    weather: { rel: 30, spd: 3, turb: 0.05, overcast: 0.15 }, brief: 'Up fires the burner, Down opens the vent. Let go and the balloon holds its height. Higher up the wind turns right: go up to drift right, stay low to go straight.',
+  }));
+  defs.push(balloonX({
+    id: 'balloon-valley', title: 'Balloon: Mountain Valley', diff: 2, airport: 'NZQN', tod: 7.5, dist: 2600, startAGL: 320,
+    blurb: 'Drift down a mountain valley at sunrise and land on the X between the hills.',
+    weather: { rel: 0, spd: 4, turb: 0.15, overcast: 0.2 }, brief: 'Stay above the hills, then come down early: a balloon is slow to stop going down. Open the vent near the X to drop in.',
+  }));
+  defs.push(balloonX({
+    id: 'balloon-desert', title: 'Balloon: Desert Sunrise', diff: 2, airport: 'OMDB', tod: 6.6, dist: 3000, startAGL: 400,
+    blurb: 'A golden morning over the desert. Find the right wind to land on the X in the sand.',
+    weather: { rel: 60, spd: 4, turb: 0.1, overcast: 0.05 }, brief: 'The X is off to the right: go high where the wind turns right, then come down low to go straight onto it.',
+  }));
 
   // ================= CATALOGUE =================
   const ALL = ['c172', 'c208', 'c337', 'cub', 'extra', 'b738', 'b747', 'concorde', 'f16', 'glider'];
@@ -12850,6 +13246,7 @@ SIM.Audio = (function () {
   // per-aircraft sound character
   function profile(spec) {
     const id = spec.id, e = spec.engine || {};
+    if (spec.balloon) return { kind: 'burner', n: 1 };
     if (spec.glider || e.type === 'none') return { kind: 'none' };
     if (spec.heli) return { kind: 'heli', n: /^2 x/.test(e.name || '') ? 2 : 1, piston: !!spec.heli.piston, whine: spec.heli.Pmax > 2e6 ? [700, 1900] : [1300, 3300] };
     const n = parseInt((/^(\d+) x/.exec(e.name || '') || [0, 1])[1], 10) || 1;
@@ -12907,6 +13304,9 @@ SIM.Audio = (function () {
         if (p.piston) { const rpm = ac.eng.rpm || 0; if (ac.eng.running && rpm > 150) { exF = Math.max(14, rpm / 60 * 3); ex = (0.06 + 0.08 * load) * Math.sqrt(sig); rum += 0.08; intk = 0.02 + 0.03 * load; jit = 1.6; } }
         else if (ac.eng.running || (ac.eng.n1 || 0) > 0.1) { const ng = clamp(ac.eng.n1 || 0, 0, 1.05); whF = p.whine[0] + (p.whine[1] - p.whine[0]) * ng; wh = 0.012 + 0.026 * ng; wh2 = 0.4; roar = 0.04 + 0.1 * load; roarF = 300 + 600 * ng; hiss = 0.02 + 0.03 * ng; jr = 0.1 + 0.1 * load; }
       }
+    } else if (run && p.kind === 'burner') {   // the propane burner: a deep roaring whoosh in blasts
+      const b = ac.bal, on = !!(b && (b.flameOn != null ? b.flameOn : b.burn > 0.03));
+      if (on) { roar = 0.5; roarF = 420 + Math.random() * 60; hiss = 0.14; rum = 0.08; rumF = 70; }
     } else if (run && p.kind === 'jet') {
       const n1 = clamp(ac.eng.n1 || 0, 0, 1.05), run1 = ac.eng.running !== false && n1 > 0.05, thrAb = ac.eng.ab || 0;
       const sp = Math.pow(n1, 1.5);
@@ -13318,11 +13718,50 @@ SIM.Game = (function () {
     const wx = this.weatherFor(weatherSpec.preset || weatherSpec, R0, weatherSpec.rel, weatherSpec.over);
     this.weather = wx; this.env = terrain.makeEnv(wx);
     w3.timeOfDay = tod; w3.seedClouds(0, 0, wx);
+    this.spawnBalloons(wx, tod);
     this.spec = SIM.AIRCRAFT[aircraftId];
     if (SIM.Upgrades) SIM.Upgrades.apply(this.spec);
     this.ent = new SIM.Entity(aircraftId, this.env, w3); if (this.fx) this.fx.clear();
     this.ac = this.ent.ac; this.ac.assist = this.settings.assist;
     this.ent._camInit = false;
+  };
+
+  // hot air balloons floating around the airfield on calm days (not in storms, not at night). Each one drifts with the wind
+  // at its height, bobs up and down and blasts its burner now and then; one that drifts far away comes back in upwind.
+  P.spawnBalloons = function (wx, tod) {
+    const w3 = this.world3d;
+    if (this.balloons) this.balloons.forEach((b) => w3.scene.remove(b.g));
+    this.balloons = [];
+    if (!SIM.buildBalloon || (wx.windSpd || 0) > 10 || (wx.overcast || 0) > 0.9 || tod < 5.8 || tod > 20.5) return;
+    const looks = SIM.BALLOON_LOOKS, n = 7;
+    for (let i = 0; i < n; i++) {
+      const o = { lite: true, burn: 0 }, L = looks[(i + Math.floor(Math.random() * looks.length)) % looks.length];
+      const r = SIM.buildBalloon(L, o); r.group.traverse((m) => { if (m.isMesh) m.frustumCulled = false; });
+      const b = { g: r.group, a: r.anim, o, agl: 0, ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 0.5, puff: 0 };
+      this._placeBalloon(b, wx, true);
+      w3.scene.add(b.g); this.balloons.push(b);
+    }
+  };
+  P._placeBalloon = function (b, wx, first) {
+    const wd = (wx.windDeg || 0) * U.D2R, ang = first ? Math.random() * 6.283 : wd + Math.PI + (Math.random() - 0.5) * 1.6;
+    const d = first ? 1600 + Math.random() * 5000 : 6000 + Math.random() * 1500;
+    b.x = Math.cos(ang) * d; b.z = Math.sin(ang) * d;
+    if (!first) { b.x = -Math.sin(wd) * d + (Math.random() - 0.5) * 3000; b.z = Math.cos(wd) * d + (Math.random() - 0.5) * 3000; }   // upwind: the wind will carry it back over the field
+    b.agl = 120 + Math.random() * 700; b.g.rotation.y = Math.random() * 6.283;
+  };
+  P.updateBalloons = function (dt) {
+    if (!this.balloons || !this.balloons.length || !this.weather) return;
+    const wx = this.weather, wd = (wx.windDeg || 0) * U.D2R, ws = Math.max(1.2, wx.windSpd || 0), t = this.clock || 0;
+    for (const b of this.balloons) {
+      const k = 0.5 + 0.6 * U.clamp(b.agl / 500, 0, 1), turn = U.clamp(b.agl / 900, 0, 1) * 0.9;
+      b.x += Math.sin(wd + turn) * ws * k * b.sp * dt; b.z -= Math.cos(wd + turn) * ws * k * b.sp * dt;
+      const gh = this.terrain ? Math.max(0, this.terrain.heightAt(b.x, b.z)) : 0;
+      const bob = Math.sin(t * 0.05 + b.ph) * 25 + Math.sin(t * 0.13 + b.ph * 2) * 6, rising = Math.cos(t * 0.05 + b.ph) > 0.2;
+      b.g.position.set(b.x, gh + b.agl + bob, b.z); b.g.rotation.y += dt * 0.01;
+      b.puff -= dt; if (rising && b.puff < -4 - (b.ph % 3)) b.puff = 1.5 + Math.random() * 2;
+      b.o.burn = b.puff > 0 ? 1 : 0; b.a.tick(dt, null);
+      if (Math.hypot(b.x, b.z) > 9000) this._placeBalloon(b, wx, false);
+    }
   };
 
   P.rwy = function (apId, idx, end) {
@@ -13366,7 +13805,13 @@ SIM.Game = (function () {
     this.build(cfg.airport, cfg.aircraft, { preset: cfg.weather, rwy: cfg.rwy || 0, end: cfg.end || 0 }, tod);
     const R = this.rwy(cfg.airport, cfg.rwy || 0, cfg.end || 0);
     this.R = R;
-    if (cfg.start === 'air' || this.spec.para) {
+    if (this.spec.balloon) {   // balloons start in the grass beside the runway, or floating 350 m up
+      let x = R.x + R.fx * 150, z = R.z + R.fz * 150;
+      for (const side of [70, -70, 0]) { const tx = x + R.rx * side, tz = z + R.rz * side, sf = this.env.surface(tx, tz); if (side === 0 || !(sf && sf.water)) { x = tx; z = tz; break; } }
+      if (cfg.start === 'air') { this.placeAir(x, this.terrain.heightAt(x, z) + 350, z, R.hdg, { speed: 0, throttle: 0 }); this.ac.balTrim(); }
+      else this.ac.placeOnGround(x, z, R.hdg, {});
+      this.assist();
+    } else if (cfg.start === 'air' || this.spec.para) {
       const s = this.spec, gh = this.terrain.heightAt(R.x, R.z);
       let ias = s.speeds.vcruise * (s.airliner ? 0.74 : s.fighter ? 0.6 : s.glider ? 1.0 : 0.82);
       if (s.airliner) ias = Math.min(ias, 250 / U.KT);   // airliners keep to 250 kt below 10,000 ft
@@ -13559,7 +14004,7 @@ SIM.Game = (function () {
     I.update(dt);
     this.keyActions();
     const inv = this.settings.invertPitch ? -1 : 1;
-    ac.ctl.pitch = I.axis.pitch * inv; ac.ctl.roll = I.axis.roll; ac.ctl.yaw = I.axis.yaw;
+    ac.ctl.pitch = I.axis.pitch * (this.spec.balloon ? 1 : inv); ac.ctl.roll = I.axis.roll; ac.ctl.yaw = I.axis.yaw;   // in a balloon Up is always up
     ac.ctl.throttle = I.axis.throttle;
     ac.ctl.brake = (I.key('KeyB') || I.key('Space') || this.touchBrake || this.holdBrake) ? 1 : 0;
     ac.ctl.rev = (I.key('KeyR') || this.touchRev) ? 1 : 0;
@@ -13600,7 +14045,7 @@ SIM.Game = (function () {
     st.addEventListener('wheel', (e) => { if (!this.ent) return; e.preventDefault(); this.ent.camDist = U.clamp(this.ent.camDist * (1 + Math.sign(e.deltaY) * 0.08), 4, 160); }, { passive: false });
   };
 
-  // the Erika song: loops while you fly the Erika Titan (in the air or on the ground, any camera), like the Erika 2000 in Erika Boats.
+  // the theme song: loops while you fly the Apex Titan (in the air or on the ground, any camera), like the Apex 2000 in Apex Boats.
   // The song file sits next to this page; the other names are tried in turn if it is missing (GitHub Pages names are case-sensitive)
   const Song = {
     files: ['erika.mp3', 'Erika..mp3', 'Erika.mp3', "German Soldier's Song - _Erika_ (with English Subtitles) (128).mp3", 'ERIKA.mp3', 'erika.m4a', 'erika.ogg', 'Erika.m4a', 'Erika.ogg'],
@@ -13623,7 +14068,7 @@ SIM.Game = (function () {
     // a slow computer (under 20 frames a second) used to run the whole flight in slow motion, so the stick and throttle felt dead.
     // Controls now follow real time (up to a quarter second a frame) and the physics keeps real time down to 10 frames a second.
     const t = tms / 1000, raw = this.last ? Math.max(0, Math.min(0.25, t - this.last)) : 0.016; let dt = Math.min(0.1, raw); this.last = t; this._dt = dt;
-    Song.update(this.mode === 'play' && !!this.ac && !!this.ac.spec && this.ac.spec.id === 'titan');   // the Erika Titan plays the Erika song
+    Song.update(this.mode === 'play' && !!this.ac && !!this.ac.spec && this.ac.spec.id === 'titan');   // the Apex Titan plays the theme song
     const w3 = this.world3d, ent = this.ent;
     if (!ent) return;
     const ac = this.ac;
@@ -13668,7 +14113,7 @@ SIM.Game = (function () {
       } else this._stickLook = false; }
     ent.updateCamera(dt, w3.camera, null);
     w3.updateTerrainStream(ac.p.x, ac.p.z, this.mode === 'menu' ? 40 : 10);
-    w3.updateSky(dt, this.weather); w3.updateClouds(dt);
+    w3.updateSky(dt, this.weather); w3.updateClouds(dt); this.updateBalloons(dt);
     const cp = w3.camera.position;
     w3.sky.position.copy(cp); w3.stars.position.copy(cp);
     if (ent.camMode === 'cockpit') {
@@ -13927,11 +14372,11 @@ SIM.Game = (function () {
   // ---------------- challenges ----------------
   function stars(n) { return '★'.repeat(n) + '☆'.repeat(3 - n); }
   const CF = Object.assign({ q: '', kind: 'all', diff: 'all', cls: 'all', st: 'all' }, SIM.store.get('chf', {}) || {});
-  const KINDS = [['all', 'All'], ['landing', 'Landing'], ['special', 'Emergency'], ['takeoff', 'Take-off'], ['flight', 'Flight plans'], ['gate', 'Gate to gate'], ['touchgo', 'Touch and go'], ['race', 'Races'], ['aerobatic', 'Aerobatics'], ['airdrop', 'Airdrops'], ['soaring', 'Soaring'], ['heli', 'Helicopter']];
-  const CLASSES = [['all', 'Any aircraft'], ['light', 'Light'], ['airliner', 'Airliner'], ['supersonic', 'Supersonic'], ['fighter', 'Fighter'], ['glider', 'Glider'], ['water', 'Floatplane'], ['heli', 'Helicopter']];
+  const KINDS = [['all', 'All'], ['landing', 'Landing'], ['special', 'Emergency'], ['takeoff', 'Take-off'], ['flight', 'Flight plans'], ['gate', 'Gate to gate'], ['touchgo', 'Touch and go'], ['race', 'Races'], ['aerobatic', 'Aerobatics'], ['airdrop', 'Airdrops'], ['soaring', 'Soaring'], ['balloon', 'Balloons'], ['heli', 'Helicopter']];
+  const CLASSES = [['all', 'Any aircraft'], ['light', 'Light'], ['airliner', 'Airliner'], ['supersonic', 'Supersonic'], ['fighter', 'Fighter'], ['glider', 'Glider'], ['water', 'Floatplane'], ['heli', 'Helicopter'], ['balloon', 'Balloon']];
   const DIFFS = [['all', 'Any'], ['1', 'Easy'], ['2', 'Medium'], ['3', 'Hard']];
   const STS = [['all', 'All'], ['new', 'Not played'], ['open', 'Under 3 stars'], ['done', 'Mastered']];
-  function clsOf(id) { const s = SIM.AIRCRAFT[id]; if (!s) return 'light'; return s.heli ? 'heli' : s.floats ? 'water' : s.supersonic ? 'supersonic' : s.glider ? 'glider' : s.fighter ? 'fighter' : s.airliner ? 'airliner' : 'light'; }
+  function clsOf(id) { const s = SIM.AIRCRAFT[id]; if (!s) return 'light'; return s.balloon ? 'balloon' : s.heli ? 'heli' : s.floats ? 'water' : s.supersonic ? 'supersonic' : s.glider ? 'glider' : s.fighter ? 'fighter' : s.airliner ? 'airliner' : 'light'; }
   function chalMatch(d) {
     if (CF.q && (d.title + ' ' + d.blurb + ' ' + d.airport + ' ' + d.kind).toLowerCase().indexOf(CF.q.toLowerCase()) < 0) return false;
     if (CF.kind !== 'all' && (CF.kind === 'special' ? !d.special : d.kind !== CF.kind)) return false;
@@ -14331,7 +14776,7 @@ SIM.Game = (function () {
     window.__aerosim = { sel, game, buildTrips, startFree: () => $('btnFly').click(), start: (id, ac) => { const d = SIM.Challenges.byId[id]; game.startChallenge(d, ac || d.aircraft[0]); } };
   }
   const ready = window.__hot_ready;
-  // the game is picked on the home page (index.html); here: the Erika Air access code (or the admin signed in), then the game starts
+  // the game is picked on the home page (index.html); here: the Apex Air access code (or the admin signed in), then the game starts
   Promise.resolve().then(() => { if (window.__gateStart) window.__gateStart(); return window.__gateReady; }).then(boot);
 })();
 
