@@ -54,10 +54,10 @@ body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-event
 /* top: the big NOVA name */
 .hero { display: grid; justify-items: center; gap: 12px; text-align: center; }
 .hero .mark { display: inline-flex; align-items: center; gap: clamp(14px, 2.4vw, 30px); margin: 0; }
-.hero .mark svg { width: clamp(54px, 10vw, 118px); height: clamp(54px, 10vw, 118px); flex: none; border-radius: 24%; border: 1px solid rgba(190, 215, 232, .22);
-  box-shadow: 0 10px 40px rgba(63, 208, 224, .14), inset 0 1px 0 rgba(255, 255, 255, .08); }
-.hero .mark span { font: 800 clamp(70px, 14vw, 164px)/.85 "Saira Condensed", var(--wide); letter-spacing: .06em;
-  background: linear-gradient(180deg, #ffffff 20%, #8fb3c9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .mark svg { width: clamp(54px, 10vw, 118px); height: clamp(54px, 10vw, 118px); flex: none; border-radius: 24%; border: 1px solid rgba(200, 210, 222, .18);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.hero .mark span { font: 600 clamp(58px, 11vw, 132px)/.9 var(--wide); font-stretch: 118%; font-variation-settings: "wdth" 118; letter-spacing: .2em; padding-left: .2em;
+  background: linear-gradient(180deg, #f5f7fa 25%, #9aa6b2); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero h1 { margin: 0; font: 700 14px var(--body); letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; color: #c9d2dc; }
 .hero .sub { margin: 0; color: var(--dim); font-size: 14px; max-width: 46ch; }
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
@@ -272,7 +272,7 @@ footer a:hover { color: #fff; border-color: #fff; }
 </div>
 <div class="wrap">
   <header class="hero">
-    <p class="mark" aria-hidden="true"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="logoG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8fb3c9"/></linearGradient><linearGradient id="logoBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a3644"/><stop offset="1" stop-color="#0b1016"/></linearGradient></defs><rect width="100" height="100" fill="url(#logoBg)"/><path d="M20 84 L20 20 L35 20 L61 58 L61 20 L76 20 L76 84 L61 84 L35 46 L35 84 Z" fill="url(#logoG)"/><path d="M85 8 L87.3 14.7 L94 17 L87.3 19.3 L85 26 L82.7 19.3 L76 17 L82.7 14.7 Z" fill="#3fd0e0"/></svg><span>NOVA</span></p>
+    <p class="mark" aria-hidden="true"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="logoG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5f7fa"/><stop offset="1" stop-color="#9aa6b2"/></linearGradient></defs><rect width="100" height="100" fill="#14181e"/><path d="M50 18 L78 34 L78 66 L50 82 L22 66 L22 34 Z" fill="none" stroke="url(#logoG)" stroke-width="4"/><path d="M38 64 L38 36 L44 36 L56 54 L56 36 L62 36 L62 64 L56 64 L44 46 L44 64 Z" fill="url(#logoG)"/></svg><span>NOVA</span></p>
     <h1>Pick a game</h1>
     <p class="sub">Seven games in one place. Tap a game to play. Each game asks for your access code, and one code can open more than one game.</p>
     <nav class="chips" aria-label="Jump to a game">
