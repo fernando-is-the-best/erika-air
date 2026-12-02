@@ -1,5 +1,5 @@
-// Erika access gate: a game only starts once this browser holds a valid access code for THAT game.
-// window.ERIKA_GAME = 'air' (flight, the default), 'race' (Erika Racing), 'boat' (Erika Boats) and so on. A code is made for one
+// Apex access gate: a game only starts once this browser holds a valid access code for THAT game.
+// window.ERIKA_GAME = 'air' (flight, the default), 'race' (Apex Racing), 'boat' (Apex Boats) and so on. A code is made for one
 // or more games ('games' on the code, first one also kept as 'game' for older pages). The code's first game keeps its
 // admin data in 'grants', 'blocked' and 'status' as before; each other game on the code uses 'grants_<game>' and so on.
 // Two kinds of code: a 35-character code that the first person to enter it owns (anyone else is turned away),
@@ -8,12 +8,12 @@
 (function () {
   let release;
   window.__gateReady = new Promise((r) => { release = r; });
-  const GAMES = { air: { name: 'Erika Air', word: 'Air', verb: 'fly' }, race: { name: 'Erika Racing', word: 'Racing', verb: 'race', accent: '#3cc4ff', ink: '#04121d' },
-    boat: { name: 'Erika Boats', word: 'Boats', verb: 'race boats', accent: '#2fd4c4', ink: '#022320' },
-    kart: { name: 'Erika Karts', word: 'Karts', verb: 'race karts', accent: '#ff6b3d', ink: '#1f0a03' },
-    moto: { name: 'Erika Moto', word: 'Moto', verb: 'race bikes', accent: '#ff3355', ink: '#22030a' },
-    train: { name: 'Erika Trains', word: 'Trains', verb: 'drive trains', accent: '#a78bfa', ink: '#140a2e' },
-    rocket: { name: 'Erika Rockets', word: 'Rockets', verb: 'launch rockets', accent: '#c6f24e', ink: '#172200' } };
+  const GAMES = { air: { name: 'Apex Air', word: 'Air', verb: 'fly' }, race: { name: 'Apex Racing', word: 'Racing', verb: 'race', accent: '#3cc4ff', ink: '#04121d' },
+    boat: { name: 'Apex Boats', word: 'Boats', verb: 'race boats', accent: '#2fd4c4', ink: '#022320' },
+    kart: { name: 'Apex Karts', word: 'Karts', verb: 'race karts', accent: '#ff6b3d', ink: '#1f0a03' },
+    moto: { name: 'Apex Moto', word: 'Moto', verb: 'race bikes', accent: '#ff3355', ink: '#22030a' },
+    train: { name: 'Apex Trains', word: 'Trains', verb: 'drive trains', accent: '#a78bfa', ink: '#140a2e' },
+    rocket: { name: 'Apex Rockets', word: 'Rockets', verb: 'launch rockets', accent: '#c6f24e', ink: '#172200' } };
   const GAME = GAMES[window.ERIKA_GAME] ? window.ERIKA_GAME : 'air', G = GAMES[GAME], NAME = G.name;
 
   const keyOf = (g) => (g === 'air' ? 'erika.access.v1' : 'erika.access.' + g + '.v1'), KEY = keyOf(GAME);
@@ -59,7 +59,7 @@
     #gate #gateAsk{color:var(--accent,#ffb52e);font-weight:600}` + (G.accent ? '#gate{--accent:' + G.accent + ';--accent-ink:' + G.ink + '}' : '');
   const html = `
     <form class="card" id="gateForm" autocomplete="off">
-      <h1>Erika <b>${G.word}</b></h1>
+      <h1>Apex <b>${G.word}</b></h1>
       <p>Enter your ${NAME} access code to ${G.verb}. Codes work for one game and one person only.</p>
       <label for="gateCode">Access code</label>
       <input id="gateCode" name="code" spellcheck="false" autocapitalize="off" maxlength="64" placeholder="35-character code, or 10-digit one-time code" required>
@@ -81,7 +81,7 @@
   const say = (t, kind) => { const m = $('gateMsg'); m.textContent = t || ''; m.className = 'msg' + (kind ? ' ' + kind : ''); };
   const busy = (b) => { $('gateGo').disabled = b; $('gateCode').disabled = b; };
 
-  // ---- Erika Offline: with no internet, a game this device already unlocked still opens (and the admin's own device
+  // ---- Apex Offline: with no internet, a game this device already unlocked still opens (and the admin's own device
   // always does). The code is checked again as soon as the internet is back. 'erika.offline.v1' remembers, per game,
   // the code that opened it, including the other games on that code, so they open offline too.
   const OFF = 'erika.offline.v1';
@@ -196,7 +196,7 @@
         say2(k === 'code' ? 'Sent. Fernando will see your code request.' : 'Sent. Fernando will see your message.', 'ok');
         q('text').value = ''; setTimeout(close, 2600);
       } catch (err) {
-        console.error('Erika message failed', err);
+        console.error('Apex message failed', err);
         say2(err && err.code === 'permission-denied' ? 'Messages are not switched on yet. Try again later.' : 'Could not send. Check your connection and try again.', 'bad');
         send.disabled = false;
       }
@@ -391,7 +391,7 @@
     if (btn) btn.title = n ? [nMsgs ? nMsgs + ' new message' + (nMsgs > 1 ? 's' : '') : '', nAlerts ? nAlerts + ' code-sharing alert' + (nAlerts > 1 ? 's' : '') : ''].filter(Boolean).join(', ') + ": open Fernando's desk" : "Open Fernando's desk";
     if (alertSeen != null && n > alertSeen && window.Notification && Notification.permission === 'granted') {
       const msg = kind === 'msg';
-      try { new Notification(msg ? 'Erika: new message' : 'Erika Air: shared code', { body: msg ? 'Someone sent you a message or asked for a code.' : 'Someone tried to use a code that belongs to another player.', tag: 'erika-' + (msg ? 'msg' : 'alert') }); } catch (e) { /* not supported here */ }
+      try { new Notification(msg ? 'Apex: new message' : 'Apex Air: shared code', { body: msg ? 'Someone sent you a message or asked for a code.' : 'Someone tried to use a code that belongs to another player.', tag: 'erika-' + (msg ? 'msg' : 'alert') }); } catch (e) { /* not supported here */ }
     }
     alertSeen = n;
   }
@@ -461,7 +461,7 @@
           done(await check(code)); return;
         } catch (err2) { err = err2; }
       }
-      console.error('Erika access check failed', err);
+      console.error('Apex access check failed', err);
       say(explain(err, 'Could not reach the access server. Check your connection and try again.'), 'bad'); busy(false);
     }
   });

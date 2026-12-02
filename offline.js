@@ -1,5 +1,5 @@
-// Erika Proxy: turns on the saved copy of the website (sw.js) and, on the home page, shows the
-// "Erika Proxy" box: how many games are saved on this device and an "Install Erika" button.
+// Apex Proxy: turns on the saved copy of the website (sw.js) and, on the home page, shows the
+// "Apex Proxy" box: how many games are saved on this device and an "Install Apex" button.
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here */ }); });

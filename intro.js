@@ -246,11 +246,11 @@
     var cx = W / 2, cy = H * .3, big = Math.min(150 * S * 1.4, W / (G.name.length * .62 + 1));
     ctx.save();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    // "ERIKA" above
+    // "APEX" above
     ctx.globalAlpha = a;
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 ' + Math.round(26 * S * 1.2 + 6) + 'px Saira, "Saira Condensed", Inter, sans-serif';
-    spaced('ERIKA', cx, cy - big * .62, 12 * S + 4);
+    spaced('APEX', cx, cy - big * .62, 12 * S + 4);
     // the game name slams in
     var slam = 1 + (1 - ease((t - .95) / .3)) * .6;
     ctx.translate(cx, cy); ctx.scale(slam, slam);

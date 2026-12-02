@@ -1,9 +1,9 @@
-// Erika Proxy (Erika Offline): saves the website on this device so the games open with no internet.
+// Apex Proxy (Apex Offline): saves the website on this device so the games open with no internet.
 // The first visit with internet saves every game page and the code it needs (three.js, the access system, fonts).
 // After that, pages come from the internet when it works (so updates still arrive) and from the saved copy when it doesn't.
 // Change VERSION to make every device save a fresh copy of the core files.
-const VERSION = 'erika-offline-v5';
-const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'firebase-config.js', 'offline.js', 'intro.js', 'manifest.webmanifest', 'icon-ice-192.png', 'icon-ice-512.png'];
+const VERSION = 'erika-offline-v6';
+const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'firebase-config.js', 'offline.js', 'intro.js', 'manifest.webmanifest', 'icon-apex-192.png', 'icon-apex-512.png'];
 const GAMES = ['air.html', 'gp.html', 'moto.html', 'boat.html', 'kart.html', 'train.html', 'rocket.html'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
@@ -67,7 +67,7 @@ self.addEventListener('fetch', (e) => {
   // everything else (the access server, online races) goes to the internet as normal
 });
 
-// Erika's own pages and files: the newest copy from the internet, else the saved one
+// Apex's own pages and files: the newest copy from the internet, else the saved one
 async function fromMine(req, url) {
   const cache = await caches.open(VERSION);
   const key = url.pathname.endsWith('/') ? './' : url.pathname.split('/').pop();
