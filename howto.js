@@ -9,7 +9,7 @@
   // r = round button, w = wide; label is what the game shows on the button.
   const GAMES = {
     air: {
-      name: 'Erika Air',
+      name: 'Apex Air',
       goal: [
         'Fly any plane or helicopter from real airports all over the world.',
         'To take off: give full power, roll down the runway, then gently lift the nose when you are fast.',
@@ -36,7 +36,7 @@
       phoneNote: 'Phone buttons come on by themselves. You can switch them in the Controls tab.'
     },
     race: {
-      name: 'Erika Racing',
+      name: 'Apex Racing',
       goal: [
         'Race real cars round famous circuits and try to finish first.',
         'Brake before the corners, then turn in. Too fast and you slide off.',
@@ -61,7 +61,7 @@
       ]
     },
     moto: {
-      name: 'Erika Moto',
+      name: 'Apex Moto',
       goal: [
         'Ride a Grand Prix bike round famous circuits and try to finish first.',
         'Bikes are fast but easy to crash: brake while you are still straight, then lean into the corner.',
@@ -85,7 +85,7 @@
       ]
     },
     boat: {
-      name: 'Erika Boats',
+      name: 'Apex Boats',
       goal: [
         'Race powerboats round buoy courses between islands.',
         'Go through every gate in order. Follow the arrow. A missed gate costs 5 seconds.',
@@ -107,7 +107,7 @@
       ]
     },
     kart: {
-      name: 'Erika Karts',
+      name: 'Apex Karts',
       goal: [
         'Race karts on twisty tracks and try to finish first, or set your best time in Time trial.',
         'Brake in a straight line before a corner. Too much steering and the tyres slide.',
@@ -130,7 +130,7 @@
       ]
     },
     train: {
-      name: 'Erika Trains',
+      name: 'Apex Trains',
       goal: [
         'Drive real trains from station to station.',
         'Keep under the speed limit and stop at red signals.',
@@ -152,7 +152,7 @@
       ]
     },
     rocket: {
-      name: 'Erika Rockets',
+      name: 'Apex Rockets',
       goal: [
         'Fly real rockets into space. Each mission tells you its goals at the top left.',
         'Press Space to light the engines. When a stage is empty, press Space again to drop it.',
@@ -235,7 +235,9 @@
 @media (max-height: 520px) and (min-width: 640px) { #htOv .hc { padding: 16px 20px } #htOv ol { margin: 8px 0 12px; gap: 4px } #htOv .ft { margin-top: 10px } }`;
 
   function card() {
-    const name = esc(G.name).replace(/^Erika (.*)$/, 'Erika <b>$1</b>');
+    // the site name comes from the page title ("Apex Karts" -> "Apex"), so a new site name needs no change here
+    const m = /^(.+?)\s+\S+\s*$/.exec(document.title || ''), site = m ? m[1] : G.name.split(' ')[0];
+    const name = esc(site) + ' <b>' + esc(G.name.replace(/^\S+\s+/, '')) + '</b>';
     const goal = G.goal.map((g) => '<li>' + esc(g) + '</li>').join('');
     const keys = '<dl>' + G.keys.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('') + '</dl>';
     const btns = G.pad.map((p, i) => '<div class="b ' + (p.w ? 'w' : 'r') + (p.sm ? ' sm' : '') + (p.big ? ' big' : '') + (p.tall ? ' tall' : '') + (p.red ? ' red' : '') +
