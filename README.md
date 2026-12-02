@@ -16,7 +16,7 @@ The home page (`index.html`) shows every game as a big card. Tap one to play.
 | **Apex Racing** | `gp.html` | Race cars on a track |
 | **Apex Moto** | `moto.html` | Race Grand Prix bikes |
 | **Apex Boats** | `boat.html` | Race boats on the water |
-| **Apex Karts** | `kart.html` | Race go-karts |
+| **Apex Karts** | `kart.html` | Race go-karts, alone, two on one screen, or online with friends |
 | **Apex Trains** | `train.html` | Drive real trains |
 | **Apex Rockets** | `rocket.html` | Launch real rockets to space, orbit and the Moon, and land the booster |
 
