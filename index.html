@@ -127,6 +127,39 @@ a.card:hover::after, a.card:focus-visible::after { background-position: -20% 0; 
 .spot.none { opacity: .62; }
 @media (max-width: 560px) { .shelf { grid-template-columns: 1fr; } }
 
+/* daily challenge: three a day (easy, medium, hard) in three games. Logic lives in daily.js */
+.daily { display: grid; gap: 16px; }
+.daily .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
+.daily h2 { margin: 0; font: 800 clamp(30px, 4vw, 44px)/1 var(--wide); font-stretch: 118%; font-variation-settings: "wdth" 118; text-transform: uppercase; letter-spacing: .02em; }
+.daily h2 span { color: #ffd34d; }
+.daily .dnote { margin: 6px 0 0; color: var(--dim); font-size: 13.5px; }
+.dstat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; font: 700 15px var(--body); }
+.dstat span { display: inline-flex; align-items: center; gap: 7px; }
+.dstat svg { width: 22px; height: 22px; flex: none; }
+.dstat b { font: 800 22px var(--wide); }
+.dstat .streak { color: var(--dim); } .dstat .streak.on { color: #ff8a3d; } .dstat .streak.on svg { filter: drop-shadow(0 0 8px rgba(255, 138, 61, .6)); }
+.dstat .streak b, .dstat .stars b { color: var(--text); }
+.dstat .stars svg { color: #ffd34d; filter: drop-shadow(0 0 8px rgba(255, 211, 77, .45)); }
+.dstat .left { color: var(--dim); font: 500 13px var(--body); }
+.dlist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dch { position: relative; display: grid; gap: 6px; align-content: start; padding: 18px 18px 16px; border-radius: 20px; text-decoration: none; color: var(--text);
+  border: 1px solid var(--line); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, transparent), transparent 65%), rgba(10, 14, 20, .78);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: border-color .2s, transform .2s; }
+.dch:hover, .dch:focus-visible { border-color: color-mix(in srgb, var(--c) 60%, transparent); transform: translateY(-3px); outline: none; }
+.dch .tier { display: flex; align-items: center; justify-content: space-between; font: 600 11px var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
+.dch .tier i { display: inline-flex; gap: 2px; color: #ffd34d; } .dch .tier svg { width: 15px; height: 15px; }
+.dch .game { font: 600 12.5px var(--body); color: var(--c); letter-spacing: .04em; } .dch .game i { font-style: normal; }
+.dch b { font: 800 23px/1.05 var(--wide); font-stretch: 112%; font-variation-settings: "wdth" 112; text-transform: uppercase; }
+.dch .how { color: #b4bfcb; font-size: 13.5px; line-height: 1.45; }
+.dch .go, .dch .ok { justify-self: start; margin-top: 8px; padding: 8px 16px; border-radius: 999px; font: 800 12px var(--wide); font-stretch: 112%; font-variation-settings: "wdth" 112; letter-spacing: .14em; text-transform: uppercase; }
+.dch .go { color: var(--c); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.dch .ok { display: inline-flex; align-items: center; gap: 6px; color: #071019; background: linear-gradient(135deg, #ffd34d, #fff0b3); box-shadow: 0 8px 24px rgba(255, 211, 77, .3); }
+.dch .ok svg { width: 15px; height: 15px; }
+.dch.done { border-color: rgba(255, 211, 77, .5); }
+.dch.pop .ok { animation: pop .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@media (max-width: 820px) { .dlist { grid-template-columns: 1fr; gap: 10px; } .dch { padding: 14px 16px; gap: 4px; } .dch b { font-size: 20px; } .dch .go, .dch .ok { margin-top: 6px; padding: 7px 14px; } }
+
 /* bottom */
 footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; color: var(--dim); font-size: 13px; text-align: center; }
 footer a { color: #c9d2dc; text-decoration: none; border-bottom: 1px solid rgba(255, 255, 255, .2); }
@@ -180,6 +213,17 @@ footer a:hover { color: #fff; border-color: #fff; }
       <a class="fly" href="air.html"><i></i>Air</a><a class="race" href="gp.html"><i></i>Racing</a><a class="moto" href="moto.html"><i></i>Moto</a><a class="boat" href="boat.html"><i></i>Boats</a><a class="kart" href="kart.html"><i></i>Karts</a><a class="train" href="train.html"><i></i>Trains</a><a class="rocket" href="rocket.html"><i></i>Rockets</a>
     </nav>
   </header>
+
+  <section class="daily" id="daily" aria-labelledby="dailyTitle">
+    <div class="head">
+      <div>
+        <h2 id="dailyTitle">Daily <span>challenge</span></h2>
+        <p class="dnote">Do any one of them today to keep your streak going.</p>
+      </div>
+      <div class="dstat"></div>
+    </div>
+    <div class="dlist"></div>
+  </section>
 
   <main class="cards">
     <a class="card fly" href="air.html"><span class="art" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg></span><span class="kick">Flight simulator</span><b>Apex <i>Air</i></b><span class="desc">Airliners, bush planes, fighters and helicopters, with real physics.</span><span class="meta">190+ aircraft &middot; 51 airfields</span><em>Fly &rsaquo;</em></a>
@@ -277,7 +321,7 @@ footer a:hover { color: #fff; border-color: #fff; }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const cup = '<svg class="cup" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 3h10v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 14.9V18h3v3H8v-3h3v-3.1A5 5 0 0 1 8.3 12H8a4 4 0 0 1-4-4V5h3zm0 4H6v1a2 2 0 0 0 1 1.7zm10 0v2.7A2 2 0 0 0 18 8V7z"/></svg>';
   const meds = (m, w) => [w ? '<span title="Wins">' + cup + w + '</span>' : '', m.g ? '<span title="Gold"><i class="medal"></i>' + m.g + '</span>' : '', m.s ? '<span title="Silver"><i class="medal s"></i>' + m.s + '</span>' : '', m.b ? '<span title="Bronze"><i class="medal b"></i>' + m.b + '</span>' : ''].join('');
-  const shelf = document.getElementById('shelf'), T = { w: 0, g: 0, s: 0, b: 0, l: 0 };
+  const D = get('erika.daily') || {}, shelf = document.getElementById('shelf'), T = { w: 0, g: 0, s: 0, b: 0, l: 0 };
   shelf.innerHTML = games.map((g) => {
     T.w += g.wins || 0; T.g += g.med.g; T.s += g.med.s; T.b += g.med.b; T.l += g.laps || 0;
     const m = meds(g.med, g.wins), has = m || g.lines.length;
@@ -285,8 +329,9 @@ footer a:hover { color: #fff; border-color: #fff; }
       (m ? '<div class="meds">' + m + '</div>' : '') +
       (g.lines.length ? '<ul>' + g.lines.map(([a, b]) => '<li><span>' + esc(a) + '</span><b>' + esc(b) + '</b></li>').join('') + '</ul>' : '<p class="empty">No trophies yet. Play to win your first one!</p>') + '</a>';
   }).join('');
-  document.getElementById('tally').innerHTML = '<span>' + cup + '<b>' + T.w + '</b> wins</span><span><i class="medal"></i><b>' + T.g + '</b></span><span><i class="medal s"></i><b>' + T.s + '</b></span><span><i class="medal b"></i><b>' + T.b + '</b></span><span><b>' + T.l + '</b> track records</span>';
+  document.getElementById('tally').innerHTML = '<span>' + cup + '<b>' + T.w + '</b> wins</span><span><i class="medal"></i><b>' + T.g + '</b></span><span><i class="medal s"></i><b>' + T.s + '</b></span><span><i class="medal b"></i><b>' + T.b + '</b></span><span><b>' + T.l + '</b> track records</span>' + (D.stars ? '<span title="Stars from daily challenges">&#9733; <b>' + D.stars + '</b> daily stars</span>' : '');
 })();
 </script>
+<script src="daily.js"></script>
 </body>
 </html>
