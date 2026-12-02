@@ -127,6 +127,35 @@ a.card:hover::after, a.card:focus-visible::after { background-position: -20% 0; 
 .spot.none { opacity: .62; }
 @media (max-width: 560px) { .shelf { grid-template-columns: 1fr; } }
 
+/* garage: one bay per game with the vehicles you own (garage.js reads each game's save; garage-data.js lists every vehicle) */
+.garage { display: grid; gap: 18px; }
+.garage .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
+.garage h2 { margin: 0; font: 800 clamp(30px, 4vw, 44px)/1 var(--wide); font-stretch: 118%; font-variation-settings: "wdth" 118; text-transform: uppercase; letter-spacing: .02em; }
+.garage h2 span { color: #6fe0ff; }
+.garage .note { margin: 6px 0 0; color: var(--dim); font-size: 13.5px; }
+.garage .sum { font: 700 15px var(--body); color: #c4ceda; }
+.garage .sum b { font: 800 22px var(--wide); color: var(--text); }
+.bays { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.bay { display: grid; gap: 12px; align-content: start; padding: 18px 18px 16px; border-radius: 20px; text-decoration: none; color: var(--text);
+  border: 1px solid var(--line); background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .018) 0 14px, transparent 14px 28px), linear-gradient(180deg, color-mix(in srgb, var(--c) 14%, transparent), transparent 55%), rgba(10, 14, 20, .8);
+  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: border-color .2s, transform .2s; }
+.bay:hover, .bay:focus-visible { border-color: color-mix(in srgb, var(--c) 60%, transparent); transform: translateY(-3px); outline: none; }
+.bay .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.bay .name { font: 800 20px/1 var(--wide); font-stretch: 112%; font-variation-settings: "wdth" 112; text-transform: uppercase; }
+.bay .name i { font-style: normal; color: var(--c); }
+.bay .count { font-size: 13px; color: var(--dim); white-space: nowrap; }
+.bay .count b { font: 800 18px var(--wide); color: var(--c); }
+.bay .bar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+.bay .bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 60%, #000), var(--c)); box-shadow: 0 0 12px var(--c); }
+.bay .owned { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.bay .owned li { font: 600 12.5px var(--body); padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--c) 14%, rgba(0, 0, 0, .35)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 35%, transparent); }
+.bay .owned li.more { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--line); }
+.bay .wallet { margin: 0; color: var(--dim); font-size: 13px; }
+.bay .next { margin: 0; display: grid; gap: 2px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13.5px; }
+.bay .next span:first-child { font: 600 10.5px var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--c); }
+.bay .next .cost { color: #c4ceda; }
+.bay .next.done b { color: #ffd34d; }
+@media (max-width: 560px) { .bays { grid-template-columns: 1fr; } }
 /* daily challenge: three a day (easy, medium, hard) in three games. Logic lives in daily.js */
 .daily { display: grid; gap: 16px; }
 .daily .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
@@ -260,6 +289,17 @@ footer a:hover { color: #fff; border-color: #fff; }
     <div class="shelf" id="shelf"></div>
   </section>
 
+  <section class="garage" id="garage" aria-labelledby="garageTitle">
+    <div class="head">
+      <div>
+        <h2 id="garageTitle">My <span>garage</span></h2>
+        <p class="note">Every plane, car, boat, kart, train and rocket you own. Tap a game to drive one.</p>
+      </div>
+      <div class="sum" id="garageTotal"></div>
+    </div>
+    <div class="bays" id="bays"></div>
+  </section>
+
   <footer>
     <span>Made by Fernando</span>
     <a href="admin.html">Fernando's desk</a>
@@ -332,6 +372,8 @@ footer a:hover { color: #fff; border-color: #fff; }
   document.getElementById('tally').innerHTML = '<span>' + cup + '<b>' + T.w + '</b> wins</span><span><i class="medal"></i><b>' + T.g + '</b></span><span><i class="medal s"></i><b>' + T.s + '</b></span><span><i class="medal b"></i><b>' + T.b + '</b></span><span><b>' + T.l + '</b> track records</span>' + (D.stars ? '<span title="Stars from daily challenges">&#9733; <b>' + D.stars + '</b> daily stars</span>' : '');
 })();
 </script>
+<script src="garage-data.js"></script>
+<script src="garage.js"></script>
 <script src="daily.js"></script>
 </body>
 </html>
