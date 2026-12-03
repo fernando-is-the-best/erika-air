@@ -13,7 +13,7 @@ database_id = "PASTE_DATABASE_ID"   # the GitHub workflow fills this in (or: npx
 # the websites allowed to talk to this server (comma separated)
 ALLOWED_ORIGINS = "https://fernando-is-the-best.github.io,http://localhost:8080,http://127.0.0.1:8080"
 # the "Client ID" of the Google sign-in button (Google Cloud console -> APIs & Services -> Credentials)
-GOOGLE_CLIENT_ID = "PASTE_GOOGLE_CLIENT_ID"
+GOOGLE_CLIENT_ID = "339032167788-73kmd2c8qadditqs0h340g5rs1r1r67v.apps.googleusercontent.com"
 # Secrets (not in this file): ADMIN_EMAIL (the Google account that may open the admin desk) and SESSION_SECRET.
 # The GitHub workflow .github/workflows/cloudflare.yml sets them from the GitHub secrets of the same names.
 
