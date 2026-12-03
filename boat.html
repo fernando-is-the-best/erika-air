@@ -228,6 +228,7 @@ html, body { font-family: var(--f-body) }
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="replay.js"></script>
+<script src="dayplay.js"></script>   <!-- the one-day game (Buoy Blitz) -->
 <script src="howto.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="photo.js"></script>
@@ -2361,7 +2362,7 @@ B.Game = function () {
     if (this.rc.storm) { this.flash('Storm at sea!', 3.2, 'Big waves, strong wind and rain' + (this.rc.multi ? '' : ' · prize ×' + B.STORM.pay)); if (this.p2) this.p2.flash('Storm at sea!', 3.2, 'Big waves, strong wind and rain'); }
     if (window.ErikaAccess) window.ErikaAccess.flew('Boats: ' + B.TYPES[this.rc.boat].name);
   };
-  P.toMenu = function () { this.mode = 'menu'; this.preview = true; this.$('menu').hidden = false; this.$('results').hidden = true; this.$('mainCard').hidden = false; this.$('hud').hidden = true; this.flash('', 0); this._paint(); this._show(this.tab === 'garage' ? this.gSel : this.cfg.boat); };
+  P.toMenu = function () { this.dayQuit(); this.mode = 'menu'; this.preview = true; this.$('menu').hidden = false; this.$('results').hidden = true; this.$('mainCard').hidden = false; this.$('hud').hidden = true; this.flash('', 0); this._paint(); this._show(this.tab === 'garage' ? this.gSel : this.cfg.boat); };
   P.togglePause = function () { if (this.mode === 'menu') return; this.paused = !this.paused; this.flash(this.paused ? 'Paused' : '', this.paused ? 1e9 : 0, this.paused ? 'Esc or Resume to continue, Quit for the menu' : ''); this.$('btnPause').textContent = this.paused ? 'Resume' : 'Pause'; this.$('btnRp').hidden = !(this.paused && this.rp && this.rp.can()); };
   P.flash = function (t, secs, sub) { this.msgT = secs; this.$('msg').innerHTML = t ? t + (sub ? '<small>' + sub + '</small>' : '') : ''; };
 
@@ -2523,9 +2524,35 @@ B.Game = function () {
     this._storm(dtF, live);
     this.spray.update(dtF); this.trails.update(this.clock);
     this._render(dtF); this._hud(dtF);
+    if (this.dp && this.day && this.player) { if (this.mode === 'run' && !this.dp.on && !this.dp.over) this.dp.start(); if (!this.paused) this.dp.step(dtF, { x: this.player.x, y: this.player.y || 0, z: this.player.z }); }
     this.sound.update(this.player, live && this.mode !== 'menu');
     B.music.update(live && this.rc && B.TYPES[this.rc.boat] && !!B.TYPES[this.rc.boat].music, this);   // the Delta 2000 and the Delta Colossus play the theme song
   };
+  // ------------------------------------------------ one-day game (dayplay.js): Buoy Blitz, rings floating on today's course; each one adds time
+  P.dayInit = function () {
+    const R = this.dayR = DayPlay.rules('boat', 40, 36), r = DayPlay.rng('boat-course-' + DayPlay.today()), keys = Object.keys(B.COURSES);
+    this.dayCourse = keys[Math.floor(r() * keys.length)];
+    DayPlay.intro('Buoy Blitz', ['Steer through the golden rings floating on the water. You start with ' + R.time + ' seconds, and every ring adds ' + (R.addTime || 4) + ' more. How long can you keep going?', '<b>Today: ' + R.name + '.</b> ' + R.sub, 'Course: ' + B.COURSES[this.dayCourse].name + ' &middot; your boat: ' + B.TYPES[this.cfg.boat].name],
+      () => this.dayGo());
+  };
+  P.dayGo = function () {
+    this.day = true; this.start(null, { course: this.dayCourse, laps: 999, storm: false, boat: this.cfg.boat });
+    this.ai.forEach((A) => { this.world.root.remove(A.mesh); }); this.ai = [];   // alone on the water
+    this.dayMake(); this.flash('Buoy Blitz', 2.4, this.dayR.name);
+  };
+  P.dayMake = function () {
+    if (this.dp) this.dp.dispose(); if (this.dayUndo) { this.dayUndo(); this.dayUndo = null; }
+    const R = this.dayR, c = this.course, L = c.N * c.ds, r = DayPlay.rng('boat-rings-' + DayPlay.today()), tg = [], rad = 3.6 * R.scale * clamp(B.TYPES[this.rc.boat].beam / 2.5, 1, 2);
+    for (let i = 0; i < R.count; i++) {
+      const q = B.at(c, L * (i + 1.2 + r() * .5) / (R.count + 1)), off = (r() * 2 - 1) * 14, gold = r() < R.gold;
+      tg.push({ kind: 'ring', x: q.x + q.rx * off, y: rad * .55, z: q.z + q.rz * off, r: rad, face: [Math.cos(q.h), 0, Math.sin(q.h)], gold, col: gold ? 0xff8a1a : null, pts: gold ? 5 : 1 });
+    }
+    const max = tg.reduce((a, t) => a + t.pts, 0);
+    if (R.night) this.dayUndo = DayPlay.night(THREE, this.world.scene);
+    this.dp = DayPlay.create({ game: 'boat', title: 'Buoy Blitz', THREE, scene: this.world.scene, targets: tg, time: R.time, addTime: R.addTime || 4, glow: R.night,
+      stars: [Math.round(max * .25), Math.round(max * .5), Math.round(max * .8)], onRetry: () => this.dayGo(), onEnd: () => { this.paused = true; } });
+  };
+  P.dayQuit = function () { if (this.dp) { this.dp.dispose(); this.dp = null; } if (this.dayUndo) { this.dayUndo(); this.dayUndo = null; } this.day = false; };
   // ------------------------------------------------ storms (see B.STORM)
   P._stormSetup = function () {
     const W = this.world, c = this.course;
@@ -2807,7 +2834,7 @@ B.Game = function () {
       if (this._pvT <= 0) { this._pvT = .1; const rows = this.standings(); $('pv1').innerHTML = this._pv(this, 'Player 1 · WASD', rows); $('pv2').innerHTML = this._pv(this.p2, 'Player 2 · arrows', rows); }
     }
     $('kn').textContent = Math.round(b.speed * 1.944); $('kmh').textContent = Math.round(b.speed * 3.6); $('thrFill').style.height = (b.thr * 100) + '%';
-    $('tLap').textContent = 'LAP ' + clamp(this.lap, 1, this.rc.laps) + ' / ' + this.rc.laps;
+    $('tLap').textContent = this.day ? 'LAP ' + Math.max(1, this.lap) : 'LAP ' + clamp(this.lap, 1, this.rc.laps) + ' / ' + this.rc.laps;
     $('tCur').textContent = this.lapStart != null ? fmtT(this.clock - this.lapStart) : this.mode === 'count' ? 'START' : 'TO THE LINE';
     $('tLast').textContent = 'Last ' + fmtT(this.lastLap); $('tBest').textContent = 'Best ' + fmtT(this.bestLap); $('tPen').textContent = [this.penalty ? 'Penalty +' + this.penalty + ' s' : '', this.stuntPts ? 'Stunts ' + this.stuntPts.toLocaleString('en-US') : ''].filter(Boolean).join(' · '); this._ghostHud();
     // arrow to the next gate, relative to the boat's heading
@@ -2844,7 +2871,7 @@ B.Game = function () {
   };
 })();
 
-(window.__gateReady || Promise.resolve()).then(() => { window.__boats = new B.Game(); });
+(window.__gateReady || Promise.resolve()).then(() => { window.__boats = new B.Game(); if (window.DayPlay && DayPlay.active()) __boats.dayInit(); });
 </script>
 </body>
 </html>

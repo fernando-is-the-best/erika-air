@@ -205,6 +205,7 @@ tr.me2 td { color: #3da5ff; font-weight: 700 }
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="replay.js"></script>
+<script src="dayplay.js"></script>   <!-- the one-day game (Coin Hunt) -->
 <script src="howto.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="photo.js"></script>
@@ -1197,6 +1198,7 @@ const Game = {
       refresh: () => { if (!Cr.owned(this.cfg.kart)) { this.cfg.kart = Cr.w().owned[0] || 'rental'; this.saveCfg(); } if (this.mode === 'menu') this.menu(); },
     });
     this.loadTrack(this.cfg.track); this.menu();
+    if (window.DayPlay && DayPlay.active()) this.dayInit();   // opened from the home page's daily games
     let last = performance.now(); const loop = (now) => { requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000); last = now; try { this.frame(dt); } catch (e) { if (!this._err) { this._err = true; console.error(e); } } }; requestAnimationFrame(loop);
   },
   // ---------------------------------------------------------------- menus
@@ -1349,9 +1351,10 @@ const Game = {
   start() {
     const ev = this.ev, st = ev ? Cr.champ(ev.id) : null, kid = ev ? this.evKart(ev) : this.cfg.kart;
     if (!kid || !Cr.owned(kid)) { this.toMenu(); return; }
-    const two = !ev && this.cfg.players === 2, kid2 = two ? (Cr.owned(this.cfg.kart2) ? this.cfg.kart2 : kid) : null;
+    const two = !ev && !this.day && this.cfg.players === 2, kid2 = two ? (Cr.owned(this.cfg.kart2) ? this.cfg.kart2 : kid) : null;
     const run = this.run = { ev, kid, kid2, two, round: st ? st.round : 0, track: ev ? ev.rounds[st ? st.round : 0] : this.cfg.track, laps: ev ? ev.laps : this.cfg.laps, diff: ev ? ev.diff : this.cfg.diff, trial: !ev && this.cfg.modeR === 'trial' };
-    run.wet = Math.random() < RAIN_CHANCE;   // surprise: no one knows the weather until the race starts
+    if (this.day) { run.track = this.dayTrack; run.laps = 999; run.trial = true; run.day = true; }   // Coin Hunt: alone, no finish line
+    run.wet = !this.day && Math.random() < RAIN_CHANCE;   // surprise: no one knows the weather until the race starts
     this.loadTrack(run.track, run.wet); const T = this.T, P = T.P, N = T.N;
     for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh);
     this.karts = []; this.humans = []; const n = (run.trial ? 1 : 8) + (two && run.trial ? 1 : 0), myslot = run.trial ? 0 : 5, slot2 = two ? (run.trial ? 1 : 4) : -1, r = rng((ev ? hashS(ev.id) + run.round * 7 : Date.now() & 0xffff) + 1);
@@ -1378,9 +1381,30 @@ const Game = {
     this.tok++; this.clock = 0; this.countT = 3.6; this.mode = 'count'; this.cp = null; this.paused = false;
     $('menu').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('pRe').hidden = false; $('hud').hidden = false; $('touch').hidden = !this.touch || two; $('tT').hidden = !this.T.jumps.length && !this.T.hops.length; this.msg(run.wet ? 'It\'s raining!' : ev ? ev.name : '', (ev && ev.rounds.length > 1 ? 'Round ' + (run.round + 1) + ' of ' + ev.rounds.length + ' · ' + TRACKS[run.track].name : TRACKS[run.track].name) + (run.wet ? ' · slippery track, brake early · pays 20% more' : ''), 2.6);
     R3.lights.forEach((m) => m.color.setHex(0x331010));
-    if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Karts: ' + KARTS[kid].name + (ev ? ' (' + ev.name + ')' : ''));
+    if (this.day) { this.dayMake(); this.msg('Coin Hunt', this.dayR.name, 2.6); }
+    if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Karts: ' + KARTS[kid].name + (this.day ? ' (Coin Hunt)' : ev ? ' (' + ev.name + ')' : ''));
   },
-  toMenu() { if (this.run && this.run.net && (this.mode === 'run' || this.mode === 'count')) Net.quitRace(); this.tok++; this.mode = 'menu'; this.humans = []; $('hud').classList.remove('split'); $('hP2').hidden = true; R3.cam.aspect = window.innerWidth / window.innerHeight; for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh); if (this.cock) { R3.world.remove(this.cock); this.cock = null; } this.karts = []; this.player = null; this.paused = false;
+  // ---------------------------------------------------------------- one-day game (dayplay.js): Coin Hunt, coins all over today's track and its grass
+  dayInit() {
+    const R = this.dayR = DayPlay.rules('kart', 75, 30), r = DayPlay.rng('kart-track-' + DayPlay.today());
+    this.dayTrack = TRACK_ORDER[Math.floor(r() * TRACK_ORDER.length)];
+    DayPlay.intro('Coin Hunt', ['Drive anywhere, even off the track, and grab as many gold coins as you can in ' + R.time + ' seconds.', '<b>Today: ' + R.name + '.</b> ' + R.sub, 'Track: ' + TRACKS[this.dayTrack].name + ' &middot; your kart: ' + KARTS[this.cfg.kart].name],
+      () => { Snd.init(); this.day = true; this.ev = null; this.start(); });
+  },
+  dayMake() {
+    if (this.dp) this.dp.dispose(); if (this.dayUndo) { this.dayUndo(); this.dayUndo = null; }
+    const R = this.dayR, T = this.T, r = DayPlay.rng('kart-coins-' + DayPlay.today()), tg = [];
+    for (let i = 0; i < R.count; i++) {
+      const p = T.P[Math.floor((i + .7 + r() * .6) / R.count * T.N) % T.N], off = (r() * 2 - 1) * (HW + GRASS * .6), gold = r() < R.gold;
+      tg.push({ kind: 'coin', x: p.x + p.rx * off, y: 1.1 * R.scale, z: p.z + p.rz * off, r: 1.1 * R.scale * (gold ? 1.3 : 1), gold, col: gold ? 0xff8a1a : null, pts: gold ? 5 : 1 });
+    }
+    const max = tg.reduce((a, t) => a + t.pts, 0);
+    if (R.night) this.dayUndo = DayPlay.night(THREE, R3.scene);
+    this.dp = DayPlay.create({ game: 'kart', title: 'Coin Hunt', THREE, scene: R3.scene, targets: tg, time: R.time, addTime: R.addTime, glow: R.night,
+      stars: [Math.round(max * .3), Math.round(max * .55), Math.round(max * .8)], onRetry: () => this.start(), onEnd: () => { this.paused = true; } });
+  },
+  dayQuit() { if (this.dp) { this.dp.dispose(); this.dp = null; } if (this.dayUndo) { this.dayUndo(); this.dayUndo = null; } this.day = false; },
+  toMenu() { this.dayQuit(); if (this.run && this.run.net && (this.mode === 'run' || this.mode === 'count')) Net.quitRace(); this.tok++; this.mode = 'menu'; this.humans = []; $('hud').classList.remove('split'); $('hP2').hidden = true; R3.cam.aspect = window.innerWidth / window.innerHeight; for (const k of this.karts) if (k.mesh) R3.world.remove(k.mesh); if (this.cock) { R3.world.remove(this.cock); this.cock = null; } this.karts = []; this.player = null; this.paused = false;
     $('hud').hidden = true; $('touch').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('menu').hidden = false; this.loadTrack(this.cfg.track); this.menu(); if (Snd.ac) Snd.engine(KARTS.rental, 0, 0, 0, false); },
   pause(on) { if (on && (this.mode === 'run' || this.mode === 'count')) { this.paused = true; $('pause').hidden = false; } else if (!on) { this.paused = false; $('pause').hidden = true; } },
   // ---------------------------------------------------------------- replays (replay.js): every kart 30 times a second; watch from the pause menu or the results
@@ -1463,6 +1487,7 @@ const Game = {
     }
     // rivals a long way behind you push a little harder, a long way ahead ease off (only a little: they are racers, not a rubber band)
     if (this.player && this.mode === 'run' && run) for (const k of this.karts) if (k.ai) { const gap = (this.player.prog - k.prog) * DS; k.skill = clamp(k.skill + (clamp(gap / 600, -.025, .03) + run.diff - k.skill) * dt * .15, run.diff * .94, run.diff * 1.05); }
+    if (this.dp && this.day && this.player) { if (this.mode === 'run' && !this.dp.on && !this.dp.over) this.dp.start(); if (!this.paused) this.dp.step(dt, { x: this.player.x, y: (this.player.y || 0) + .6, z: this.player.z }); }
     this.render(dt, inp);
   },
   onLap(k, lt) {
@@ -1601,15 +1626,15 @@ const Game = {
   // the position, lap, timing and speed boxes for one player (player 2 has the second set, on the bottom half)
   hudFor(me, vi) {
     const run = this.run, T = this.T, pos = this.position(me), MT = me.T, au = Math.abs(me.u), q = (id, id2) => $(vi ? id2 : id);
-    q('hP', 'hP_2').innerHTML = run.trial && !run.two ? 'TT' : pos + '<small>/' + this.karts.length + '</small>';
-    q('hL', 'hL2').textContent = (run.two ? 'P' + (vi + 1) + ' · ' : '') + 'Lap ' + clamp(me.lap, 1, run.laps) + ' / ' + run.laps;
+    q('hP', 'hP_2').innerHTML = run.day ? '<small>COIN</small>' : run.trial && !run.two ? 'TT' : pos + '<small>/' + this.karts.length + '</small>';
+    q('hL', 'hL2').textContent = run.day ? 'Hunt' : (run.two ? 'P' + (vi + 1) + ' · ' : '') + 'Lap ' + clamp(me.lap, 1, run.laps) + ' / ' + run.laps;
     q('hC', 'hC2').textContent = fmtT(this.mode === 'count' ? 0 : me.done != null ? me.laps[me.laps.length - 1] : this.clock - me.lapStart);
     const best = me.laps.length ? Math.min(...me.laps) : null, rec = store.get(this.bestKey(T.key, me.id, run.wet), null);
     q('hS', 'hS2').textContent = 'Best ' + fmtT(best) + (rec ? ' · Record ' + fmtT(rec) : '') + (me.stuntPts ? ' · Stunts ' + fmtN(me.stuntPts) : '');
     q('hV', 'hV2').textContent = Math.round(au * 3.6);
     q('hG', 'hG2').textContent = MT.gears > 1 ? (me.u < -.5 ? 'R' : String(me.gear)) : MT.eng === 'e' ? 'E' : 'D';
     const rp = clamp((me.rpm - MT.rev[0]) / (MT.rev[1] - MT.rev[0]), 0, 1), ri = q('hRi', 'hRi2'); ri.style.width = Math.round(rp * 100) + '%'; ri.style.background = rp > .93 ? '#ff3d3d' : rp > .8 ? '#ffb52e' : '#cfd8e0';
-    const p = T.P[me.idx]; if (this.mode === 'run' && me.done == null && au > 3 && Math.cos(wrapA(me.h - p.h)) < -.4 && me.u > 0) this.msg('Wrong way', '', .3, vi);
+    const p = T.P[me.idx]; if (this.mode === 'run' && !run.day && me.done == null && au > 3 && Math.cos(wrapA(me.h - p.h)) < -.4 && me.u > 0) this.msg('Wrong way', '', .3, vi);
   },
   // the track map: a timing-screen style map, drawn once per track (casing, track, sectors, the start line and the direction),
   // then the karts on top as numbered markers in race order; you are the orange one with the pulse
