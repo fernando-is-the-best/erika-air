@@ -221,6 +221,7 @@ select option { background: #11151c }
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="replay.js"></script>
+<script src="dayplay.js"></script>   <!-- the one-day game (Speed Signs) -->
 <script src="howto.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="photo.js"></script>
@@ -1181,7 +1182,7 @@ const Game = {
     Snd.say('This is ' + st0.name + '. This train is for ' + Ln.stations[b].name + '.');
     if (window.ErikaAccess && ErikaAccess.flew) ErikaAccess.flew('Trains: ' + T.name + ' on the ' + Ln.D.name);
   },
-  toMenu() { this.tok++; this.mode = 'menu'; this.paused = false; this.run = null; $('hud').hidden = true; $('touchT').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('menu').hidden = false; Snd.horn(false); if (Snd.ac) Snd.update(TRAINS.shunter, 0, 0, 0, false, false, 0); this._pv = null; this.menu(); },
+  toMenu() { this.dayQuit(); this.tok++; this.mode = 'menu'; this.paused = false; this.run = null; $('hud').hidden = true; $('touchT').hidden = true; $('res').hidden = true; $('pause').hidden = true; $('menu').hidden = false; Snd.horn(false); if (Snd.ac) Snd.update(TRAINS.shunter, 0, 0, 0, false, false, 0); this._pv = null; this.menu(); },
   pause(on) { if (on && this.mode === 'run') { this.paused = true; this.paintSched($('pSched')); $('pause').hidden = false; } else if (!on) { this.paused = false; $('pause').hidden = true; } },
   msg(t, sub, dur) { $('hMsg').innerHTML = t ? t + (sub ? '<small>' + sub + '</small>' : '') : ''; this.msgT = dur || 0; },
   note(key, t, sub, dur) { const R = this.run; if (R.msgs[key] && R.t - R.msgs[key] < 8) return; R.msgs[key] = R.t; this.msg(t, sub, dur || 2.5); },
@@ -1190,6 +1191,37 @@ const Game = {
     if (g.start) return !R.free && g.stn >= R.a && g.stn < R.b && !R.departOK[g.stn];
     const S = this.sig[i]; return S.held && !S.cleared; },
   aspect(i) { if (this.sigRed(i)) return 'r'; if (i + 1 < this.Ln.sigs.length && this.sigRed(i + 1)) return 'y'; return 'g'; },
+  // ---------------------------------------------------------------- one-day game (dayplay.js): Speed Signs
+  // arches over the line, each with a speed; pass under it within 5 km/h of that speed. Power and brake, power and brake.
+  dayInit() {
+    const R = this.dayR = DayPlay.rules('train', 150, 12), r = DayPlay.rng('train-line-' + DayPlay.today()), keys = Object.keys(LINES);
+    this.dayLine = keys[Math.floor(r() * keys.length)]; this.dayTol = R.twist === 'giant' ? 8 : 5;
+    DayPlay.intro('Speed Signs', ['Arches stand over the line, each with a speed on it. Pass under each one at that speed, give or take ' + this.dayTol + ' km/h. Too fast or too slow and it does not count.', '<b>Today: ' + R.name + '.</b> ' + R.sub,
+      'Line: ' + LINES[this.dayLine].name + ' &middot; your train: ' + TRAINS[this.cfg.train].name], () => this.dayGo());
+  },
+  dayGo() {
+    this.dayQuit(); Snd.init && Snd.init();
+    const keep = this.cfg; this.cfg = Object.assign({}, keep, { svc: 'free', line: this.dayLine, tod: this.dayR.night ? 'night' : this.dayR.twist === 'sunset' ? 'dusk' : 'day' });
+    try { this.start(null, null); } finally { this.cfg = keep; }
+    const Rn = this.run; if (!Rn) return; Rn.day = true; this.sig.forEach((S) => { S.held = false; });
+    const R = this.dayR, Ln = this.Ln, T = Rn.T, r = DayPlay.rng('train-signs-' + DayPlay.today()), tg = [], s0 = this.tr.s, vtop = Math.min(T.vmax, Ln.D.line);
+    const gap = Math.max(150, vtop / KMH * 12), n = Math.min(R.count, Math.floor((Ln.len - s0 - 400) / gap));
+    for (let i = 0; i < n; i++) {
+      const sx = s0 + 700 + i * gap + r() * gap * .3, lim = Math.min(vtop, limAt(Ln, sx)), kmh = Math.max(10, Math.round(lim * (.3 + r() * .6) / 5) * 5), q = trackPos(Ln, sx, TRACK_OFF), gold = r() < R.gold;
+      tg.push({ kind: 'sign', s: sx, kmh, x: q.x, y: q.y, z: q.z, r: 3.2 * R.scale, h: 6.5 * R.scale, face: [Math.cos(q.h), 0, Math.sin(q.h)], label: kmh + ' km/h', gold, col: gold ? 0xff8a1a : null, pts: gold ? 5 : 1 });
+    }
+    const max = tg.reduce((a, t) => a + t.pts, 0);
+    this.dp = DayPlay.create({ game: 'train', title: 'Speed Signs', THREE, scene: R3.scene, targets: tg, time: R.time, addTime: R.addTime, glow: R.night, manual: true,
+      stars: [Math.round(max * .3), Math.round(max * .6), Math.round(max * .85)], onRetry: () => this.dayGo(), onEnd: () => { this.paused = true; } });
+    this.msg('Speed Signs', R.name, 3);
+  },
+  dayCheck(dt) {
+    const d = this.dp, P = this.tr, kmh = P.v * KMH; if (!d.on && !d.over && this.run.state === 'run') d.start();
+    d.step(dt, null);
+    for (const it of d.items) if (!it.got && P.s >= it.t.s) { const e = kmh - it.t.kmh; d.hit(it, Math.abs(e) <= this.dayTol, e > 0 ? 'Too fast! ' + Math.round(kmh) + ' km/h' : 'Too slow! ' + Math.round(kmh) + ' km/h'); }
+    const nx = d.items.find((it) => !it.got); if (nx) this.note('daynext', 'Next sign ' + nx.t.kmh + ' km/h', Math.round(nx.t.s - P.s) + ' m ahead', 1.2);
+  },
+  dayQuit() { if (this.dp) { this.dp.dispose(); this.dp = null; } },
   frame(dt) {
     if (this.rp && this.rp.on) { this.rp.step(dt); this.render(dt, false); return; }   // watching a replay
     const inp = this._testInp ? Object.assign({ up: 0, down: 0, eb: false, doors: false, horn: false, cam: false, pause: false, mute: false }, this._testInp) : Input.read(dt);
@@ -1209,6 +1241,7 @@ const Game = {
       if (R.state === 'ready') { R.readyT -= dt; if (R.readyT <= 0) { R.state = 'run'; R.departOK[R.a] = true; R.ct0 = R.t; if (R.ch) { this.msg('Go!', 'Full power: the clock is running', 2); Snd.tone(1320, .25, .2); } else this.msg('Right away', 'The signal is clear: release the brake and give it power', 3); Snd.tone(1320, .25, .2); } }
       const sub = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / sub; for (let q = 0; q < sub && this.mode === 'run'; q++) this.step(h);
       if (this.mode === 'run') this.rules(dt);
+      if (this.dp && R.day) this.dayCheck(dt);
       if (this.rp) this.rp.record(dt);
       // other trains on the other track, coming towards you
       if (P.s > this.nextAI && this.ai.length < 2) this.spawnAI();
@@ -1240,6 +1273,7 @@ const Game = {
     for (let i = 0; i < Ln.sigs.length; i++) { const g = Ln.sigs[i], S = this.sig[i]; if (!S.held || S.cleared) continue; const d = g.s - P.s; if (d < 0 || d > seen) continue;
       if (S.clearAt == null) S.clearAt = R.t + 14 + this.rng() * 22; if (R.t >= S.clearAt) { S.cleared = true; } }
     if (R.ch) { this.chRules(); return; }
+    if (R.day) return;   // Speed Signs: no stops, no end of the line
     if (R.free) { if (P.s >= Ln.stations[R.b].s - 5 && P.v < .1) this.finish(); else if (P.s > Ln.len - 120) this.finish(); return; }
     if (R.ns > R.b) return;
     const st = Ln.stations[R.ns], err = P.s - st.s, win = Math.min(32, (T.short ? 6 : T.freight ? 25 : 12) * 2.5);   // the doors can open this far off the mark (the points count the error)
@@ -1488,7 +1522,7 @@ const Game = {
   },
 };
 window.__trains = { Game, R3, World, TRAINS, LINES, SERVICES, CHALLENGES, Ch, raceTime, Cr, spec, getLine, bookTimes, trackPos, limUnder };
-(window.__gateReady || Promise.resolve()).then(() => Game.init());
+(window.__gateReady || Promise.resolve()).then(() => { Game.init(); if (window.DayPlay && DayPlay.active()) Game.dayInit(); });
 })();
 </script>
 </body>
