@@ -319,8 +319,10 @@
     const r = await P.saved(hash, GAME);
     if (r.ok) return true;
     if (quiet) return false;
-    settled = true; store.set(null); offForget(hash);
-    say(r.why === 'gone' ? 'Your code no longer exists. Enter a new one.' : r.why === 'off' ? 'Your code has been turned off by Fernando.' : 'Your code is now assigned to someone else.', 'bad');
+    settled = true;
+    // a code that is not found is kept: right after the move to Cloudflare it may still be on its way from Firebase
+    if (r.why !== 'gone') { store.set(null); offForget(hash); }
+    say(r.why === 'gone' ? 'Your code was not found. Enter a code, or try again later.' : r.why === 'off' ? 'Your code has been turned off by Fernando.' : 'Your code is now assigned to someone else.', 'bad');
     return false;
   }
 
