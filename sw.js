@@ -2,14 +2,11 @@
 // The first visit with internet saves every game page and the code it needs (three.js, the access system, fonts).
 // After that, pages come from the internet when it works (so updates still arrive) and from the saved copy when it doesn't.
 // Change VERSION to make every device save a fresh copy of the core files.
-const VERSION = 'erika-offline-v15';
-const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'sound.js', 'photo.js', 'firebase-config.js', 'offline.js', 'intro.js', 'garage.js', 'garage-data.js', 'daily.js', 'howto.js', 'replay.js', 'manifest.webmanifest', 'icon-delta-192.png', 'icon-delta-512.png'];
+const VERSION = 'erika-offline-v18';
+const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'sound.js', 'photo.js', 'cloud-config.js', 'cloud.js', 'offline.js', 'intro.js', 'garage.js', 'garage-data.js', 'daily.js', 'howto.js', 'replay.js', 'manifest.webmanifest', 'icon-delta-192.png', 'icon-delta-512.png'];
 const GAMES = ['air.html', 'gp.html', 'moto.html', 'boat.html', 'kart.html', 'train.html', 'rocket.html'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-  'https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js',
-  'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js',
-  'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js',
 ];
 // other websites whose files never change once published: saved the first time they are used
 const SAVE_FROM = ['cdnjs.cloudflare.com', 'www.gstatic.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];

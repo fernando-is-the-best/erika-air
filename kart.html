@@ -197,10 +197,8 @@ tr.me2 td { color: #3da5ff; font-weight: 700 }
 </section>
 <div class="ov" id="pause" hidden><div class="card"><h1 style="font-size:36px">Paused</h1><div class="btns"><button class="btn" id="pRes" type="button">Resume</button><button class="btn ghost" id="pRp" type="button">Replay</button><button class="btn ghost" id="pRe" type="button">Restart</button><button class="btn ghost" id="pQuit" type="button">Menu</button></div></div></div>
 <div class="ov" id="res" hidden><div class="card"><h1 style="font-size:36px" id="rH">Results</h1><div class="sub" id="rS"></div><table id="rT"></table><div class="earn" id="rE"></div><div class="btns" id="rB"></div></div></div>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script>
+<script src="cloud-config.js"></script>
+<script src="cloud.js"></script>
 <script>window.ERIKA_GAME = 'kart';   // Delta Karts needs a karts code</script>
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
@@ -1009,21 +1007,8 @@ const Cr = {
 // ------------------------------------------------------------------ online: race friends on their own computers. A room has a short code.
 // Its maker (the host) runs the room: the track, the laps, the computer rivals (if the host wants them) and the start. Everyone drives
 // their own kart on their own computer and sends where it is 15 times a second. The computers talk to each other directly (WebRTC data
-// channels); Firebase is only used to find each other (the room code, then one offer and one answer per friend). Every friend talks to
+// channels); the Delta access server (cloud.js, window.__kartSig) is only used to find each other (the room code, then one offer and one answer per friend). Every friend talks to
 // the host, and the host passes everyone's karts on to everyone else.
-const FireSig = {   // finding each other through Firestore: kartRooms/{code} (made by the host) and kartRooms/{code}/joins/{friend}
-  db() { return firebase.firestore(); },
-  room(code) { return this.db().collection('kartRooms').doc(code); },
-  async uid() { const a = firebase.auth(); return (a.currentUser || (await a.signInAnonymously()).user).uid; },
-  async makeRoom(code, uid) { const r = this.room(code), d = await r.get(); if (d.exists && d.data().host !== uid) return false; await r.set({ host: uid, at: firebase.firestore.FieldValue.serverTimestamp(), open: true }); return true; },
-  async hostOf(code) { const d = await this.room(code).get(); return d.exists && d.data().open ? d.data().host : null; },
-  onJoins(code, fn) { return this.room(code).collection('joins').onSnapshot((qs) => qs.docChanges().forEach((c) => { if (c.type !== 'removed') fn(c.doc.id, c.doc.data()); }), () => {}); },
-  async sendOffer(code, uid, sdp) { const r = this.room(code).collection('joins').doc(uid); await r.delete().catch(() => {}); await r.set({ offer: sdp, at: firebase.firestore.FieldValue.serverTimestamp() }); },
-  onAnswer(code, uid, fn) { return this.room(code).collection('joins').doc(uid).onSnapshot((d) => { const a = d.exists && d.data().answer; if (a) fn(a); }, () => {}); },
-  async sendAnswer(code, uid, sdp) { await this.room(code).collection('joins').doc(uid).update({ answer: sdp }); },
-  async done(code, uid) { await this.room(code).collection('joins').doc(uid).delete().catch(() => {}); },
-  async closeRoom(code) { await this.room(code).delete().catch(() => {}); },
-};
 // a friend's name floating over their kart
 function nameTag(name, col) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
@@ -1039,7 +1024,7 @@ const Net = {
   ICE: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }],
   name() { let n = store.get('netName', null); if (!n) { n = 'Racer ' + (10 + Math.floor(Math.random() * 90)); store.set('netName', n); } return n; },
   setName(n) { n = String(n || '').replace(/[<>&"]/g, '').trim().slice(0, 16); if (n) { store.set('netName', n); this.hello(); } },
-  ready() { if (!this.sig) this.sig = window.__kartSig || (window.firebase && firebase.apps && firebase.apps.length ? FireSig : null); return !!this.sig; },
+  ready() { if (!this.sig) this.sig = window.__kartSig || null; return !!this.sig; },
   say(t) { this.msg = t; if (Game.mode === 'menu') Game.menu(); },
   mine() { return { id: this.me, name: this.name(), kart: Game.cfg.kart, up: Cr.up(Game.cfg.kart) }; },
   iceDone(pc) { return new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 4000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); }); },

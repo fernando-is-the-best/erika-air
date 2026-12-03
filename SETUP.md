@@ -1,5 +1,7 @@
 # Access-code setup (Firebase, free)
 
+> **Moving to Cloudflare (2026-12):** codes, the admin desk, messages, alerts and Karts rooms now run on a Cloudflare Worker. See [cloudflare/README.md](cloudflare/README.md). The Firebase steps below are only needed until the old codes are copied over.
+
 The games stay locked until this is done. It takes about 10 minutes, once.
 
 ## 1. Create the Firebase project
