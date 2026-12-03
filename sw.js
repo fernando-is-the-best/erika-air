@@ -1,9 +1,9 @@
-// Apex Proxy (Apex Offline): saves the website on this device so the games open with no internet.
+// Delta Proxy (Delta Offline): saves the website on this device so the games open with no internet.
 // The first visit with internet saves every game page and the code it needs (three.js, the access system, fonts).
 // After that, pages come from the internet when it works (so updates still arrive) and from the saved copy when it doesn't.
 // Change VERSION to make every device save a fresh copy of the core files.
-const VERSION = 'erika-offline-v14';
-const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'sound.js', 'photo.js', 'firebase-config.js', 'offline.js', 'intro.js', 'garage.js', 'garage-data.js', 'daily.js', 'howto.js', 'replay.js', 'manifest.webmanifest', 'icon-apex-192.png', 'icon-apex-512.png'];
+const VERSION = 'erika-offline-v15';
+const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'sound.js', 'photo.js', 'firebase-config.js', 'offline.js', 'intro.js', 'garage.js', 'garage-data.js', 'daily.js', 'howto.js', 'replay.js', 'manifest.webmanifest', 'icon-delta-192.png', 'icon-delta-512.png'];
 const GAMES = ['air.html', 'gp.html', 'moto.html', 'boat.html', 'kart.html', 'train.html', 'rocket.html'];
 const LIBS = [
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
@@ -67,7 +67,7 @@ self.addEventListener('fetch', (e) => {
   // everything else (the access server, online races) goes to the internet as normal
 });
 
-// Apex's own pages and files: the newest copy from the internet, else the saved one
+// Delta's own pages and files: the newest copy from the internet, else the saved one
 async function fromMine(req, url) {
   const cache = await caches.open(VERSION);
   const key = url.pathname.endsWith('/') ? './' : url.pathname.split('/').pop();

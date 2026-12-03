@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Apex Trains</title>
+<title>Delta Trains</title>
 <meta name="description" content="Drive real trains: steam, diesel, electric, high-speed and maglev. Keep to the timetable, stop at the platform marks, obey the signals and speed limits, and build a career.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-apex-192.png">
+<link rel="icon" href="icon-delta-192.png">
 <script src="offline.js" defer></script>
 <script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
 <style>
 
 /* Layout: full-screen 3D track; a menu card on the left (tabs: Race, Career, Garage) over a slowly circling preview; in the race a HUD
-   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Apex Pro look as the
+   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Delta Pro look as the
    other games. */
 :root {
   color-scheme: dark;
@@ -179,7 +179,7 @@ select option { background: #11151c }
 
 <section id="menu">
   <div class="card">
-    <div class="top"><h1>Apex <b>Trains</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
+    <div class="top"><h1>Delta <b>Trains</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="drive">Drive</button><button type="button" role="tab" data-tab="career">Career</button><button type="button" role="tab" data-tab="chal">Challenges</button><button type="button" role="tab" data-tab="depot">Depot</button></div>
     <div class="pane" id="pDrive">
       <div><div class="lbl">Line</div><div class="grid" id="mLines"></div></div>
@@ -217,7 +217,7 @@ select option { background: #11151c }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script>window.ERIKA_GAME = 'train';   // Apex Trains needs a trains code</script>
+<script>window.ERIKA_GAME = 'train';   // Delta Trains needs a trains code</script>
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="replay.js"></script>
@@ -297,7 +297,7 @@ const TRAINS = {
     liv: { base: '#16233f', band: '#0d1526', stripe: '#f2c418', door: '#16233f' }, price: 28000, rank: 4, blurb: 'The London to Paris train through the Channel Tunnel: a Siemens Velaro in dark blue with a yellow stripe, 320 km/h' },
   tgv: { name: 'TGV Duplex', cls: 'High speed', kind: 'electric', noPanto: true, P: 8.8e6, F0: 220e3, m: 380e3, vmax: 320, brake: 1.0, emerg: 1.3, delay: .8, cars: ['tgvP', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'ddB', 'tgvR'], col: ['#cfd5dc', '#3a2f8f'],
     liv: { base: '#cfd5dc', band: '#1b222b', stripe: '#3a2f8f', door: '#cfd5dc' }, price: 30000, rank: 5, blurb: 'The French double-deck TGV: a power car at each end, eight two-floor coaches, 545 seats and 320 km/h' },
-  erika: { name: 'Apex Express', cls: 'Apex', kind: 'maglev', P: 30e6, F0: 500e3, m: 300e3, vmax: 500, brake: 1.4, emerg: 2, delay: .3, cars: ['magA', 'magB', 'magB', 'magR'], col: ['#d4af37', '#10161c'],
+  erika: { name: 'Delta Express', cls: 'Delta', kind: 'maglev', P: 30e6, F0: 500e3, m: 300e3, vmax: 500, brake: 1.4, emerg: 2, delay: .3, cars: ['magA', 'magB', 'magB', 'magR'], col: ['#d4af37', '#10161c'],
     liv: { base: '#d4af37', band: '#10161c', stripe: '#10161c' }, price: 0, rank: 0, music: true, fun: true, blurb: 'The gold express: 500 km/h, it plays the theme song, and it is free. Its runs pay no prizes' },
 };
 const TRAIN_ORDER = Object.keys(TRAINS);
@@ -320,15 +320,15 @@ const LINES = {
   city: { name: 'City Metro', blurb: 'Nine stations a kilometre apart, and three of them are underground', line: 80, curvy: 1.6, grade: .02, terrain: 'city', elec: true, seed: 23, plat: 130,
     stations: [['Central', 0], ['Market Street', .9], ['Museum', 2.0], ['Riverside', 3.1], ['Union Square', 4.3], ['Docklands', 5.6], ['Harbour', 6.8], ['Stadium', 8.0], ['Airport', 9.2]], tunnels: [[1.4, 3.6]], bridges: [[6.1, 6.4]] },
   coast: { name: 'Coast Express', blurb: '42 km along the cliffs with the sea on your left: fast, with one long viaduct', line: 160, curvy: .9, grade: .01, terrain: 'coast', elec: false, seed: 37, plat: 220,
-    stations: [['Port Apex', 0], ['Sandbay', 11], ['Cliffton', 23], ['Lighthouse Point', 34], ['Seaview', 42]], tunnels: [[27.5, 28.6]], bridges: [[15, 15.7]] },
+    stations: [['Port Delta', 0], ['Sandbay', 11], ['Cliffton', 23], ['Lighthouse Point', 34], ['Seaview', 42]], tunnels: [[27.5, 28.6]], bridges: [[15, 15.7]] },
   alps: { name: 'Mountain Pass', blurb: 'Steep climbs to the snow line: 2.5% grades, two tunnels and two viaducts', line: 100, curvy: 1.5, grade: .025, terrain: 'alps', elec: true, seed: 41, plat: 180,
     stations: [['Talstadt', 0], ['Kirchwald', 7], ['Hochpass', 15], ['Schneedorf', 22], ['Gipfel', 28]], tunnels: [[10, 12.4], [17, 17.8]], bridges: [[5, 5.4], [19.5, 20]] },
   freightway: { name: 'Freight Corridor', blurb: 'Through the industrial valley to the port: long, steady and heavy', line: 100, curvy: .9, grade: .008, terrain: 'farm', elec: false, seed: 53, plat: 260,
     stations: [['North Yard', 0], ['Steelworks', 18], ['Port Terminal', 36]], tunnels: [], bridges: [[24, 24.5]] },
   highspeed: { name: 'High Speed One', blurb: '150 km of high-speed line: 300 km/h, three stations, wide open country', line: 300, curvy: .6, grade: .006, terrain: 'plain', elec: true, seed: 61, plat: 400,
-    stations: [['Apex Central', 0], ['Midland Parkway', 62], ['Northgate', 150]], tunnels: [[30, 33]], bridges: [[90, 91.2]] },
-  maglevway: { name: 'Apex Maglev Way', blurb: '120 km built for 600 km/h: almost straight, from the airport to the city and on to the coast', line: 600, curvy: .35, grade: .004, terrain: 'plain', elec: false, seed: 71, plat: 300,
-    stations: [['Airport', 0], ['Apex City', 60], ['Coast Terminal', 120]], tunnels: [], bridges: [[40, 42]] },
+    stations: [['Delta Central', 0], ['Midland Parkway', 62], ['Northgate', 150]], tunnels: [[30, 33]], bridges: [[90, 91.2]] },
+  maglevway: { name: 'Delta Maglev Way', blurb: '120 km built for 600 km/h: almost straight, from the airport to the city and on to the coast', line: 600, curvy: .35, grade: .004, terrain: 'plain', elec: false, seed: 71, plat: 300,
+    stations: [['Airport', 0], ['Delta City', 60], ['Coast Terminal', 120]], tunnels: [], bridges: [[40, 42]] },
 };
 const LINE_ORDER = Object.keys(LINES);
 const DS = 5, TRACK_OFF = 2.25;   // sample spacing (m); each track is 2.25 m either side of the centre line (you drive on the right)
@@ -877,7 +877,7 @@ function makeCar(T, type, lead) {
     box(2.6, .3, L - .4, dark, 0, 1.15, 0); const ccol = [0xc8102e, 0x1d4fd6, 0x2bb673, 0xe8762b, 0x8b8f94, 0xf2c418, 0x3a3f46]; const rr = Math.floor(Math.abs(Math.sin(g.id * 12.9898) * 43758) % 7);
     const cont = new THREE.MeshLambertMaterial({ map: liveryTex({ liv: { base: '#' + new THREE.Color(ccol[rr]).getHexString() } }, 'wagon') }); add(new THREE.BoxGeometry(2.45, 2.6, L - 1.6), cont, 0, 2.6, 0);
     bogie(-half + 2.2, .46); bogie(half - 2.2, .46); for (const e of [-1, 1]) buffers(e * (half - .05), 1.05);
-  } else {   // high-speed trains and maglevs: N700, CR400AF, Pendolino, L0, the Apex Express
+  } else {   // high-speed trains and maglevs: N700, CR400AF, Pendolino, L0, the Delta Express
     const key = type.replace(/[ABR]$/, ''), mag = T.kind === 'maglev', NS = NOSES[key] || NOSES.bullet, nl = NS[0], y0 = mag ? .7 : 1.1, h = mag ? 2.9 : key === 'pendo' ? 2.7 : 2.75, w = mag ? 3.1 : key === 'pendo' ? 2.73 : 3.0;
     const A = /A$/.test(type), Rr = /R$/.test(type), front = A ? 1 : Rr ? -1 : 0, bodyL = front ? L - nl : L - .2, zc = front ? -front * nl / 2 : 0;
     sideBody('emu', y0, h, w, bodyL, zc); roof(w, y0 + h, bodyL, zc, paint); if (!mag) underframe(y0, bodyL - (front ? 2 : 0), zc);
@@ -992,13 +992,13 @@ const SERVICES = [
   { id: 'icesprint', name: 'ICE Sprint', line: 'highspeed', from: 0, to: 1, trains: ['ice3'], rank: 4, pay: 3100, tod: 'day' },
   { id: 'channel', name: 'Channel Express', line: 'highspeed', from: 0, to: 2, trains: ['eurostar'], rank: 4, pay: 3600, tod: 'dusk' },
   { id: 'tgvrapide', name: 'TGV Duplex Rapide', line: 'highspeed', from: 0, to: 2, trains: ['tgv'], rank: 5, pay: 4200, tod: 'day' },
-  { id: 'erikaexpress', name: 'Apex Express', line: 'maglevway', from: 0, to: 2, trains: ['erika'], rank: 0, pay: 0, tod: 'dusk', fun: true },
+  { id: 'erikaexpress', name: 'Delta Express', line: 'maglevway', from: 0, to: 2, trains: ['erika'], rank: 0, pay: 0, tod: 'dusk', fun: true },
 ];
 // ------------------------------------------------------------------ challenges: race the clock from one station to another, non-stop, and stop on
 // the STOP board at the end. Every second over the speed limit adds 2 seconds. Gold, silver and bronze times come from a perfect run.
 const CHALLENGES = [   // flying: no stop at the end, just cross the finish line this many km down the line at full speed
   { id: 'valleydash', name: 'Valley Dash', line: 'valley', from: 0, to: 1, train: 'erika', tod: 'day' },
-  { id: 'erikasprint', name: 'Apex Express Top Speed', line: 'maglevway', from: 0, to: 1, flying: 20, train: 'erika', tod: 'dusk' },
+  { id: 'erikasprint', name: 'Delta Express Top Speed', line: 'maglevway', from: 0, to: 1, flying: 20, train: 'erika', tod: 'dusk' },
   { id: 'tramrace', name: 'Tram Race', line: 'city', from: 0, to: 2, train: 'tram', tod: 'day' },
   { id: 'metrorush', name: 'Under the City', line: 'city', from: 0, to: 3, train: 'metro', tod: 'night' },
   { id: 'mountainrace', name: 'Up the Mountain', line: 'alps', from: 0, to: 1, flying: 5, train: 'electric', tod: 'day' },
@@ -1322,7 +1322,7 @@ const Game = {
     else if (R.free) el.innerHTML = '<b>Distance</b><span>' + dist.toFixed(1) + ' km</span><span></span><b>Time</b><span>' + fmtClock(R.t).slice(3) + '</span><span></span><b>Over the limit</b><span>' + Math.round(R.speedT) + ' s</span><span></span>';
     else el.innerHTML = '<span>Station</span><span>Stop · time</span><span>Points</span>' + R.log.map((l) => '<b>' + l.name + '</b><span>' + (l.missed ? 'missed' : (Math.abs(l.err) < .95 ? 'on the mark' : Math.abs(l.err).toFixed(1) + ' m ' + (l.err > 0 ? 'past' : 'short')) + ' · ' + (Math.abs(l.late) <= 30 ? 'on time' : l.late > 0 ? Math.round(l.late) + ' s late' : Math.round(-l.late) + ' s early')) + '</span><span>' + (l.pts > 0 ? '+' : '') + l.pts + '</span>').join('')
       + (R.speedT > 1 ? '<b>Over the limit</b><span>' + Math.round(R.speedT) + ' s</span><span>&minus;</span>' : '') + (R.harsh ? '<b>Harsh braking</b><span>' + R.harsh + '&times;</span><span>' + (-20 * R.harsh) + '</span>' : '') + '<b>Total</b><span></span><span><b>' + fmtN(pts) + '</b></span>';
-    let html = cr ? '+' + fmtN(cr) + ' credits' : failed ? 'No pay for this run' : T.fun ? 'The Apex Express runs for fun' : 'No pay this time'; if (xp) html += ' &middot; +' + fmtN(xp) + ' grade points';
+    let html = cr ? '+' + fmtN(cr) + ' credits' : failed ? 'No pay for this run' : T.fun ? 'The Delta Express runs for fun' : 'No pay this time'; if (xp) html += ' &middot; +' + fmtN(xp) + ' grade points';
     if (rk1.i > rk0) html += '<small style="color:#46d98a">Promoted: ' + rk1.name + '! New trains and services are open.</small>';
     html += '<small>You have ' + fmtN(Cr.credits()) + ' credits</small>'; $('rE').innerHTML = html;
     const B = $('rB'); B.innerHTML = ''; const btn = (t, f, ghost) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (ghost ? ' ghost' : ''); b.textContent = t; b.onclick = f; B.appendChild(b); };

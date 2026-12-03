@@ -1,8 +1,8 @@
-/* Erika sound settings, shared by the home page and every game.
+/* Delta sound settings, shared by the home page and every game.
    The home page saves them in this browser (localStorage 'erika.sound'):
      on:    false makes every game quiet
      fx:    0-100, game sounds (engines, beeps, radio and voice)
-     music: 0-100, the Erika song
+     music: 0-100, the theme song
    Games only need <script src="sound.js"></script> before their own code: it puts a volume knob
    between every sound and the speakers, so no game code has to change.
    It also follows changes made in another tab right away. */
@@ -46,7 +46,7 @@
     };
   }
 
-  // the Erika song (audio files): set its volume each time it starts
+  // the theme song (audio files): set its volume each time it starts
   var HM = window.HTMLMediaElement;
   if (HM && !HM.prototype.__erikaSound) {
     HM.prototype.__erikaSound = true;

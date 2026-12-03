@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&display=swap');
 /* =====================================================================================================
-   Apex Neo: one new look for every screen.
+   Delta Neo: one new look for every screen.
    Saira Condensed for titles (wide Saira for the big words), Inter for text. Frosted-glass panels that
    let the 3D world show through, pill buttons and pill tabs, colour glow on whatever is selected.
    Each game keeps its own colour (--accent): Air amber, Racing blue, Moto red, Boats teal, Karts orange.
@@ -232,7 +232,7 @@ body.neo #gate button { border-radius: 999px !important; border: 0; background: 
 
 
 /* =====================================================================================================
-   Apex Neo HUD (2026-11): a cleaner, more professional, futuristic finish on every game page.
+   Delta Neo HUD (2026-11): a cleaner, more professional, futuristic finish on every game page.
    Sharper corners, hairline borders, corner brackets on panels, cut-corner buttons, flat colour instead
    of big glows, and mono "readout" type for labels and numbers. Loaded last, so it wins over the rules above.
    The admin desk and the all-games page keep their own look.
