@@ -57,6 +57,12 @@
       const b = new THREE.Mesh(new THREE.BoxGeometry(w * 2.1, h * .22, t.r * .05), mat); b.position.y = h; g.add(b);
       if (t.label) { const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#10141c'; x.fillRect(0, 0, 256, 64); x.fillStyle = '#ffd34d'; x.font = 'bold 44px Arial'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t.label, 128, 34);
         const tex = new THREE.CanvasTexture(c), pl = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.6, h * .4), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, fog: !glow })); pl.position.set(0, h, t.r * .04); g.add(pl); g.userData.label = pl; }
+    } else if (t.kind === 'balloon') {   // a balloon on a string
+      const cols = [0xff3d5a, 0x3da5ff, 0x46d98a, 0xffc21a, 0xb36bff, 0xff8a1a];
+      mat.color.setHex(t.col || cols[(Math.abs(Math.round(t.x * 7 + t.z * 3))) % cols.length]);
+      const m = new THREE.Mesh(new THREE.SphereGeometry(t.r * .75, 18, 14), mat); m.scale.y = 1.18; g.add(m);
+      const k = new THREE.Mesh(new THREE.ConeGeometry(t.r * .12, t.r * .2, 8), mat); k.position.y = -t.r * .92; k.rotation.x = Math.PI; g.add(k);
+      const sline = new THREE.Mesh(new THREE.CylinderGeometry(t.r * .015, t.r * .015, t.r * 1.6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: !glow })); sline.position.y = -t.r * 1.8; g.add(sline);
     } else { const m = new THREE.Mesh(new THREE.TorusGeometry(t.r, t.r * .13, 12, 40), mat); g.add(m); }
     g.userData.mat = mat; g.position.set(t.x, t.y, t.z);
     if (t.face) g.lookAt(t.x + t.face[0], t.y + t.face[1], t.z + t.face[2]);
@@ -95,7 +101,7 @@
       d.step = (dt, pos, extra) => {
         d.spin += dt;
         if (d.popT > 0 && (d.popT -= dt) <= 0) pop.className = 'dp-pop';
-        for (const it of d.items) if (!it.got) { if (it.t.kind === 'coin') { it.m.userData.spin.rotation.y = d.spin * 2.4 + it.m.userData.i; it.m.position.y = it.t.y + Math.sin(d.spin * 2 + it.m.userData.i) * it.t.r * .12; } else if (it.t.kind === 'ring') it.m.children[0].material.opacity = .75 + Math.sin(d.spin * 4) * .2; }
+        for (const it of d.items) if (!it.got) { if (it.t.kind === 'coin') { it.m.userData.spin.rotation.y = d.spin * 2.4 + it.m.userData.i; it.m.position.y = it.t.y + Math.sin(d.spin * 2 + it.m.userData.i) * it.t.r * .12; } else if (it.t.kind === 'balloon') it.m.position.y = it.t.y + Math.sin(d.spin * 1.3 + it.m.userData.i) * it.t.r * .15; else if (it.t.kind === 'ring') it.m.children[0].material.opacity = .75 + Math.sin(d.spin * 4) * .2; }
         if (!d.on || d.over) return;
         d.left -= dt; paint();
         if (pos && !o.manual) for (const it of d.items) {
@@ -112,7 +118,7 @@
         if (o.onEnd) o.onEnd(d.score, stars);
         setTimeout(() => {
           const e = document.createElement('div'); e.className = 'dp-end';
-          e.innerHTML = '<div class="box"><span class="k">Today only · ' + o.title + '</span><h2>' + (why === 'all' ? 'You got them all!' : stars ? 'Well done!' : 'Time up') + '</h2>' +
+          e.innerHTML = '<div class="box"><span class="k">Today only · ' + o.title + '</span><h2>' + (why === 'all' ? 'You got them all!' : why === 'crash' ? 'Crashed!' : stars ? 'Well done!' : 'Time up') + '</h2>' +
             '<div class="st">' + '★'.repeat(stars) + '<i>' + '★'.repeat(3 - stars) + '</i></div>' +
             '<p>Score <b>' + d.score + '</b> · your best today <b>' + rec.best + '</b></p><p>Stars at ' + st.join(', ') + ' points. This game is gone at midnight, and a new one comes tomorrow.</p>' +
             '<div class="row"><button class="go" type="button">Try again</button><a class="gh" href="index.html#daily">Home</a></div></div>';

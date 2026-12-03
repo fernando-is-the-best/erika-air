@@ -450,6 +450,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="replay.js"></script>
+<script src="dayplay.js"></script>   <!-- the one-day game (Balloon Pop) -->
 <script src="howto.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="photo.js"></script>
@@ -15107,6 +15108,45 @@ SIM.Game = (function () {
     game.resize();
     game.run();
     show('loading', false);
+    // one-day game (dayplay.js): Balloon Pop, balloons floating all around today's airfield; fly into them to pop them
+    if (window.DayPlay && DayPlay.active()) {
+      const R0 = DayPlay.rules('air', 120, 26), rr = DayPlay.rng('air-field-' + DayPlay.today());
+      const fields = Array.from(new Set(SIM.Challenges.list.map((d) => d.airport).filter((a) => SIM.AIRPORTS[a])));
+      const field = fields[Math.floor(rr() * fields.length)], acId = SIM.AIRCRAFT.extra ? 'extra' : SIM.AIRCRAFT_LIST[0].id;
+      let dp = null;
+      const def = {
+        id: '__dayplay', kind: 'race', title: 'Balloon Pop', blurb: '', diff: 1, aircraft: [acId], airport: field, rwy: 0, end: 0,
+        tod: R0.night ? SIM.TIMES.night : R0.twist === 'sunset' ? SIM.TIMES.dusk : 11, weather: { rel: 0, spd: 2, turb: .05, overcast: .1 },
+        init(g) {
+          const R = g.rwy(field, 0, 0), s = g.spec, r = DayPlay.rng('air-balloons-' + DayPlay.today()), tg = [], rad = 16 * R0.scale;
+          for (let i = 0; i < R0.count; i++) {
+            const a = r() * Math.PI * 2, d = 500 + Math.sqrt(r()) * 2600, x = R.x + Math.cos(a) * d, z = R.z + Math.sin(a) * d, gold = r() < R0.gold;
+            tg.push({ kind: 'balloon', x, y: g.terrain.heightAt(x, z) + 70 + r() * 260, z, r: rad * (gold ? 1.3 : 1), gold, col: gold ? 0xffc21a : null, pts: gold ? 5 : 1 });
+          }
+          const ias = (s.speeds.vcruise || 60) * .75, gh = g.terrain.heightAt(R.x, R.z);
+          g.placeAir(R.x + R.fx * 60, Math.max(gh, R.y) + 220, R.z + R.fz * 60, R.hdg, { speed: ias, fpa: 0, throttle: .6, gearUp: !s.fixedGear });
+          SIM.settle(g.ac, { ias, fpa: 0, thr: .45, gain: SIM.gainOf(s) }); g.assist(true);
+          if (dp) dp.dispose();
+          const max = tg.reduce((n, t) => n + t.pts, 0);
+          dp = DayPlay.create({ game: 'air', title: 'Balloon Pop', THREE, scene: g.world3d.scene, targets: tg, time: R0.time, addTime: R0.addTime, glow: R0.night,
+            stars: [Math.round(max * .25), Math.round(max * .5), Math.round(max * .8)],
+            onEnd: () => { g.mode = 'result'; SIM.inputActive = false; },
+            onRetry: () => withLoading('Blowing up balloons…', () => game.startChallenge(def, acId)) });
+          dp.start();
+          return { dp };
+        },
+        update(g, dt, st) {
+          const p = g.ac.p; st.dp.step(dt, { x: p.x, y: p.y, z: p.z });
+          let near = null, nd = 1e9; for (const it of st.dp.items) if (!it.got) { const d = Math.hypot(it.t.x - p.x, it.t.z - p.z); if (d < nd) { nd = d; near = it.t; } }
+          if (near) g.setNav({ label: 'Nearest balloon', x: near.x, z: near.z, y: near.y });
+          g.setObjective('Pop the balloons  ' + st.dp.score, '');
+          if (g.ac.crashed && !st.dp.over) st.dp.end('crash');
+        },
+        cleanup(g) { g.setNav(null); if (dp) { dp.dispose(); dp = null; } },
+      };
+      DayPlay.intro('Balloon Pop', ['Balloons are floating all around the airfield. Fly into them to pop them before time runs out. The arrow on your screen points to the nearest one.', '<b>Today: ' + R0.name + '.</b> ' + R0.sub, 'Airfield: ' + (SIM.AIRPORTS[field].name || field) + ' &middot; plane: ' + SIM.AIRCRAFT[acId].name],
+        () => { game.audio.init(); withLoading('Blowing up balloons…', () => game.startChallenge(def, acId)); });
+    }
     // test / automation hook
     window.__aerosim = { sel, game, buildTrips, startFree: () => $('btnFly').click(), start: (id, ac) => { const d = SIM.Challenges.byId[id]; game.startChallenge(d, ac || d.aircraft[0]); } };
   }
