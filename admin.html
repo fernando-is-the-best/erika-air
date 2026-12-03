@@ -159,6 +159,9 @@ button { border-radius: 10px; background: rgba(255, 255, 255, .04); font-weight:
 button:hover { border-color: rgba(255, 255, 255, .22) }
 button.main { font-weight: 700 }
 .gauge { background: linear-gradient(180deg, #141922, #0d1117); border-radius: 14px }
+  /* Google's sign-in button sits in a frame: a light colour scheme there keeps it see-through on this dark page (no white box) */
+  #gBtn{color-scheme:light;display:inline-flex;min-height:44px;align-items:center}
+  #gBtn iframe{color-scheme:light;background:transparent!important;border-radius:999px}
 </style>
 <link rel="stylesheet" href="neo.css">
 </head>
