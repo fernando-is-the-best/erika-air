@@ -3,6 +3,7 @@
 // Air an F-16 over the runway, Racing an F1 car at the start lights, Moto a GP bike pulling a wheelie,
 // Boats the Unlimited Hydroplane and its rooster tail, Karts a KZ2 shifter, Trains a Shinkansen N700,
 // Rockets a Falcon 9 liftoff. Colours come from the games' own paint for those vehicles.
+// It has its own music too (see "the intro music" below).
 // Any key, click or tap skips it, and that key press is not passed on to the game.
 // The site name above the title is read from the page <title> ("<Site> Air" -> "<Site>"),
 // so renaming the site never needs a change here.
@@ -485,11 +486,150 @@
     bars(t);
   }
 
+  // ---------- the intro music ----------
+  // One Delta tune for every game, made right here with the Web Audio API (no music file to download,
+  // so it works offline too). Each game adds its own sounds on top: the jet in Air, the start beeps and
+  // engine in Racing, the bike in Moto, the turbine in Boats, the kart, the train horn, the rocket countdown.
+  // It follows the sound settings from the home page (sound.js): sound off or music at 0 means no music.
+  // Browsers only let a page play sound after a tap or key press on the site. When the browser says no,
+  // a small "Tap for sound" button appears; tapping it plays the intro again from the start, with music.
+  function musicLevel() {
+    var s = {};
+    try { s = JSON.parse(localStorage.getItem('erika.sound') || '{}') || {}; } catch (e) { s = {}; }
+    if (s.on === false) return 0;
+    var m = Number(s.music); return isFinite(m) ? Math.max(0, Math.min(100, m)) / 100 : 1;
+  }
+  var HIT = key === 'rocket' ? 1.47 : 1.22;          // the moment the big title lands
+  function score(ac, out, T, game) {                    // schedule the whole piece; T = time the intro starts
+    var nz = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nz.getChannelData(0);
+    for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    function env(g, t, a, peak, hold, rel) {
+      g.gain.setValueAtTime(0.0001, t);
+      if (a > .05) g.gain.linearRampToValueAtTime(peak, t + a); else g.gain.exponentialRampToValueAtTime(peak, t + a);   // long swells grow evenly
+      g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel);
+    }
+    function tone(type, f, t, len, vol, opts) {
+      opts = opts || {};
+      var o = ac.createOscillator(), g = ac.createGain(), last = g;
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      if (opts.to) o.frequency.exponentialRampToValueAtTime(opts.to, t + (opts.glide || len));
+      if (opts.detune) o.detune.value = opts.detune;
+      o.connect(g);
+      if (opts.cut) { var fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = opts.cut; fl.Q.value = opts.q || 1; g.connect(fl); last = fl; }
+      env(g, t, opts.a || .01, vol, Math.max(0, len - (opts.a || .01)), opts.rel || .12);
+      last.connect(opts.dest || out); o.start(t); o.stop(t + len + (opts.rel || .12) + .05);
+      return o;
+    }
+    function noise(t, len, vol, type, f, opts) {
+      opts = opts || {};
+      var s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+      s.buffer = nz; s.loop = true; fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = opts.q || .8;
+      if (opts.to) fl.frequency.exponentialRampToValueAtTime(opts.to, t + len);
+      s.connect(fl); fl.connect(g);
+      if (opts.pan !== undefined && ac.createStereoPanner) {
+        var p = ac.createStereoPanner(); p.pan.setValueAtTime(opts.pan, t);
+        if (opts.panTo !== undefined) p.pan.linearRampToValueAtTime(opts.panTo, t + len);
+        g.connect(p); p.connect(out);
+      } else g.connect(out);
+      env(g, t, opts.a || .005, vol, opts.hold || 0, len);
+      s.start(t); s.stop(t + len + (opts.hold || 0) + .1);
+    }
+    function kick(t, v) { tone('sine', 150, t, .02, v || .9, { to: 40, glide: .18, rel: .28 }); }
+    function snare(t, v) { noise(t, .16, v || .35, 'highpass', 1500); tone('triangle', 220, t, .02, (v || .35) * .6, { to: 120, rel: .1 }); }
+    function hat(t, v) { noise(t, .04, v || .12, 'highpass', 7000); }
+    var nf = function (n) { return 440 * Math.pow(2, (n - 69) / 12); };   // MIDI note -> Hz
+
+    var B = .2;                                       // one beat at 150 bpm is .4 s: B is an eighth note
+    var H = T + HIT;
+
+    // build-up: drums that speed up into the hit, and a whoosh rising underneath
+    for (var k = 0; k < HIT / (2 * B) - .5; k++) kick(T + k * 2 * B, .7);
+    for (var h = 0; h < HIT / B - 1; h++) hat(T + h * B + B / 2, .08);
+    for (var r = 0; r < 8; r++) snare(H - .4 + r * .05, .1 + r * .03);
+    noise(T + .1, HIT - .1, .12, 'bandpass', 300, { to: 5000, a: HIT - .2, q: 2 });
+
+    // the hit: big drum, deep boom and a crash cymbal, right as the title slams in
+    kick(H, 1.2); tone('sine', 70, H, .05, .7, { to: 30, glide: .9, rel: 1.1 }); noise(H, 1.4, .3, 'highpass', 4000);
+
+    // the Delta tune: four chords, a lead on top and a bass that drives it
+    var chords = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [57, 61, 64]];      // Am  F  G  A (bright ending)
+    var lead = [[76, 0, 1], [81, 1, 1], [79, 2, 1], [77, 3, 1], [76, 4, 1], [74, 5, 1], [76, 6, 1], [79, 7, 1], [81, 8, 6]];
+    var bass = [45, 41, 43, 45];
+    var LEAD = { air: ['triangle', 0], race: ['sawtooth', 0], moto: ['square', 0], boat: ['triangle', 12], kart: ['square', 12], train: ['sawtooth', -12], rocket: ['sawtooth', 0] }[game];
+    var end = T + LONG;
+    for (var c = 0; c < 4; c++) {
+      var ct = H + c * 2 * B, last = c === 3, len = last ? end - ct - .15 : 2 * B;
+      chords[c].forEach(function (n) {
+        tone('sawtooth', nf(n), ct, len, .05, { cut: 1800, detune: -7, rel: last ? .2 : .08 });
+        tone('sawtooth', nf(n), ct, len, .05, { cut: 1800, detune: 7, rel: last ? .2 : .08 });
+      });
+      tone('sawtooth', nf(bass[c]), ct, last ? len : B * .9, .22, { cut: 500, rel: .1 });
+      if (!last) tone('sawtooth', nf(bass[c] + 12), ct + B, B * .9, .16, { cut: 600 });
+      if (!last) { kick(ct, .8); snare(ct + B, .3); hat(ct + B / 2); hat(ct + B * 1.5); }
+    }
+    lead.forEach(function (n) { tone(LEAD[0], nf(n[0] + LEAD[1]), H + n[1] * B, n[2] * B * .95, .11, { cut: 4000, rel: n[2] > 1 ? .4 : .06 }); });
+    noise(H + 8 * B, .9, .18, 'highpass', 5000);     // cymbal on the last chord
+
+    // each game's own sounds
+    if (game === 'air') {                              // the F-16 roars past, left to right
+      noise(T + .1, 2.2, .35, 'lowpass', 400, { to: 1400, a: .9, pan: -.9, panTo: .9 });
+      tone('sawtooth', 70, T + .1, 2, .08, { to: 140, cut: 300, a: .8 });
+    } else if (game === 'race') {                      // five start beeps, a higher one at lights out, then the engine screams away
+      for (var b = 0; b < 5; b++) tone('sine', 880, T + .12 + b * .2, .09, .25);
+      tone('sine', 1760, T + 1.15, .2, .3);
+      var eng = tone('sawtooth', 95, T, 1.15, .1, { cut: 900 });
+      eng.frequency.setValueAtTime(95, T); for (var v = 0; v < 5; v++) { eng.frequency.linearRampToValueAtTime(160, T + v * .23 + .1); eng.frequency.linearRampToValueAtTime(95, T + v * .23 + .22); }
+      tone('sawtooth', 120, T + 1.15, .5, .12, { to: 420, cut: 2200 }); tone('sawtooth', 260, T + 1.67, .6, .1, { to: 520, cut: 2200, rel: .4 });
+    } else if (game === 'moto') {                      // the bike screams through the gears
+      tone('square', 150, T + .05, .45, .07, { to: 480, cut: 2000 }); tone('square', 300, T + .5, .45, .07, { to: 620, cut: 2200 }); tone('square', 380, T + .95, .7, .07, { to: 760, cut: 2400, rel: .4 });
+    } else if (game === 'boat') {                      // turbine whine and a rush of water
+      tone('sine', 700, T, 2.4, .06, { to: 1500, a: .6, rel: .6 }); noise(T, 2.6, .18, 'lowpass', 900, { a: .5 });
+    } else if (game === 'kart') {                      // two buzzing karts going past
+      tone('square', 190, T + .05, 1.5, .05, { to: 420, cut: 1600 }); tone('square', 210, T + .25, 1.4, .04, { to: 380, cut: 1500 });
+    } else if (game === 'train') {                     // the horn, then the wheels on the rail joints
+      [[311, 0], [370, 0]].forEach(function (f) { tone('sawtooth', f[0], T + .2, .5, .06, { cut: 1500 }); tone('sawtooth', f[0], T + .8, .35, .06, { cut: 1500 }); });
+      for (var q = 0; q < 6; q++) { var ct2 = T + .3 + q * (.25 + q * .03); noise(ct2, .05, .2, 'bandpass', 900); noise(ct2 + .08, .05, .2, 'bandpass', 900); }
+    } else if (game === 'rocket') {                    // countdown beeps, then the engines light
+      for (var cd = 0; cd < 3; cd++) tone('sine', 660, T + cd * (1 / 3), .12, .25);
+      noise(T + .85, 2.6, .5, 'lowpass', 120, { to: 400, a: .4, hold: .5 }); tone('sine', 45, T + .85, 2.4, .35, { a: .3, rel: .5 });
+    }
+  }
+  var ac = null, master = null, chip = null;
+  function startMusic(offset) {
+    var lvl = musicLevel();
+    if (!lvl || !(window.AudioContext || window.webkitAudioContext)) return;
+    try {
+      if (!ac) {
+        ac = new (window.AudioContext || window.webkitAudioContext)();
+        var comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
+        master = ac.createGain(); master.gain.value = .45 * lvl; master.connect(comp);
+      }
+    } catch (e) { return; }
+    if (ac.state !== 'running') { try { ac.resume(); } catch (e) { /* ignore */ } }
+    setTimeout(function () {
+      if (done) return;
+      if (ac.state === 'running') { score(ac, master, ac.currentTime + .03 - (offset || 0), key); if (chip) chip.remove(); }
+      else showChip();
+    }, 60);
+  }
+  function showChip() {                                 // the browser blocked sound: offer a button
+    if (chip) return;
+    chip = document.createElement('button');
+    chip.__soundChip = true; chip.type = 'button'; chip.textContent = '🔊 Tap for sound';
+    chip.style.cssText = 'position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));z-index:2;font:700 13px/1 Inter,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);border-radius:999px;padding:10px 14px;cursor:pointer';
+    box.appendChild(chip);
+  }
+  function stopMusic() {
+    if (!ac) return;
+    try { master.gain.setTargetAtTime(0, ac.currentTime, .12); } catch (e) { /* ignore */ }
+    var a = ac; setTimeout(function () { try { a.close(); } catch (e) { /* ignore */ } }, 900);
+  }
+
   // ---------- play it ----------
   var start = null, done = false, raf = 0;
   function frame(now) {
     if (done) return;
-    if (start === null) start = now;
+    if (start === null) { start = now; startMusic(); }
     var t = (now - start) / 1000;
     if (still) t = Math.max(t, 1.8);                                   // calm version: no zooming, just the title
     draw(Math.min(t, LONG));
@@ -501,7 +641,7 @@
 
   function finish() {
     if (done && !box.parentNode) return;
-    done = true; cancelAnimationFrame(raf);
+    done = true; cancelAnimationFrame(raf); stopMusic();
     box.style.opacity = '0';   // the cover still catches the click that follows a skip tap, so it can't hit a menu button
     ['keydown', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (e) { window.removeEventListener(e, skip, true); });
     window.removeEventListener('resize', size);
@@ -512,6 +652,10 @@
   function skip(e) {
     if (box.style.opacity === '0') return;
     e.stopPropagation(); if (e.cancelable && e.type !== 'keyup') e.preventDefault();
+    if (e.target && e.target.__soundChip) {                                   // "Tap for sound": start again from the top, with music
+      if (e.type === 'pointerdown' || e.type === 'touchstart') { chip.remove(); chip = null; start = performance.now(); startMusic(); }
+      return;
+    }
     if (e.type === 'keydown' || e.type === 'pointerdown' || e.type === 'touchstart' || e.type === 'mousedown') finish();
   }
   ['keydown', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (e) { window.addEventListener(e, skip, { capture: true, passive: false }); });
