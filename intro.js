@@ -500,13 +500,43 @@
     var m = Number(s.music); return isFinite(m) ? Math.max(0, Math.min(100, m)) / 100 : 1;
   }
   var HIT = key === 'rocket' ? 1.47 : 1.22;          // the moment the big title lands
+  // the sound path every intro goes through: clean the very low rumble, glue it with a compressor, then a limiter so it never crackles
+  function masterChain(ac, lvl) {
+    var hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 28;
+    var comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = .01; comp.release.value = .3;
+    var lim = ac.createDynamicsCompressor();
+    lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = .002; lim.release.value = .08;
+    var g = ac.createGain(); g.gain.value = .5 * lvl;
+    g.connect(hp); hp.connect(comp); comp.connect(lim); lim.connect(ac.destination);
+    return g;
+  }
   function score(ac, out, T, game) {                    // schedule the whole piece; T = time the intro starts
-    var nz = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate), d = nz.getChannelData(0);
+    var SR = ac.sampleRate;
+    var nz = ac.createBuffer(1, SR * 2, SR), d = nz.getChannelData(0);
     for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // a big concert-hall echo, made from fading noise (left and right are different, so it sounds wide)
+    var ir = ac.createBuffer(2, SR * 2.6, SR);
+    for (var ch = 0; ch < 2; ch++) {
+      var c = ir.getChannelData(ch), lp = 0;
+      for (var j = 0; j < c.length; j++) {
+        var tt = j / SR; lp += ((Math.random() * 2 - 1) - lp) * (.5 - .35 * Math.min(1, tt / 2));   // the echo gets darker as it fades
+        c[j] = tt < .012 ? 0 : lp * Math.exp(-tt * 2.4);
+      }
+    }
+    var bus = ac.createGain(), send = ac.createGain(), hall = ac.createConvolver();
+    hall.buffer = ir; send.gain.value = .55;
+    bus.connect(out); bus.connect(send); send.connect(hall); hall.connect(out);
+    var dry = ac.createGain(); dry.connect(out);       // close sounds with no hall (the game's own engine noises)
+
     function env(g, t, a, peak, hold, rel) {
       g.gain.setValueAtTime(0.0001, t);
       if (a > .05) g.gain.linearRampToValueAtTime(peak, t + a); else g.gain.exponentialRampToValueAtTime(peak, t + a);   // long swells grow evenly
       g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel);
+    }
+    function place(node, t, pan, dest) {               // send a sound left/right, into the hall or not
+      if (pan && ac.createStereoPanner) { var p = ac.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(dest || bus); }
+      else node.connect(dest || bus);
     }
     function tone(type, f, t, len, vol, opts) {
       opts = opts || {};
@@ -514,96 +544,121 @@
       o.type = type; o.frequency.setValueAtTime(f, t);
       if (opts.to) o.frequency.exponentialRampToValueAtTime(opts.to, t + (opts.glide || len));
       if (opts.detune) o.detune.value = opts.detune;
+      if (opts.vib) {                                   // vibrato, like a real player's hand, starting gently
+        var lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 5 + Math.random() * .6;
+        lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(opts.vib, t + .35); lfo.connect(lg); lg.connect(o.detune);
+        lfo.start(t); lfo.stop(t + len + (opts.rel || .12) + .1);
+      }
       o.connect(g);
-      if (opts.cut) { var fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = opts.cut; fl.Q.value = opts.q || 1; g.connect(fl); last = fl; }
+      if (opts.cut) { var fl = ac.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = opts.cut; fl.Q.value = opts.q || .7; g.connect(fl); last = fl; }
       env(g, t, opts.a || .01, vol, Math.max(0, len - (opts.a || .01)), opts.rel || .12);
-      last.connect(opts.dest || out); o.start(t); o.stop(t + len + (opts.rel || .12) + .05);
+      place(last, t, opts.pan, opts.dry ? dry : null);
+      o.start(t); o.stop(t + len + (opts.rel || .12) + .05);
       return o;
     }
     function noise(t, len, vol, type, f, opts) {
       opts = opts || {};
       var s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
-      s.buffer = nz; s.loop = true; fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = opts.q || .8;
+      s.buffer = nz; s.loop = true; s.loopStart = Math.random(); fl.type = type; fl.frequency.setValueAtTime(f, t); fl.Q.value = opts.q || .8;
       if (opts.to) fl.frequency.exponentialRampToValueAtTime(opts.to, t + len);
       s.connect(fl); fl.connect(g);
       if (opts.pan !== undefined && ac.createStereoPanner) {
         var p = ac.createStereoPanner(); p.pan.setValueAtTime(opts.pan, t);
         if (opts.panTo !== undefined) p.pan.linearRampToValueAtTime(opts.panTo, t + len);
-        g.connect(p); p.connect(out);
-      } else g.connect(out);
+        g.connect(p); p.connect(opts.dry ? dry : bus);
+      } else g.connect(opts.dry ? dry : bus);
       env(g, t, opts.a || .005, vol, opts.hold || 0, len);
-      s.start(t); s.stop(t + len + (opts.hold || 0) + .1);
+      s.start(t, Math.random()); s.stop(t + (opts.a || 0) + len + (opts.hold || 0) + .1);
     }
-    function kick(t, v) { tone('sine', 150, t, .02, v || .9, { to: 40, glide: .18, rel: .28 }); }
-    function snare(t, v) { noise(t, .16, v || .35, 'highpass', 1500); tone('triangle', 220, t, .02, (v || .35) * .6, { to: 120, rel: .1 }); }
     var nf = function (n) { return 440 * Math.pow(2, (n - 69) / 12); };   // MIDI note -> Hz
 
-    function tom(t, v, f) {                           // a big low war drum (like a taiko)
-      tone('sine', f || 110, t, .03, v || .8, { to: (f || 110) * .45, glide: .35, rel: .55 });
-      noise(t, .25, (v || .8) * .25, 'lowpass', 600);
+    // ---- the instruments ----
+    function kick(t, v) {                              // punchy low drum: a sine that drops, a click on top
+      tone('sine', 120, t, .02, v || .9, { to: 42, glide: .14, rel: .32 });
+      noise(t, .012, (v || .9) * .3, 'highpass', 3000);
     }
-    function braam(t, notes, len, vol) {              // the huge dark movie-trailer horn: stacked saws, a filter that opens then closes
+    function tom(t, v, f, pan) {                       // a huge war drum (taiko): deep body, skin and a room around it
+      f = f || 90; v = v || .8;
+      tone('sine', f, t, .03, v, { to: f * .5, glide: .4, rel: .7, pan: pan });
+      tone('triangle', f * 1.5, t, .02, v * .3, { to: f * .7, glide: .2, rel: .3, pan: pan });
+      noise(t, .35, v * .2, 'bandpass', 250, { q: 1.5 });
+      noise(t, .03, v * .15, 'highpass', 2500);
+    }
+    function braam(t, notes, len, vol) {              // the big dark movie-trailer brass: many detuned voices, wide, a filter that opens then closes
       var fl = ac.createBiquadFilter(), g = ac.createGain();
-      fl.type = 'lowpass'; fl.Q.value = 2;
-      fl.frequency.setValueAtTime(150, t); fl.frequency.exponentialRampToValueAtTime(1400, t + .18); fl.frequency.exponentialRampToValueAtTime(320, t + len);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .06); g.gain.setTargetAtTime(0.0001, t + len * .55, len * .2);
-      fl.connect(g); g.connect(out);
-      notes.forEach(function (n) { [-9, 0, 9].forEach(function (dt) {
-        var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = nf(n); o.detune.value = dt; o.connect(fl); o.start(t); o.stop(t + len + .5);
+      fl.type = 'lowpass'; fl.Q.value = 1.2;
+      fl.frequency.setValueAtTime(120, t); fl.frequency.exponentialRampToValueAtTime(1100, t + .22); fl.frequency.exponentialRampToValueAtTime(260, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .08); g.gain.setTargetAtTime(0.0001, t + len * .5, len * .22);
+      fl.connect(g); g.connect(bus);
+      notes.forEach(function (n, k) { [-12, -4, 4, 12].forEach(function (dt, m) {
+        var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = nf(n); o.detune.value = dt + (k % 2 ? 2 : -2);
+        var og = ac.createGain(); og.gain.value = 1 / (1 + k * .4);                    // the low notes loudest, like real brass sections
+        o.connect(og);
+        if (ac.createStereoPanner) { var p = ac.createStereoPanner(); p.pan.value = [-.7, -.25, .25, .7][m]; og.connect(p); p.connect(fl); } else og.connect(fl);
+        o.start(t); o.stop(t + len + .5);
       }); });
     }
-    function strings(t, notes, len, vol) {            // slow swelling strings
-      notes.forEach(function (n) { [-6, 6].forEach(function (dt) { tone('sawtooth', nf(n), t, len, vol, { cut: 1300, detune: dt, a: .35, rel: .5 }); }); });
+    function strings(t, notes, len, vol) {            // a string section: three players per note, spread left to right, with vibrato
+      notes.forEach(function (n) { [[-8, -.6], [0, 0], [8, .6]].forEach(function (p) {
+        tone('sawtooth', nf(n), t, len, vol, { cut: 1100, detune: p[0], pan: p[1], a: .45, rel: .7, vib: 9 });
+      }); });
+    }
+    function swell(t, len, vol) {                      // a cymbal played backwards: grows and stops dead on the hit
+      noise(t, .02, vol, 'highpass', 5000, { a: len, hold: 0 });
+      noise(t, .02, vol * .6, 'bandpass', 1200, { a: len, hold: 0, q: .6 });
     }
 
-    var H = T + HIT, end = T + LONG;
+    var H = T + HIT, end = T + LONG, tail = end - H - 1.4;
 
-    // build-up: a low dark drone, a heartbeat drum, a snare roll that grows, and a rising whoosh
-    tone('sawtooth', nf(33), T, HIT - .02, .14, { cut: 260, a: HIT * .8, rel: .05 });
-    tone('sawtooth', nf(45), T, HIT - .02, .08, { cut: 320, a: HIT * .8, detune: 8, rel: .05 });
-    for (var k = 0; k * .4 < HIT - .3; k++) { kick(T + k * .4, .75); kick(T + k * .4 + .14, .4); }
-    for (var r = 0; r < 12; r++) snare(H - .45 + r * .037, .04 + r * .025);
-    noise(T + .1, HIT - .1, .14, 'bandpass', 200, { to: 4000, a: HIT - .2, q: 3 });
+    // ---- build-up: low dark drone, a heartbeat, a backwards cymbal and a rising whoosh ----
+    [[33, -.4], [45, .4]].forEach(function (n) { tone('sawtooth', nf(n[0]), T, HIT - .02, .1, { cut: 220, a: HIT * .85, rel: .04, pan: n[1], vib: 4 }); });
+    for (var k = 0; k * .42 < HIT - .3; k++) { kick(T + k * .42, .7); kick(T + k * .42 + .15, .35); }
+    swell(H - .9, .9, .22);
+    noise(T + .1, HIT - .12, .08, 'bandpass', 250, { to: 3500, a: HIT - .25, q: 2.5 });
 
-    // the hit: the huge horn, war drums, a deep boom and a crash, right as the title slams in
-    braam(H, [33, 45, 52, 57, 60], 1.5, .32);
-    kick(H, 1.2); tom(H, 1, 90); tone('sine', 55, H, .05, .8, { to: 28, glide: 1.2, rel: 1.4 }); noise(H, 1.8, .26, 'highpass', 3500);
+    // ---- the hit: brass, war drums, a deep boom and a crash, right as the title slams in ----
+    braam(H, [33, 45, 52, 57, 60], 1.6, .2);
+    kick(H, 1.1); tom(H, 1, 80); tom(H + .01, .7, 110, -.4); tom(H + .02, .7, 105, .4);
+    tone('sine', 52, H, .05, .7, { to: 30, glide: 1.4, rel: 1.6 });
+    noise(H, 2.2, .14, 'highpass', 3800, { pan: -.3 }); noise(H + .005, 2.2, .14, 'highpass', 4200, { pan: .3 });
 
-    // the Delta tune, slow and serious: A minor, F, then E to leave you waiting for the race
-    var LEAD = { air: ['triangle', 12], race: ['sawtooth', 0], moto: ['square', 0], boat: ['triangle', 12], kart: ['square', 0], train: ['sawtooth', -12], rocket: ['sawtooth', 0] }[game];
-    strings(H + .05, [57, 60, 64], .75, .045);
-    strings(H + .8, [53, 57, 60, 65], .6, .045);
-    strings(H + 1.4, [52, 56, 59, 64], end - H - 1.55, .05);
-    tone('sawtooth', nf(33), H + .8, .6, .16, { cut: 300 }); tone('sawtooth', nf(29), H + .8, .6, .12, { cut: 300 });
-    tone('sawtooth', nf(28), H + 1.4, end - H - 1.55, .2, { cut: 300, rel: .4 });
-    [[64, .3, .45], [65, .8, .3], [64, 1.1, .3], [71, 1.4, end - H - 1.6]].forEach(function (n) {   // E, F, E ... high B: a tense call
-      tone(LEAD[0], nf(n[0] + LEAD[1]), H + n[1], n[2], .1, { cut: 3000, a: .04, rel: .3 });
+    // ---- the Delta tune, slow and serious: A minor, F, then E (it stops on a question, the race is about to begin) ----
+    var LEAD = { air: ['triangle', 12, 1600], race: ['sawtooth', 0, 1400], moto: ['sawtooth', 0, 1500], boat: ['triangle', 12, 1600], kart: ['sawtooth', 12, 1300], train: ['sawtooth', -12, 1800], rocket: ['sawtooth', 0, 1400] }[game];
+    strings(H + .05, [57, 60, 64], .75, .022);
+    strings(H + .8, [53, 57, 60, 65], .6, .022);
+    strings(H + 1.4, [52, 56, 59, 64], tail - .15, .024);
+    tone('sawtooth', nf(33), H + .05, .75, .09, { cut: 260 }); tone('sawtooth', nf(29), H + .8, .6, .1, { cut: 260 });
+    tone('sawtooth', nf(28), H + 1.4, tail - .15, .12, { cut: 260, rel: .5 });
+    [[64, .3, .45], [65, .8, .3], [64, 1.1, .3], [71, 1.4, tail - .2]].forEach(function (n) {   // E, F, E ... then a high B held: a tense call
+      tone(LEAD[0], nf(n[0] + LEAD[1]), H + n[1], n[2], .07, { cut: LEAD[2], a: .06, rel: .4, vib: 12 });
+      tone(LEAD[0], nf(n[0] + LEAD[1]), H + n[1], n[2], .03, { cut: LEAD[2], a: .06, rel: .4, detune: 7, pan: .3 });
     });
-    tom(H + .8, .8, 100); tom(H + 1.2, .6, 120); tom(H + 1.3, .6, 120); tom(H + 1.4, 1, 85);   // war drums
-    braam(H + 1.4, [28, 40, 47, 52], end - H - 1.4, .2);
-    noise(H + 1.4, 1.2, .14, 'highpass', 4500);
+    tom(H + .8, .75, 95, -.2); tom(H + 1.15, .5, 125, .3); tom(H + 1.27, .55, 120, -.3); tom(H + 1.4, 1, 78);   // war drums
+    braam(H + 1.4, [28, 40, 47, 52], tail, .14);
+    swell(H + .95, .45, .12);
+    noise(H + 1.4, 1.4, .1, 'highpass', 4500, { pan: .2 });
 
     // each game's own sounds
     if (game === 'air') {                              // the F-16 roars past, left to right
       noise(T + .1, 2.2, .35, 'lowpass', 400, { to: 1400, a: .9, pan: -.9, panTo: .9 });
       tone('sawtooth', 70, T + .1, 2, .08, { to: 140, cut: 300, a: .8 });
     } else if (game === 'race') {                      // five start beeps, a higher one at lights out, then the engine screams away
-      for (var b = 0; b < 5; b++) tone('sine', 880, T + .12 + b * .2, .09, .25);
-      tone('sine', 1760, T + 1.15, .2, .3);
-      var eng = tone('sawtooth', 95, T, 1.15, .1, { cut: 900 });
+      for (var b = 0; b < 5; b++) tone('sine', 880, T + .12 + b * .2, .09, .16);
+      tone('sine', 1760, T + 1.15, .2, .18);
+      var eng = tone('sawtooth', 95, T, 1.15, .1, { cut: 900, dry: 1 });
       eng.frequency.setValueAtTime(95, T); for (var v = 0; v < 5; v++) { eng.frequency.linearRampToValueAtTime(160, T + v * .23 + .1); eng.frequency.linearRampToValueAtTime(95, T + v * .23 + .22); }
-      tone('sawtooth', 120, T + 1.15, .5, .12, { to: 420, cut: 2200 }); tone('sawtooth', 260, T + 1.67, .6, .1, { to: 520, cut: 2200, rel: .4 });
+      tone('sawtooth', 120, T + 1.15, .5, .12, { to: 420, cut: 1800, dry: 1 }); tone('sawtooth', 260, T + 1.67, .6, .1, { to: 520, cut: 1800, rel: .4, dry: 1 });
     } else if (game === 'moto') {                      // the bike screams through the gears
-      tone('square', 150, T + .05, .45, .07, { to: 480, cut: 2000 }); tone('square', 300, T + .5, .45, .07, { to: 620, cut: 2200 }); tone('square', 380, T + .95, .7, .07, { to: 760, cut: 2400, rel: .4 });
+      tone('sawtooth', 150, T + .05, .45, .07, { to: 480, cut: 1600, dry: 1 }); tone('sawtooth', 300, T + .5, .45, .07, { to: 620, cut: 1800, dry: 1 }); tone('sawtooth', 380, T + .95, .7, .07, { to: 760, cut: 2000, rel: .4, dry: 1 });
     } else if (game === 'boat') {                      // turbine whine and a rush of water
       tone('sine', 700, T, 2.4, .06, { to: 1500, a: .6, rel: .6 }); noise(T, 2.6, .18, 'lowpass', 900, { a: .5 });
     } else if (game === 'kart') {                      // two buzzing karts going past
-      tone('square', 190, T + .05, 1.5, .05, { to: 420, cut: 1600 }); tone('square', 210, T + .25, 1.4, .04, { to: 380, cut: 1500 });
+      tone('sawtooth', 190, T + .05, 1.5, .05, { to: 420, cut: 1300, pan: -.3, dry: 1 }); tone('sawtooth', 210, T + .25, 1.4, .04, { to: 380, cut: 1200, pan: .3, dry: 1 });
     } else if (game === 'train') {                     // the horn, then the wheels on the rail joints
       [[311, 0], [370, 0]].forEach(function (f) { tone('sawtooth', f[0], T + .2, .5, .06, { cut: 1500 }); tone('sawtooth', f[0], T + .8, .35, .06, { cut: 1500 }); });
       for (var q = 0; q < 6; q++) { var ct2 = T + .3 + q * (.25 + q * .03); noise(ct2, .05, .2, 'bandpass', 900); noise(ct2 + .08, .05, .2, 'bandpass', 900); }
     } else if (game === 'rocket') {                    // countdown beeps, then the engines light
-      for (var cd = 0; cd < 3; cd++) tone('sine', 660, T + cd * (1 / 3), .12, .25);
+      for (var cd = 0; cd < 3; cd++) tone('sine', 660, T + cd * (1 / 3), .12, .16);
       noise(T + .85, 2.6, .5, 'lowpass', 120, { to: 400, a: .4, hold: .5 }); tone('sine', 45, T + .85, 2.4, .35, { a: .3, rel: .5 });
     }
   }
@@ -614,8 +669,7 @@
     try {
       if (!ac) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
-        var comp = ac.createDynamicsCompressor(); comp.connect(ac.destination);
-        master = ac.createGain(); master.gain.value = .45 * lvl; master.connect(comp);
+        master = masterChain(ac, lvl);
       }
     } catch (e) { return; }
     if (ac.state !== 'running') { try { ac.resume(); } catch (e) { /* ignore */ } }
@@ -634,8 +688,8 @@
   }
   function stopMusic() {
     if (!ac) return;
-    try { master.gain.setTargetAtTime(0, ac.currentTime, .12); } catch (e) { /* ignore */ }
-    var a = ac; setTimeout(function () { try { a.close(); } catch (e) { /* ignore */ } }, 900);
+    try { master.gain.setTargetAtTime(0, ac.currentTime, .25); /* let the hall echo fade out softly */ } catch (e) { /* ignore */ }
+    var a = ac; setTimeout(function () { try { a.close(); } catch (e) { /* ignore */ } }, 1600);
   }
 
   // ---------- play it ----------
