@@ -6245,13 +6245,13 @@ const MOTO_POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
    too slow and it doesn't count (catch it next lap). New circuit, gates and twist every day; gone at midnight. */
 const DAY = {
   dp: null, undo: null,
-  game: MOTO ? 'moto' : 'race',
+  game: MOTO ? 'moto' : 'race', title: MOTO ? 'Slalom Stars' : 'Speed Gates',
   init() {
     const R = this.R = DayPlay.rules(this.game, 120, 22), r = DayPlay.rng(this.game + '-track-' + DayPlay.today());
     const keys = Object.keys(TRACK_DATA).filter((k) => k !== 'flat' && k !== 'rush' && TRACK_DATA[k].kind !== 'oval');
     this.track = keys[Math.floor(r() * keys.length)];
     this.variant = MOTO ? (load(MOTO_SEL) || GP_BIKE.id) : Career.sel('road');
-    DayPlay.intro('Speed Gates', ['Gates stand all round the circuit, each with a speed on it. Go through faster than that speed to score. Too slow and it does not count, so catch it on the next lap.', '<b>Today: ' + R.name + '.</b> ' + R.sub,
+    DayPlay.intro(this.title, [MOTO ? 'Rows of stars weave from side to side down the straights. Lean the bike left and right to grab them, slalom style. Miss one and catch it next lap.' : 'Gates stand all round the circuit, each with a speed on it. Go through faster than that speed to score. Too slow and it does not count, so catch it on the next lap.', '<b>Today: ' + R.name + '.</b> ' + R.sub,
       'Circuit: ' + TRACK_DATA[this.track].name + ' &middot; ' + (MOTO ? 'bike' : 'car') + ': ' + variantOf('road', this.variant).name], () => this.go());
   },
   go() {
@@ -6261,7 +6261,15 @@ const DAY = {
     setPaused(false);
     const R = this.R, W = game.world, P = W.pts, N = W.N, r = DayPlay.rng(this.game + '-gates-' + DayPlay.today()), tg = [];
     const cap = MOTO ? 46 : 30;   // the fastest gate: about 165 km/h on a bike, 110 km/h in a road car
-    for (let i = 0; i < R.count; i++) {
+    if (MOTO) {   // Slalom Stars: rows of 6 stars, left-right-left, on the straightest parts of the lap
+      const rows = Math.max(3, Math.round(R.count / 4)), straight = []; for (let k = 0; k < N; k += 4) { let c = 0; for (let j = 0; j < 30; j++) c = Math.max(c, Math.abs(W.curv[(k + j) % N])); straight.push([c, k]); }
+      straight.sort((a, b) => a[0] - b[0]); const used = [];
+      for (const [, k0] of straight) { if (used.length >= rows) break; if (used.some((u) => Math.abs(u - k0) < N / (rows + 2))) continue; used.push(k0); }
+      const gap = Math.max(1, Math.round(22 / W.seg));
+      used.forEach((k0, ri) => { for (let j = 0; j < 6; j++) { const k = (k0 + j * gap) % N, p = P[k], t = W.tan[k], side = (j % 2 ? 1 : -1) * (W.width / 2 - 2.2), gold = r() < R.gold, h = W.hAt ? W.hAt(p.x, p.y) : 0;
+        tg.push({ kind: 'coin', x: p.x - t.y * side, y: h + 1.1 * R.scale, z: p.y + t.x * side, r: 1.3 * R.scale, gold, col: gold ? 0xff8a1a : null, pts: gold ? 5 : 1 }); } });
+    }
+    for (let i = 0; i < (MOTO ? 0 : R.count); i++) {
       const k = Math.floor((i + .8 + r() * .4) / R.count * N) % N, p = P[k], t = W.tan[k];
       let kmax = 0; for (let j = -12; j <= 12; j++) kmax = Math.max(kmax, Math.abs(W.curv[(k + j + N) % N]));
       const v = Math.min(cap, Math.sqrt(11 / Math.max(kmax, 1e-4)) * .72) * (.85 + r() * .2), kmh = Math.max(40, Math.round(v * 3.6 / 10) * 10), gold = r() < R.gold;
@@ -6269,13 +6277,14 @@ const DAY = {
       tg.push({ kind: 'gate', x: p.x, y: h, z: p.y, r: W.width / 2 + 1.5, h: 5.5 * R.scale, face: [t.x, 0, t.y], min: kmh / 3.6 - .3, label: kmh + ' km/h', gold, col: gold ? 0xff8a1a : null, pts: gold ? 5 : 1 });
     }
     const max = tg.reduce((a, t) => a + t.pts, 0);
-    this.dp = DayPlay.create({ game: this.game, title: 'Speed Gates', THREE, scene: GFX.scene, targets: tg, time: R.time, addTime: R.addTime, glow: R.night,
+    this.dp = DayPlay.create({ game: this.game, title: this.title, THREE, scene: GFX.scene, targets: tg, time: R.time, addTime: R.addTime, glow: R.night,
       stars: [Math.round(max * .3), Math.round(max * .6), Math.round(max * .9)], onRetry: () => this.go(), onEnd: () => { game.paused = true; } });
     this.dp.start();
   },
   step(dt) { const c = game.car, h = GFX.hWorld && GFX.hWorld.hAt ? GFX.hWorld.hAt(c.x, c.y) : 0; this.dp.step(dt, { x: c.x, y: h + 1, z: c.y }, { speed: c.speed }); },
   quit() { if (this.dp) { this.dp.dispose(); this.dp = null; } if (this.undo) { this.undo(); this.undo = null; } },
 };
+window.__day = DAY;   // tests
 const MOTO_CHAMPS = [
   { id: 'motogp', name: 'MotoGP World Championship', group: 'MotoGP bikes', laps: 3, opp: 11, diff: 'medium',
     desc: 'Six Grand Prix on the MotoGP bikes, from Barcelona to Brazil.',
