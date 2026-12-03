@@ -156,7 +156,7 @@ a.card:hover::after, a.card:focus-visible::after { background-position: -20% 0; 
 .bay .next .cost { color: #c4ceda; }
 .bay .next.done b { color: #ffd34d; }
 @media (max-width: 560px) { .bays { grid-template-columns: 1fr; } }
-/* daily challenge: three a day (easy, medium, hard) in three games. Logic lives in daily.js */
+/* daily games: one new one-day game for each game, every day (dayplay.js in the games, daily.js here) */
 .daily { display: grid; gap: 16px; }
 .daily .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
 .daily h2 { margin: 0; font: 800 clamp(30px, 4vw, 44px)/1 var(--wide); font-stretch: 118%; font-variation-settings: "wdth" 118; text-transform: uppercase; letter-spacing: .02em; }
@@ -170,13 +170,14 @@ a.card:hover::after, a.card:focus-visible::after { background-position: -20% 0; 
 .dstat .streak b, .dstat .stars b { color: var(--text); }
 .dstat .stars svg { color: #ffd34d; filter: drop-shadow(0 0 8px rgba(255, 211, 77, .45)); }
 .dstat .left { color: var(--dim); font: 500 13px var(--body); }
-.dlist { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .dch { position: relative; display: grid; gap: 6px; align-content: start; padding: 18px 18px 16px; border-radius: 20px; text-decoration: none; color: var(--text);
   border: 1px solid var(--line); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 18%, transparent), transparent 65%), rgba(10, 14, 20, .78);
   -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); transition: border-color .2s, transform .2s; }
 .dch:hover, .dch:focus-visible { border-color: color-mix(in srgb, var(--c) 60%, transparent); transform: translateY(-3px); outline: none; }
 .dch .tier { display: flex; align-items: center; justify-content: space-between; font: 600 11px var(--body); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
-.dch .tier i { display: inline-flex; gap: 2px; color: #ffd34d; } .dch .tier svg { width: 15px; height: 15px; }
+.dch .tier { color: var(--c); } .dch .tier i { display: inline-flex; gap: 2px; color: #ffd34d; } .dch .tier s { display: inline-flex; gap: 2px; color: rgba(255, 255, 255, .16); text-decoration: none; } .dch .tier svg { width: 15px; height: 15px; }
+.dch .tw { font: 600 12px var(--body); color: #ffd34d; letter-spacing: .03em; }
 .dch .game { font: 600 12.5px var(--body); color: var(--c); letter-spacing: .04em; } .dch .game i { font-style: normal; }
 .dch b { font: 800 23px/1.05 var(--wide); font-stretch: 112%; font-variation-settings: "wdth" 112; text-transform: uppercase; }
 .dch .how { color: #b4bfcb; font-size: 13.5px; line-height: 1.45; }
@@ -187,7 +188,8 @@ a.card:hover::after, a.card:focus-visible::after { background-position: -20% 0; 
 .dch.done { border-color: rgba(255, 211, 77, .5); }
 .dch.pop .ok { animation: pop .6s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-@media (max-width: 820px) { .dlist { grid-template-columns: 1fr; gap: 10px; } .dch { padding: 14px 16px; gap: 4px; } .dch b { font-size: 20px; } .dch .go, .dch .ok { margin-top: 6px; padding: 7px 14px; } }
+@media (max-width: 560px) { .dlist { grid-template-columns: 1fr; gap: 10px; } }
+@media (max-width: 820px) { .dch { padding: 14px 16px; gap: 4px; } .dch b { font-size: 20px; } .dch .go, .dch .ok { margin-top: 6px; padding: 7px 14px; } }
 
 /* bottom */
 footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; color: var(--dim); font-size: 13px; text-align: center; }
@@ -283,8 +285,8 @@ footer a:hover { color: #fff; border-color: #fff; }
   <section class="daily" id="daily" aria-labelledby="dailyTitle">
     <div class="head">
       <div>
-        <h2 id="dailyTitle">Daily <span>challenge</span></h2>
-        <p class="dnote">Do any one of them today to keep your streak going.</p>
+        <h2 id="dailyTitle">Daily <span>games</span></h2>
+        <p class="dnote">Seven new games, one for each game, here today only. Play any one to keep your streak going.</p>
       </div>
       <div class="dstat"></div>
     </div>
@@ -411,6 +413,7 @@ footer a:hover { color: #fff; border-color: #fff; }
 </script>
 <script src="garage-data.js"></script>
 <script src="garage.js"></script>
+<script src="dayplay.js"></script>
 <script src="daily.js"></script>
 <script src="sound.js"></script>
 <script>
