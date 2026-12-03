@@ -1,13 +1,13 @@
-# Apex access server on Cloudflare (codes, admin desk, messages, alerts, Karts online rooms).
+# Delta access server on Cloudflare (codes, admin desk, messages, alerts, Karts online rooms).
 # See cloudflare/README.md for the set-up steps.
-name = "apex-access"
+name = "delta-access"
 main = "src/worker.js"
 compatibility_date = "2026-08-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "apex-access"
-database_id = "PASTE_DATABASE_ID"   # the GitHub workflow fills this in (or: npx wrangler d1 create apex-access)
+database_name = "delta-access"
+database_id = "PASTE_DATABASE_ID"   # the GitHub workflow fills this in (or: npx wrangler d1 create delta-access)
 
 [vars]
 # the websites allowed to talk to this server (comma separated)

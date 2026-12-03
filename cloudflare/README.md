@@ -1,4 +1,4 @@
-# Apex access server (Cloudflare)
+# Delta access server (Cloudflare)
 
 This takes the place of Firebase. One Cloudflare Worker (`src/worker.js`) with one D1 database (`schema.sql`) does:
 
@@ -6,7 +6,7 @@ This takes the place of Firebase. One Cloudflare Worker (`src/worker.js`) with o
 - the admin desk: making codes, grants, blocked items, player reports, planes flown
 - messages to Fernando and code-sharing alerts
 - the admin sign-in with Fernando's Google account
-- Apex Karts online rooms (only to find each other; the race goes computer to computer)
+- Delta Karts online rooms (only to find each other; the race goes computer to computer)
 
 The website stays on GitHub Pages. The pages talk to the server through `cloud.js`, and `cloud-config.js` says where it is.
 
@@ -24,7 +24,7 @@ The website stays on GitHub Pages. The pages talk to the server through `cloud.j
    "Authorized JavaScript origins", save, and copy its Client ID into `GOOGLE_CLIENT_ID` in `wrangler.toml` and
    `googleClientId` in `../cloud-config.js`.
 6. Run the "Cloudflare access server" workflow in the Actions tab. It tests the server, makes the database and puts the
-   server online. Its address (`https://apex-access.<your-name>.workers.dev`) goes in `api` in `../cloud-config.js`.
+   server online. Its address (`https://delta-access.<your-name>.workers.dev`) goes in `api` in `../cloud-config.js`.
 7. On the admin page, click "Copy codes from Firebase" once (while Firebase still works) to bring the old codes,
    messages and alerts over. Players keep their codes: the first time a player's browser opens a game, it takes its
    saved code over.

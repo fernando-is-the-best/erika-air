@@ -1,4 +1,4 @@
-// Tests for the Apex access server, run on this computer with a pretend Cloudflare (Miniflare) and an empty database.
+// Tests for the Delta access server, run on this computer with a pretend Cloudflare (Miniflare) and an empty database.
 //   cd cloudflare && npm i --no-save miniflare@4 && node test.mjs
 import { Miniflare } from 'miniflare';
 import { readFileSync } from 'node:fs';

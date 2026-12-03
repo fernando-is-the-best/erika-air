@@ -1,4 +1,4 @@
-# Puts the Apex access server (cloudflare/) on Fernando's Cloudflare account.
+# Puts the Delta access server (cloudflare/) on Fernando's Cloudflare account.
 # Needs these GitHub secrets (Settings -> Secrets and variables -> Actions):
 #   CLOUDFLARE_API_TOKEN   a Cloudflare API token made from the "Edit Cloudflare Workers" template, plus D1 Edit
 #   CLOUDFLARE_ACCOUNT_ID  shown on the Cloudflare dashboard (Workers & Pages page, right side)
@@ -33,16 +33,21 @@ jobs:
       - name: Make the database (first time only) and fill in its id
         if: steps.ready.outputs.go == 'yes'
         run: |
-          id=$(npx --yes wrangler@4 d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const d=JSON.parse(s).find(x=>x.name==='apex-access');console.log(d?d.uuid:'')})")
+          id=$(npx --yes wrangler@4 d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const d=JSON.parse(s).find(x=>x.name==='delta-access');console.log(d?d.uuid:'')})")
           if [ -z "$id" ]; then
-            npx --yes wrangler@4 d1 create apex-access
-            id=$(npx --yes wrangler@4 d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s).find(x=>x.name==='apex-access').uuid)})")
+            npx --yes wrangler@4 d1 create delta-access
+            id=$(npx --yes wrangler@4 d1 list --json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{console.log(JSON.parse(s).find(x=>x.name==='delta-access').uuid)})")
           fi
+          echo "::notice title=Database::delta-access is ready"
           sed -i "s/PASTE_DATABASE_ID/$id/" wrangler.toml
-          npx --yes wrangler@4 d1 execute apex-access --remote --file schema.sql
+          npx --yes wrangler@4 d1 execute delta-access --remote --file schema.sql
       - name: Put the server online
         if: steps.ready.outputs.go == 'yes'
-        run: npx --yes wrangler@4 deploy
+        run: |
+          npx --yes wrangler@4 deploy | tee deploy.txt
+          url=$(grep -o 'https://[a-z0-9.-]*workers\.dev' deploy.txt | head -1)
+          echo "::notice title=Server address::$url"
+          echo "Server address: $url" >> "$GITHUB_STEP_SUMMARY"
       - name: Set the secrets
         if: steps.ready.outputs.go == 'yes'
         env:

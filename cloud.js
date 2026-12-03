@@ -1,9 +1,9 @@
-// Talks to the Apex access server on Cloudflare (cloudflare/src/worker.js). Takes the place of the Firebase library.
-// window.APEX_CLOUD (cloud-config.js) says where the server is and which Google sign-in button the admin page uses.
-//   ApexCloud.player   calls made as this browser's player (codes, reports, messages, Karts rooms)
-//   ApexCloud.admin    calls made as Fernando after the Google sign-in on the admin page
+// Talks to the Delta access server on Cloudflare (cloudflare/src/worker.js). Takes the place of the Firebase library.
+// window.DELTA_CLOUD (cloud-config.js) says where the server is and which Google sign-in button the admin page uses.
+//   DeltaCloud.player   calls made as this browser's player (codes, reports, messages, Karts rooms)
+//   DeltaCloud.admin    calls made as Fernando after the Google sign-in on the admin page
 (function () {
-  const cfg = window.APEX_CLOUD || {};
+  const cfg = window.DELTA_CLOUD || {};
   const API = String(cfg.api || '').replace(/\/+$/, '');
   const ls = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -12,11 +12,11 @@
 
   // this browser's player key: made once, kept in the browser. The server only ever stores a fingerprint of it.
   function playerKey() {
-    let k = ls.get('apex.player');
+    let k = ls.get('delta.player');
     if (!k || !/^[A-Za-z0-9_-]{32,128}$/.test(k)) {
       const b = crypto.getRandomValues(new Uint8Array(32));
       k = btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      ls.set('apex.player', k);
+      ls.set('delta.player', k);
     }
     return k;
   }
@@ -80,7 +80,7 @@
 
   // Fernando's admin sign-in: Google gives the admin page a sign-in token, the server checks it and hands back its own
   // pass for 30 days, kept in this browser
-  const TOK = 'apex.admin.token';
+  const TOK = 'delta.admin.token';
   const asAdmin = (m, p, b) => { const t = ls.get(TOK); if (!t) return Promise.reject(err('unauthenticated', 'not signed in')); return call(m, p, b, { authorization: 'Bearer ' + t }); };
   const admin = {
     signedIn: () => !!ls.get(TOK),
@@ -103,6 +103,6 @@
     importAll: (data) => asAdmin('POST', 'admin/import', data),
   };
 
-  window.ApexCloud = { ready: !!API, googleClientId: cfg.googleClientId || '', player, admin, kartSig };
+  window.DeltaCloud = { ready: !!API, googleClientId: cfg.googleClientId || '', player, admin, kartSig };
   if (API && !window.__kartSig) window.__kartSig = kartSig;
 })();

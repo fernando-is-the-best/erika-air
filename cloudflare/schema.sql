@@ -1,4 +1,4 @@
--- Apex access server database (Cloudflare D1). Takes the place of the Firestore collections.
+-- Delta access server database (Cloudflare D1). Takes the place of the Firestore collections.
 -- Each code, message and alert keeps its fields as one JSON object, the same fields Firestore had.
 -- Times are milliseconds since 1970.
 
@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS alerts (
 );
 CREATE INDEX IF NOT EXISTS alerts_at ON alerts (at DESC);
 
--- Apex Karts online rooms: only used to find each other, then the computers talk directly
+-- Delta Karts online rooms: only used to find each other, then the computers talk directly
 CREATE TABLE IF NOT EXISTS kart_rooms (
   code TEXT PRIMARY KEY,
   host TEXT NOT NULL,

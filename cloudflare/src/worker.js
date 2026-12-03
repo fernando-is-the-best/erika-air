@@ -1,9 +1,9 @@
-// Apex access server: a Cloudflare Worker with a D1 database. It does everything Firebase used to do for the site:
+// Delta access server: a Cloudflare Worker with a D1 database. It does everything Firebase used to do for the site:
 //  - checks access codes and lets the first player who types a code own it (one-time codes work for one visit)
 //  - keeps each code's admin data (grants, blocked items) and the player's reports (credits, items, flights)
 //  - messages to Fernando and code-sharing alerts
 //  - the admin desk, opened only by Fernando's Google account
-//  - Apex Karts online rooms (only to find each other; the race itself goes computer to computer)
+//  - Delta Karts online rooms (only to find each other; the race itself goes computer to computer)
 //
 // Players have no account. Each browser makes a long random key once and sends it with every request (X-Player);
 // the server only keeps a fingerprint of it (uid = SHA-256 of the key). That is what owns a code, like Firebase's
