@@ -5177,6 +5177,30 @@ CircuitWorld.prototype.build3D = function (root) {
       if (out > hw + 1.6) m.quad(at(i, s * (hw + 1.3), .046), at(j, s * (hw + 1.3), .046), at(j, s * out, .046), at(i, s * out, .046), hex(((i >> 3) & 1) ? '#3f8a4f' : '#357d45'));
     }
   }
+  // Moto: worn grass at corner exits. Bikes run wide on the way out of a bend, so the grass just past the kerb on the outside
+  // is scuffed down to brown dirt, with a few dark tyre lines curving back toward the track
+  if (MOTO && this.walls === 'none' && !city && !desert) {
+    const wr = mulberry32(this.key.length * 53 + N * 7), dirt = [hex('#7c6646'), hex('#8a7352'), hex('#6f5b3e')], segM = this.seg;
+    for (let e = 1; e < N; e++) {
+      const c0 = this.curv[e - 1], c1 = this.curv[e];
+      if (!(Math.abs(c0) > 1 / 140 && Math.abs(c1) <= 1 / 140) || wr() < .25) continue;   // the exit point of a real corner
+      const s2 = c0 > 0 ? -1 : 1, si = s2 > 0 ? 1 : 0, len = Math.round((14 + wr() * 22) / segM), wMax = 2.2 + wr() * 2.6, start = e - Math.round(4 / segM);
+      const col = dirt[(wr() * dirt.length) | 0];
+      let prevW = 0;
+      for (let k = 0; k <= len; k += 2) {
+        const i = start + k, ii = ((i % N) + N) % N, bar = this.barrier[si][ii];
+        if (this.gravel[si][ii] || (bar && bar < hw + 7) || this.nearest(...this.at(ii, s2 * (hw + 6))).dist < hw + 4) { prevW = 0; continue; }
+        const t = k / len, w = wMax * Math.sin(Math.PI * Math.min(1, t * 1.1)) ** .7 * (.9 + wr() * .2), o = hw + 1.3;
+        if (k && prevW > .1) {
+          m.use('gravel').quad(at(i - 2, s2 * o, .04), at(i, s2 * o, .04), at(i, s2 * (o + w), .04), at(i - 2, s2 * (o + prevW), .04), col);
+          // two tyre lines across the dirt, drifting back toward the kerb along the exit
+          m.use('marks');
+          for (const l of [.35, .7]) { const a = o + prevW * l, b = o + w * l; m.quadUV(at(i - 2, s2 * (a - .09), .041), at(i, s2 * (b - .09), .041), at(i, s2 * (b + .09), .041), at(i - 2, s2 * (a + .09), .041), hex('#1c1a16'), l, t, l + .2, t + .2); }
+        }
+        prevW = w;
+      }
+    }
+  }
   // rubber laid down in the braking zones: tyre streaks on the racing line before each slow corner
   m.use('marks');
   {
