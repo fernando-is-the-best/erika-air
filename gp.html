@@ -2044,10 +2044,25 @@ function makeTextures() {
     }
     g.globalAlpha = 1;
   }, { seed: 5 });
-  TEX.gravel = canvasTex(256, (g, s, r) => {
-    g.fillStyle = '#d9c9a3'; g.fillRect(0, 0, s, s);
-    speckle(g, s, r, 9000, ['#b8a57c', '#efe2c4', '#9c8b66', '#c9b68e', '#fff6df'], 1, 3.5, [.3, .8]);
-  }, { seed: 7 });
+  // gravel traps: real round pebbles of mixed sizes and colours, with bumps and shadows (normal map), and soft rake lines
+  const pebbleCols = [[214, 198, 160], [190, 172, 134], [232, 220, 192], [168, 150, 118], [204, 182, 150], [150, 138, 120]];
+  const pebbleOf = new Uint8Array(256 * 256);
+  [TEX.gravel, TEX.gravelN] = heightTex(256, 27, (H, s, r) => {
+    const n = tileNoise(s, 8, r);
+    for (let i = 0; i < s * s; i++) H[i] = n[i] * .12 + Math.sin(((i % s) / s) * Math.PI * 2 * 18) * .03;   // rake lines
+    for (let k = 0; k < 5200; k++) {
+      const cx = r() * s, cy = r() * s, rad = 1.1 + r() * r() * 3.6, h = .4 + r() * .6, c = 1 + ((r() * pebbleCols.length) | 0);
+      const ext = Math.ceil(rad);
+      for (let y = -ext; y <= ext; y++) for (let x = -ext; x <= ext; x++) {
+        const d = Math.hypot(x, y) / rad; if (d >= 1) continue;
+        const i = (((cy + y) | 0) + s) % s * s + ((((cx + x) | 0) + s) % s), v = h * Math.sqrt(1 - d * d);
+        if (v > H[i]) { H[i] = v; pebbleOf[i] = c; }
+      }
+    }
+  }, (h, i) => {
+    const c = pebbleOf[i] ? pebbleCols[pebbleOf[i] - 1] : [182, 166, 134], k = .84 + h * .26, j = ((i * 2654435761) >>> 27) & 7;
+    return [Math.min(255, c[0] * k + j), Math.min(255, c[1] * k + j), Math.min(255, c[2] * k + j)];
+  }, 1.2);
   TEX.concrete = canvasTex(256, (g, s, r) => {
     g.fillStyle = '#e2e2e0'; g.fillRect(0, 0, s, s);
     speckle(g, s, r, 5000, ['#c9c9c6', '#f4f4f2', '#b5b5b2'], 1, 3, [.2, .5]);
@@ -2159,7 +2174,7 @@ function makeMaterials() {
   MAT.asphalt = macro(std({ map: TEX.asphalt, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(.3, .3), roughness: .86 }), 'asphalt', 70, .14, 0);
   MAT.grass = macro(std({ map: TEX.grassC, normalMap: TEX.grassN, normalScale: new THREE.Vector2(.8, .8), roughness: 1 }), 'grass', 55, .22, .07);
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-  MAT.gravel = std({ map: TEX.gravel, roughness: 1 });
+  MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
   MAT.paint = std({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   MAT.props = std({});
   MAT.concrete = std({ map: TEX.concrete, roughness: .9 });
