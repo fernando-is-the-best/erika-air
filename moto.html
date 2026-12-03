@@ -557,6 +557,7 @@ table.records{width:100%;border-collapse:collapse;font-size:13px}table.records t
 <script>window.ERIKA_GAME = 'moto'; window.ERIKA_MOTO = true;   // Delta Moto: the Grand Prix bikes, with their own codes</script>
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
+<script src="dayplay.js"></script>   <!-- the one-day game (Speed Gates) -->
 <script src="howto.js"></script>
 <div id="nogl" class="hidden">Your browser couldn't start WebGL, which this game needs. Try a recent Chrome, Edge, Firefox or Safari.</div>
 
@@ -6239,6 +6240,42 @@ const MODES = {
    the same riders come back every round, and whoever has the most points after the last round is the champion.
    You can pick any bike from the championship's class before each round. Saved in this browser (and in the save slots). */
 const MOTO_POINTS = [25, 20, 16, 13, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+/* ============================ ONE-DAY GAME (dayplay.js) ============================
+   Speed Gates: gates all round today's circuit, each with a speed on it. Go through faster than that to score;
+   too slow and it doesn't count (catch it next lap). New circuit, gates and twist every day; gone at midnight. */
+const DAY = {
+  dp: null, undo: null,
+  game: MOTO ? 'moto' : 'race',
+  init() {
+    const R = this.R = DayPlay.rules(this.game, 120, 22), r = DayPlay.rng(this.game + '-track-' + DayPlay.today());
+    const keys = Object.keys(TRACK_DATA).filter((k) => k !== 'flat' && k !== 'rush' && TRACK_DATA[k].kind !== 'oval');
+    this.track = keys[Math.floor(r() * keys.length)];
+    this.variant = MOTO ? (load(MOTO_SEL) || GP_BIKE.id) : Career.sel('road');
+    DayPlay.intro('Speed Gates', ['Gates stand all round the circuit, each with a speed on it. Go through faster than that speed to score. Too slow and it does not count, so catch it on the next lap.', '<b>Today: ' + R.name + '.</b> ' + R.sub,
+      'Circuit: ' + TRACK_DATA[this.track].name + ' &middot; ' + (MOTO ? 'bike' : 'car') + ': ' + variantOf('road', this.variant).name], () => this.go());
+  },
+  go() {
+    Sound.init(); this.quit();
+    startSession(Career.cfg({ mode: 'free', track: this.track, car: 'road', variant: this.variant, laps: 99, tyre: 'R', fuel: 'off', damage: 'off', limits: 'off', dayplay: true,
+      tod: this.R.night ? 'night' : this.R.twist === 'sunset' ? 'golden' : 'noon', weather: 'clear' }));
+    setPaused(false);
+    const R = this.R, W = game.world, P = W.pts, N = W.N, r = DayPlay.rng(this.game + '-gates-' + DayPlay.today()), tg = [];
+    const cap = MOTO ? 46 : 30;   // the fastest gate: about 165 km/h on a bike, 110 km/h in a road car
+    for (let i = 0; i < R.count; i++) {
+      const k = Math.floor((i + .8 + r() * .4) / R.count * N) % N, p = P[k], t = W.tan[k];
+      let kmax = 0; for (let j = -12; j <= 12; j++) kmax = Math.max(kmax, Math.abs(W.curv[(k + j + N) % N]));
+      const v = Math.min(cap, Math.sqrt(11 / Math.max(kmax, 1e-4)) * .72) * (.85 + r() * .2), kmh = Math.max(40, Math.round(v * 3.6 / 10) * 10), gold = r() < R.gold;
+      const h = W.hAt ? W.hAt(p.x, p.y) : 0;
+      tg.push({ kind: 'gate', x: p.x, y: h, z: p.y, r: W.width / 2 + 1.5, h: 5.5 * R.scale, face: [t.x, 0, t.y], min: kmh / 3.6 - .3, label: kmh + ' km/h', gold, col: gold ? 0xff8a1a : null, pts: gold ? 5 : 1 });
+    }
+    const max = tg.reduce((a, t) => a + t.pts, 0);
+    this.dp = DayPlay.create({ game: this.game, title: 'Speed Gates', THREE, scene: GFX.scene, targets: tg, time: R.time, addTime: R.addTime, glow: R.night,
+      stars: [Math.round(max * .3), Math.round(max * .6), Math.round(max * .9)], onRetry: () => this.go(), onEnd: () => { game.paused = true; } });
+    this.dp.start();
+  },
+  step(dt) { const c = game.car, h = GFX.hWorld && GFX.hWorld.hAt ? GFX.hWorld.hAt(c.x, c.y) : 0; this.dp.step(dt, { x: c.x, y: h + 1, z: c.y }, { speed: c.speed }); },
+  quit() { if (this.dp) { this.dp.dispose(); this.dp = null; } if (this.undo) { this.undo(); this.undo = null; } },
+};
 const MOTO_CHAMPS = [
   { id: 'motogp', name: 'MotoGP World Championship', group: 'MotoGP bikes', laps: 3, opp: 11, diff: 'medium',
     desc: 'Six Grand Prix on the MotoGP bikes, from Barcelona to Brazil.',
@@ -7838,6 +7875,7 @@ function endFormation() {
 }
 function startSession(cfg) {
   if (!glOK) return;
+  if (DAY.dp && !cfg.dayplay) DAY.quit();
   try { if (window.ErikaAccess) window.ErikaAccess.flew('Racing: ' + (isBike(cfg.variant) ? variantOf('road', cfg.variant).name : cfg.car === 'f1' ? 'F1 car' : cfg.car === 'gt3' ? 'GT3 car' : cfg.car === 'road' ? 'road car' : String(cfg.car || 'car'))); } catch (e) { /* logging is optional */ }
   MenuScene.stop();
   if (cfg.rush) { Music.start(); Rush.reset(); } else { Music.stop(); Rush.hide(); }
@@ -9047,7 +9085,7 @@ const MenuScene = {
   start() {
     if (!glOK) return;
     Music.stop(); Rush.hide();
-    game.world = null; game.car = null; game.race = null; game.playerObj = null; REPLAY.on = false;
+    game.world = null; game.car = null; game.race = null; game.playerObj = null; REPLAY.on = false; DAY.quit();
     GFX.tod = null; applyTimeOfDay('island');
     GFX.hWorld = { hAt: ISLE.h }; GFX.worldRoot.clear();
     const key = 'island_' + GFX.quality; let root = sceneCache[key];
@@ -9354,6 +9392,7 @@ function tick(now) {
     while (acc >= STEP) { step(STEP, inp); acc -= STEP; }
     REPLAY.record(dt);
     game.world.frame && game.world.frame(dt, game);
+    if (DAY.dp && game.car) DAY.step(dt);
     effects(dt);
     WX.update(dt);
   } else acc = 0;
@@ -9379,6 +9418,7 @@ if (window.ErikaAccess && ErikaAccess.attach) ErikaAccess.attach({
   refresh: () => { if (!game.world && Menu.screen && Menu.screen !== 'title' && Menu.screen !== 'saves') Menu.show(Menu.screen); },
 });
 if (MOTO) { document.body.classList.add('moto'); if (Saves.active < 0 || !Saves.slot(Saves.active)) Saves.fresh(0); Menu.show('home'); } else Menu.show('title');
+if (window.DayPlay && DayPlay.active() && glOK) DAY.init();
 requestAnimationFrame(frame);
 setTimeout(() => { try { MenuScene.start(); } catch (e) { console.error('menu backdrop', e); } }, 60);
 </script>
