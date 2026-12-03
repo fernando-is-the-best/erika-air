@@ -2524,7 +2524,7 @@ B.Game = function () {
     this._storm(dtF, live);
     this.spray.update(dtF); this.trails.update(this.clock);
     this._render(dtF); this._hud(dtF);
-    if (this.dp && this.day && this.player) { if (this.mode === 'run' && !this.dp.on && !this.dp.over) this.dp.start(); if (!this.paused) this.dp.step(dtF, { x: this.player.x, y: this.player.y || 0, z: this.player.z }); }
+    if (this.dp && this.day && this.player) { if (this.mode === 'run' && !this.dp.on && !this.dp.over) this.dp.start(); if (!this.paused) { this.dp.step(dtF, { x: this.player.x, y: this.player.y || 0, z: this.player.z }); const me = this.player; let nb = null, nd = 1e9; for (const it of this.dp.items) if (!it.got) { const q = Math.hypot(it.t.x - me.x, it.t.z - me.z); if (q < nd) { nd = q; nb = it; } } this.dp.point(this.world.cam, nb); } }
     this.sound.update(this.player, live && this.mode !== 'menu');
     B.music.update(live && this.rc && B.TYPES[this.rc.boat] && !!B.TYPES[this.rc.boat].music, this);   // the Delta 2000 and the Delta Colossus play the theme song
   };

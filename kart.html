@@ -1487,7 +1487,7 @@ const Game = {
     }
     // rivals a long way behind you push a little harder, a long way ahead ease off (only a little: they are racers, not a rubber band)
     if (this.player && this.mode === 'run' && run) for (const k of this.karts) if (k.ai) { const gap = (this.player.prog - k.prog) * DS; k.skill = clamp(k.skill + (clamp(gap / 600, -.025, .03) + run.diff - k.skill) * dt * .15, run.diff * .94, run.diff * 1.05); }
-    if (this.dp && this.day && this.player) { if (this.mode === 'run' && !this.dp.on && !this.dp.over) this.dp.start(); if (!this.paused) this.dp.step(dt, { x: this.player.x, y: (this.player.y || 0) + .6, z: this.player.z }); }
+    if (this.dp && this.day && this.player) { if (this.mode === 'run' && !this.dp.on && !this.dp.over) this.dp.start(); if (!this.paused) { this.dp.step(dt, { x: this.player.x, y: (this.player.y || 0) + .6, z: this.player.z }); const me = this.player; let nb = null, nd = 1e9; for (const it of this.dp.items) if (!it.got) { const q = Math.hypot(it.t.x - me.x, it.t.z - me.z); if (q < nd) { nd = q; nb = it; } } this.dp.point(R3.cam, nb); } }
     this.render(dt, inp);
   },
   onLap(k, lt) {

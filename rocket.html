@@ -234,6 +234,7 @@ select option { background: #11151c }
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="replay.js"></script>
+<script src="dayplay.js"></script>   <!-- the one-day game (Sky Rings) -->
 <script src="howto.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="photo.js"></script>
@@ -1562,8 +1563,44 @@ const Game = {
   msg(t, s, d) { this.msgT = d || 2; $('hMsg').innerHTML = t + (s ? '<small>' + s + '</small>' : ''); $('hMsg').style.opacity = 1; },
   pause(on) { if (this.mode !== 'fly') return; this.paused = on; $('pause').hidden = !on; if (on) { const r = this.run, c = r.c; $('pInfo').innerHTML = '<span>Rocket</span><b>' + c.R.name + '</b><span>Time</span><b>T+' + fmtT(Math.max(0, r.t)) + '</b><span>Highest</span><b>' + fmtAlt(c.maxH) + '</b><span>Assist</span><b>' + ASSIST_NAME[r.assist] + '</b>'; $('pQuit').textContent = r.free ? 'End flight' : 'Menu'; } },
   endFree(quit) { const r = this.run; if (r && r.free && !r.done && quit) { r.done = { free: true }; this.results(); return; } this.toMenu(); },
-  toMenu() { this.run = null; Song.update(false); if (Snd.ac) Snd.update(0, 0, 0, 0, false); this.menu(); },
+  toMenu() { this.dayQuit(); this.run = null; Song.update(false); if (Snd.ac) Snd.update(0, 0, 0, 0, false); this.menu(); },
   // ---------------------------------------------------------------- every frame
+  // ---------------------------------------------------------------- one-day game (dayplay.js): Sky Rings
+  // a trail of giant rings curving up into the sky from the pad: steer the rocket through them on the way up
+  dayInit() {
+    const R = this.dayR = DayPlay.rules('rocket', 150, 14), r = DayPlay.rng('rocket-' + DayPlay.today());
+    this.dayTop = (18 + r() * 22) * 1000; this.dayBend = .6 + r() * .9;   // how high the trail goes, and how hard it leans over
+    DayPlay.intro('Sky Rings', ['A trail of giant rings climbs into the sky from the launch pad, curving over to the east. Steer your rocket through as many as you can on the way up.', '<b>Today: ' + R.name + '.</b> ' + R.sub,
+      'Top ring: ' + Math.round(this.dayTop / 1000) + ' km up &middot; your rocket: ' + ROCKETS[this.cfg.rocket].name], () => this.dayGo());
+  },
+  dayGo() {
+    this.dayQuit(); if (Snd.init) Snd.init();
+    const keep = Object.assign({}, this.cfg); this.cfg.site = 'cape'; this.cfg.time = this.dayR.night ? 'night' : 'day';
+    try { this.start(true); } finally { Object.assign(this.cfg, keep); }
+    const R = this.dayR, r = DayPlay.rng('rocket-rings-' + DayPlay.today()), tg = [], L = [], n = R.count;
+    for (let i = 0; i < n; i++) { const f = (i + 1) / n, h = 900 + f * (this.dayTop - 900), d = this.dayBend * 30000 * Math.pow(f, 1.8) + (r() - .5) * 600 * f; L.push({ h, d }); }
+    L.forEach((p, i) => { const q = L[Math.min(n - 1, i + 1)], o = L[Math.max(0, i - 1)], gold = r() < R.gold; p.dh = q.h - o.h; p.dd = q.d - o.d;
+      tg.push({ kind: 'ring', x: 0, y: 0, z: 0, r: (180 + p.h / 120) * R.scale * (gold ? 1.2 : 1), gold, col: gold ? 0xff8a1a : null, pts: gold ? 5 : 1 }); });
+    this.dayL = L; this.run.day = true; this.cam = 3; this.view.zoom = 1.6; this.view.pitch = -.3; this.view.yaw = .9;   // a far camera from a little below, looking up the trail
+    const max = tg.reduce((a, t) => a + t.pts, 0);
+    this.dp = DayPlay.create({ game: 'rocket', title: 'Sky Rings', THREE, scene: R3.scene, targets: tg, time: R.time, addTime: R.addTime, glow: true,
+      stars: [Math.round(max * .3), Math.round(max * .6), Math.round(max * .85)], onRetry: () => this.dayGo(), onEnd: () => { this.paused = true; } });
+    this.dayStep(0);
+  },
+  dayStep(dt) {   // the rings stay put over the ground while the planet turns, so place them again every frame, around the camera's focus
+    const run = this.run, c = run.c, F = this.focus() || c, pa = padAng(c), d = this.dp;
+    this.dayL.forEach((p, i) => { const it = d.items[i], a = pa - p.d / RE, rr = RE + p.h, x = rr * Math.cos(a) - F.x, y = rr * Math.sin(a) - F.y;
+      it.t.x = x; it.t.y = y; it.t.z = 0; it.m.position.set(x, y, 0);
+      const ux = Math.cos(a), uy = Math.sin(a), ex = uy, ey = -ux, fx = ex * p.dd + ux * p.dh, fy = ey * p.dd + uy * p.dh; it.m.lookAt(x + fx, y + fy, 0); });
+    if (!d.on && !d.over && run.live) d.start();
+    if (dt > 0) d.step(dt, { x: c.x - F.x, y: c.y - F.y, z: 0 });
+    if (d.on) { const hc = alt(c); this.dayL.forEach((p, i) => { const it = d.items[i]; if (!it.got && hc > p.h + it.t.r * 1.5) d.hit(it, false, 'Missed a ring'); }); }   // flew past it
+    const nx = this.dayL.findIndex((p, i) => !d.items[i].got);
+    if (nx >= 0) { const p = this.dayL[nx], L = local(c), up = p.h - alt(c), east = p.d - L.d, km = (v) => (Math.abs(v) < 1000 ? Math.round(Math.abs(v)) + ' m' : (Math.abs(v) / 1000).toFixed(1) + ' km');
+      d.point(R3.cam, d.items[nx]);
+      d.hint('Next ring: ' + km(up) + (up >= 0 ? ' up' : ' down') + ', ' + km(east) + (east >= 0 ? ' east' : ' west')); } else { d.hint(''); d.point(R3.cam, null); }
+  },
+  dayQuit() { if (this.dp) { this.dp.dispose(); this.dp = null; } },
   frame(dt) {
     if (this.rp && this.rp.on) { this.rp.step(dt); this.render(dt * this.rp.speed * (this.rp.playing ? 1 : 0)); return; }   // watching a replay
     if (this.msgT > 0) { this.msgT -= dt; if (this.msgT <= 0) $('hMsg').style.opacity = 0; }
@@ -1574,7 +1611,7 @@ const Game = {
     if (this.paused) { this.render(0); return; }
     if (inp.cam) this.nextCam(); if (inp.map) $('hMap').classList.toggle('big'); if (inp.assist) this.cycleAssist();
     if (inp.warpUp) this.warp(1); if (inp.warpDn) this.warp(-1); if (inp.boost) this.watchB();
-    this.fly(dt, inp); this.rpRecord(dt); this.render(dt); this.hud();
+    this.fly(dt, inp); this.rpRecord(dt); if (this.dp && this.run && this.run.day) this.dayStep(dt); this.render(dt); this.hud();
   },
   fly(dt, inp) {
     const r = this.run, c = r.c, M = r.M, s = c.st[c.k];
@@ -1995,7 +2032,7 @@ const Game = {
     $('rAgain').onclick = () => this.start(r.free); $('rMenu').onclick = () => this.toMenu();
   },
 };
-(window.__gateReady || Promise.resolve()).then(() => Game.init());
+(window.__gateReady || Promise.resolve()).then(() => { Game.init(); if (window.DayPlay && DayPlay.active()) Game.dayInit(); });
 window.__rockets = { Game, World, Night, R3, ROCKETS, MISSIONS, MISSION, CHALLENGES, Ch, autopilot, judge, orbit, alt, local, setPlanet, startState, step, steerTo, vinf, mass, Boost, BACK, stepBooster, stageSep, ignite };
 })();
 </script>

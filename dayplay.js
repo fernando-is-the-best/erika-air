@@ -31,7 +31,7 @@
     s.textContent = `
 .dp-hud{position:fixed;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);z-index:60;display:flex;gap:16px;align-items:center;padding:8px 18px;border-radius:999px;
   background:rgba(8,10,16,.72);border:1px solid rgba(255,211,77,.45);color:#fff;font:700 15px Inter,system-ui,sans-serif;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);pointer-events:none;white-space:nowrap}
-.dp-hud b{font:800 22px "Saira Condensed","Arial Narrow",sans-serif;color:#ffd34d;margin-left:4px}.dp-hud .t.low b{color:#ff5a5a}.dp-hud .n{font:600 11px Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffd34d}
+.dp-hud .h{font:600 13px Inter,sans-serif;color:#cfd8e3}.dp-hud b{font:800 22px "Saira Condensed","Arial Narrow",sans-serif;color:#ffd34d;margin-left:4px}.dp-hud .t.low b{color:#ff5a5a}.dp-hud .n{font:600 11px Inter,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffd34d}
 .dp-pop{position:fixed;left:50%;top:34%;transform:translateX(-50%);z-index:61;font:800 34px "Saira Condensed","Arial Narrow",sans-serif;color:#ffd34d;text-shadow:0 4px 20px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .25s}
 .dp-pop.on{opacity:1}.dp-pop.bad{color:#ff5a5a}
 .dp-end{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:rgba(4,6,10,.72);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font:15px/1.5 Inter,system-ui,sans-serif;color:#f2f5f8;padding:16px}
@@ -40,6 +40,7 @@
 .dp-end .st{font-size:34px;color:#ffd34d;letter-spacing:6px}.dp-end .st i{font-style:normal;color:rgba(255,255,255,.18)}.dp-end p{margin:0;color:#b4bfcb}
 .dp-end .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px}.dp-end button,.dp-end a{font:800 13px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:12px 20px;border-radius:999px;border:0;cursor:pointer;text-decoration:none}
 .dp-end .go{background:linear-gradient(135deg,#ffd34d,#fff0b3);color:#071019}.dp-end .gh{background:transparent;color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.dp-arrow{position:fixed;z-index:59;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-bottom:34px solid #ffd34d;filter:drop-shadow(0 0 10px rgba(255,211,77,.8));pointer-events:none;margin:-17px 0 0 -16px}
 .dp-intro .box{border-color:rgba(255,211,77,.6)}`;
     document.head.appendChild(s);
   }
@@ -83,12 +84,24 @@
     create(o) {
       addCss();
       const d = { o, score: 0, t: o.time, left: o.time, n: 0, on: false, over: false, items: [], spin: 0, popT: 0 };
-      const hud = document.createElement('div'); hud.className = 'dp-hud'; hud.innerHTML = '<span class="n">' + o.title + '</span><span class="t">Time<b></b></span><span>Score<b></b></span>';
+      const hud = document.createElement('div'); hud.className = 'dp-hud'; hud.innerHTML = '<span class="n">' + o.title + '</span><span class="t">Time<b></b></span><span>Score<b></b></span><span class="h" hidden></span>';
       const pop = document.createElement('div'); pop.className = 'dp-pop';
-      document.body.append(hud, pop);
+      const arrow = document.createElement('div'); arrow.className = 'dp-arrow'; arrow.hidden = true;
+      document.body.append(hud, pop, arrow);
       o.targets.forEach((t, i) => { const m = mesh(o.THREE, t, o.glow); m.userData.i = i; o.scene.add(m); d.items.push({ t, m, got: false }); });
       const paint = () => { const s = Math.max(0, d.left); hud.querySelector('.t b').textContent = Math.floor(s / 60) + ':' + pad(Math.floor(s % 60)); hud.querySelector('.t').classList.toggle('low', s < 10); hud.querySelectorAll('b')[1].textContent = d.score; };
       paint();
+      d.hint = (txt) => { const h = hud.querySelector('.h'); h.hidden = !txt; if (txt && h.textContent !== txt) h.textContent = txt; };
+      // an arrow at the edge of the screen pointing to a target that is off screen (cam: the game's camera)
+      d.point = (cam, it) => {
+        if (!it || it.got || d.over) { arrow.hidden = true; return; }
+        it.m.updateMatrixWorld(); const v = new o.THREE.Vector3().setFromMatrixPosition(it.m.matrixWorld).project(cam);
+        let x = v.x, y = v.y; const behind = v.z > 1; if (behind) { x = -x; y = -y; }
+        if (!behind && Math.abs(x) < .92 && Math.abs(y) < .9) { arrow.hidden = true; return; }
+        const k = Math.min(.88 / Math.max(Math.abs(x), 1e-6), .74 / Math.max(Math.abs(y), 1e-6)); x *= k; y *= k;   // stay inside the screen and below the score bar
+        arrow.hidden = false; arrow.style.left = ((x + 1) / 2 * innerWidth) + 'px'; arrow.style.top = ((1 - y) / 2 * innerHeight) + 'px';
+        arrow.style.transform = 'rotate(' + Math.atan2(x, y) + 'rad)';
+      };
       d.say = (txt, bad) => { pop.textContent = txt; pop.className = 'dp-pop on' + (bad ? ' bad' : ''); d.popT = 1.1; };
       d.start = () => { d.on = true; };
       d.hit = (it, ok, why) => {   // a game can score a target itself (trains: speed at the sign)
@@ -115,7 +128,7 @@
       d.end = (why) => {
         if (d.over) return; d.over = true; d.on = false; d.left = Math.max(0, d.left); paint();
         const st = o.stars || [1, 2, 3], stars = d.score >= st[2] ? 3 : d.score >= st[1] ? 2 : d.score >= st[0] ? 1 : 0, rec = DayPlay.save(o.game, d.score, stars, o.title);
-        if (o.onEnd) o.onEnd(d.score, stars);
+        arrow.hidden = true; if (o.onEnd) o.onEnd(d.score, stars);
         setTimeout(() => {
           const e = document.createElement('div'); e.className = 'dp-end';
           e.innerHTML = '<div class="box"><span class="k">Today only · ' + o.title + '</span><h2>' + (why === 'all' ? 'You got them all!' : why === 'crash' ? 'Crashed!' : stars ? 'Well done!' : 'Time up') + '</h2>' +
@@ -126,7 +139,7 @@
           e.querySelector('button').onclick = () => { e.remove(); d.dispose(); if (o.onRetry) o.onRetry(); };
         }, 900);
       };
-      d.dispose = () => { d.over = true; hud.remove(); pop.remove(); d.items.forEach((it) => o.scene.remove(it.m)); };
+      d.dispose = () => { d.over = true; hud.remove(); pop.remove(); arrow.remove(); d.items.forEach((it) => o.scene.remove(it.m)); };
       return d;
     },
     // the numbers for today's twist: base time and count come from the game
