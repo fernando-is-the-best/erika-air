@@ -46,7 +46,7 @@
         (locked ? ' · needs a higher rank' : need > 0 ? ' · ' + fmt(need) + ' to go' : ' · you can buy it now!') + '</span></p>';
     } else if (g.list.length > 1) nextLine = '<p class="next done"><b>You have them all!</b></p>';
     return '<a class="bay ' + g.cls + '" href="' + g.href + '">' +
-      '<div class="top"><span class="name">Nova <i>' + g.name + '</i></span><span class="count"><b>' + mine.length + '</b> of ' + g.list.length + ' ' + g.word + '</span></div>' +
+      '<div class="top"><span class="name">Delta <i>' + g.name + '</i></span><span class="count"><b>' + mine.length + '</b> of ' + g.list.length + ' ' + g.word + '</span></div>' +
       '<div class="bar" role="img" aria-label="' + pct + '% owned"><i style="width:' + Math.max(pct, 2) + '%"></i></div>' +
       '<ul class="owned">' + sorted.slice(0, SHOW).map(chip).join('') + (sorted.length > SHOW ? '<li class="more">+' + (sorted.length - SHOW) + ' more</li>' : '') + '</ul>' +
       (g.credits != null ? '<p class="wallet">' + fmt(g.credits) + ' credits saved</p>' : '') + nextLine + '</a>';

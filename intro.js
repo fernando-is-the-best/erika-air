@@ -424,7 +424,7 @@
   };
 
   // ---------- the big title ----------
-  // the site name comes from the page title, e.g. "Nova Air" -> "Nova"; whatever the site is called, it follows
+  // the site name comes from the page title, e.g. "Delta Air" -> "Delta"; whatever the site is called, it follows
   function brand() { var w = (document.title || '').trim().split(/\s+/); return w.length > 1 ? w.slice(0, -1).join(' ').toUpperCase() : ''; }
   function title(t) {
     var a = ease((t - .9) / .35);

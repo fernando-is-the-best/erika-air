@@ -1,4 +1,4 @@
-// Nova replays: shared by Karts, Boats, Trains, Rockets and the plane (Racing and Moto have their own).
+// Delta replays: shared by Karts, Boats, Trains, Rockets and the plane (Racing and Moto have their own).
 // A game records a list of numbers every 1/30 s (positions, speeds...). Watching it back, the game gets those numbers smoothly
 // blended between two recorded moments and poses its world with them; this file does the timeline, the buttons and the keys.
 //

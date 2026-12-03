@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body class="neo neo-air">
 <meta charset="utf-8">
-<title>Nova Air</title>
+<title>Delta Air</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-nova-192.png">
+<link rel="icon" href="icon-delta-192.png">
 <script src="offline.js" defer></script>
 <script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -233,7 +233,7 @@ input[type=range] { accent-color: var(--accent); width: 140px; }
 @media (max-height: 520px) and (min-width: 600px) { .brand h1 { font-size: 26px; } .sheet { padding-top: 8px; } .panes { padding-top: 8px; } }
 .em{display:inline-block;font:700 10px/1 system-ui;letter-spacing:.06em;background:#c2331f;color:#fff;border-radius:4px;padding:3px 5px;margin-right:6px;vertical-align:2px}
 
-/* ---------- Nova Pro look: one design for every screen. Inter for text, Barlow Condensed for titles, solid dark panels with hairline
+/* ---------- Delta Pro look: one design for every screen. Inter for text, Barlow Condensed for titles, solid dark panels with hairline
    borders, colour only on what is selected and on the main button ---------- */
 :root { --f-body: "Inter", "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif; --pro-panel: linear-gradient(180deg, rgba(20,25,33,0.96), rgba(11,14,19,0.96));
   --pro-raise: linear-gradient(180deg, rgba(255,255,255,0.055), rgba(255,255,255,0.025)); --pro-line: rgba(255,255,255,0.08); --pro-line2: rgba(255,255,255,0.16);
@@ -323,7 +323,7 @@ body { font-family: var(--f-body); letter-spacing: -0.005em; }
 
   <section id="menu">
     <div class="sheet">
-      <div class="brand"><a class="racelink" href="./" title="Back to the home page with every game">&lsaquo; All games</a><h1>Nova <b>Air</b></h1><span id="brandSub">aircraft &middot; airfields &middot; 6-DOF physics</span><a class="racelink" href="gp.html" title="Nova Racing: circuit racing in a second game">Racing &rsaquo;</a><a class="racelink" href="boat.html" title="Nova Boats: powerboat racing">Boats &rsaquo;</a><a class="racelink" href="moto.html" title="Nova Moto: Grand Prix bikes">Moto &rsaquo;</a><a class="racelink" href="kart.html" title="Nova Karts: kart racing">Karts &rsaquo;</a><a class="racelink" href="train.html" title="Nova Trains: drive real trains">Trains &rsaquo;</a><a class="racelink" href="rocket.html" title="Nova Rockets: launch real rockets">Rockets &rsaquo;</a><a class="racelink" href="#" title="Send Fernando a message" onclick="if (window.ErikaAccess &amp;&amp; ErikaAccess.message) ErikaAccess.message(); return false;">Message Fernando</a><div class="wallet" id="wallet" title="Earn credits by completing challenges"></div></div>
+      <div class="brand"><a class="racelink" href="./" title="Back to the home page with every game">&lsaquo; All games</a><h1>Delta <b>Air</b></h1><span id="brandSub">aircraft &middot; airfields &middot; 6-DOF physics</span><a class="racelink" href="gp.html" title="Delta Racing: circuit racing in a second game">Racing &rsaquo;</a><a class="racelink" href="boat.html" title="Delta Boats: powerboat racing">Boats &rsaquo;</a><a class="racelink" href="moto.html" title="Delta Moto: Grand Prix bikes">Moto &rsaquo;</a><a class="racelink" href="kart.html" title="Delta Karts: kart racing">Karts &rsaquo;</a><a class="racelink" href="train.html" title="Delta Trains: drive real trains">Trains &rsaquo;</a><a class="racelink" href="rocket.html" title="Delta Rockets: launch real rockets">Rockets &rsaquo;</a><a class="racelink" href="#" title="Send Fernando a message" onclick="if (window.ErikaAccess &amp;&amp; ErikaAccess.message) ErikaAccess.message(); return false;">Message Fernando</a><div class="wallet" id="wallet" title="Earn credits by completing challenges"></div></div>
       <div class="tabs" role="tablist">
         <button class="tab" role="tab" data-tab="free" aria-selected="true">Free flight</button>
         <button class="tab" role="tab" data-tab="chal" aria-selected="false">Challenges</button>
@@ -2443,9 +2443,9 @@ SIM.AIRLINER_TYPES = [
   add('a346', { id: 'il86', name: 'Ilyushin Il-86', maker: 'Ilyushin', cls: 'Soviet widebody', len: 59.5, dia: 6.08, span: 48.06, S: 320, sweep: 35, oew: 117000, mtow: 208000, fuel: 86000, thr: 128e3, fanR: 0.75, nac: 'lbp', eng: [0.3, 0.56], tips: 'none', tailH: 15.8, gear: { main: 4, body: 1, bodyW: 4 }, cruiseM: 0.8, tsfc: 2.2e-5, vref: 75, blurb: 'The first Soviet widebody: four slim NK-86 engines on a big swept wing, a centre main gear and stairs built into the lower deck.', stats: ['4 x NK-86', 'Vref ~146 kt', 'Cruise M0.80', 'Ceiling FL360'] });
   add('e195', { id: 'e290', name: 'Embraer E190-E2', len: 36.2, span: 33.7, S: 103, oew: 31000, mtow: 56400, fuel: 13500, thr: 102e3, legExtra: 0.6, vref: 62, blurb: 'The shorter E2: a long high-aspect wing and big geared fans on a light body. Climbs hard and lands very slowly.', stats: ['2 x PW1900G', 'Vref ~120 kt', 'Cruise M0.78', 'Ceiling FL410'] });
   add('b707', { id: 'cv990', name: 'Convair 990A Coronado', maker: 'Convair', cls: 'First-generation jetliner', len: 42.5, span: 36.6, S: 209, sweep: 39, oew: 54400, mtow: 115700, fuel: 48000, thr: 71e3, fanR: 0.55, eng: [0.36, 0.64], tailH: 12.0, cruiseM: 0.84, vref: 74, blurb: 'The fastest subsonic airliner of its day: a slim body, a sharply swept wing with anti-shock bodies and four aft-fan CJ805s.', stats: ['4 x CJ805-23', 'Vref ~144 kt', 'Cruise M0.84', 'Ceiling FL410'] });
-  // the Nova Titan: an imaginary giant, far bigger than anything ever built. Twice the A380's length, a 180 m wing and twenty
+  // the Delta Titan: an imaginary giant, far bigger than anything ever built. Twice the A380's length, a 180 m wing and twenty
   // 4-metre fans (ten under each wing). Same flight model as the real airliners, just scaled up
-  L.push({ id: 'titan', name: 'Nova Titan', maker: 'Nova Aerospace', cls: 'Imaginary super-giant', len: 140, dia: 11, hs: 1.25, span: 180, S: 5200, sweep: 33, taper: 0.22, dih: 6, oew: 1400000, mtow: 3200000, fuel: 1300000, thr: 560e3, n: 20, mount: 'wing', fanR: 2.0, nac: 'hbp', eng: [0.130, 0.204, 0.279, 0.353, 0.428, 0.502, 0.576, 0.651, 0.725, 0.800], tail: 'conv', tailH: 40, stab: 0.3, tips: 'shark', deck: 'full', gear: { main: 6, body: 2, bodyW: 6 }, cruiseM: 0.85, vref: 64, tsfc: 1.4e-5, doors: [0.08, 0.2, 0.33, 0.47, 0.61, 0.75, 0.88], blurb: 'The biggest plane imaginable: 140 m long, a 180 m wing, two full decks and twenty of the biggest jet engines ever, ten under each wing. 3,200 tonnes at take-off. Turn early, flare gently.', stats: ['20 x Nova E-200 superfans', 'Vref ~125 kt', 'Cruise M0.85', 'Ceiling FL410'] });
+  L.push({ id: 'titan', name: 'Delta Titan', maker: 'Delta Aerospace', cls: 'Imaginary super-giant', len: 140, dia: 11, hs: 1.25, span: 180, S: 5200, sweep: 33, taper: 0.22, dih: 6, oew: 1400000, mtow: 3200000, fuel: 1300000, thr: 560e3, n: 20, mount: 'wing', fanR: 2.0, nac: 'hbp', eng: [0.130, 0.204, 0.279, 0.353, 0.428, 0.502, 0.576, 0.651, 0.725, 0.800], tail: 'conv', tailH: 40, stab: 0.3, tips: 'shark', deck: 'full', gear: { main: 6, body: 2, bodyW: 6 }, cruiseM: 0.85, vref: 64, tsfc: 1.4e-5, doors: [0.08, 0.2, 0.33, 0.47, 0.61, 0.75, 0.88], blurb: 'The biggest plane imaginable: 140 m long, a 180 m wing, two full decks and twenty of the biggest jet engines ever, ten under each wing. 3,200 tonnes at take-off. Turn early, flare gently.', stats: ['20 x Delta E-200 superfans', 'Vref ~125 kt', 'Cruise M0.85', 'Ceiling FL410'] });
 })();
 
 // ---------- airliner_defs.js : turns SIM.AIRLINER_TYPES into flight-model specs (scaled from the tuned 737-800 / 747 templates) ----------
@@ -6273,7 +6273,7 @@ SIM.Models = (function () {
     { id: 'candy', name: 'Candy Stripes', info: 'Pink and white with a red top', gores: ['#ec407a', '#fff3f6'], crown: '#c62828' },
     { id: 'fire', name: 'Fire', info: 'Flames climbing up a red balloon', fire: true },
     { id: 'night', name: 'Starry Night', info: 'Dark blue with yellow stars', night: true },
-    { id: 'erika', name: 'Nova Air', info: 'Cream with orange and navy, NOVA AIR on the side', erika: true },
+    { id: 'erika', name: 'Delta Air', info: 'Cream with orange and navy, DELTA AIR on the side', erika: true },
     { id: 'checks', name: 'Green & Gold Checks', info: 'A checkerboard balloon', checks: ['#2e7d32', '#f2c230'] },
   ];
   SIM.Liveries.ga.balloon = LIST;
@@ -6305,7 +6305,7 @@ SIM.Models = (function () {
       x.fillStyle = '#e8702a'; x.fillRect(0, H * 0.36, W, H * 0.2);
       x.fillStyle = '#1f2f5c'; x.fillRect(0, H * 0.56, W, H * 0.05); x.fillRect(0, 0, W, H * 0.08); x.fillRect(0, H * 0.88, W, H * 0.12);
       x.fillStyle = '#ffffff'; x.font = 'bold 62px Georgia,serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-      [0.25, 0.75].forEach((u) => { x.save(); x.translate(W * u, H * 0.46); x.scale(1, 1.25); x.fillText('NOVA AIR', 0, 0); x.restore(); });
+      [0.25, 0.75].forEach((u) => { x.save(); x.translate(W * u, H * 0.46); x.scale(1, 1.25); x.fillText('DELTA AIR', 0, 0); x.restore(); });
     } else if (L.checks) {
       const rows = 8;
       for (let i = 0; i < NG; i++) for (let j = 0; j < rows; j++) { x.fillStyle = L.checks[(i + j) % 2]; x.fillRect(i * gw, j * H / rows, gw + 1, H / rows + 1); }
@@ -14354,7 +14354,7 @@ SIM.Game = (function () {
     st.addEventListener('wheel', (e) => { if (!this.ent) return; e.preventDefault(); this.ent.camDist = U.clamp(this.ent.camDist * (1 + Math.sign(e.deltaY) * 0.08), 4, 160); }, { passive: false });
   };
 
-  // the theme song: loops while you fly the Nova Titan (in the air or on the ground, any camera), like the Nova 2000 in Nova Boats.
+  // the theme song: loops while you fly the Delta Titan (in the air or on the ground, any camera), like the Delta 2000 in Delta Boats.
   // The song file sits next to this page; the other names are tried in turn if it is missing (GitHub Pages names are case-sensitive)
   const Song = {
     files: ['erika.mp3', 'Erika..mp3', 'Erika.mp3', "German Soldier's Song - _Erika_ (with English Subtitles) (128).mp3", 'ERIKA.mp3', 'erika.m4a', 'erika.ogg', 'Erika.m4a', 'Erika.ogg'],
@@ -14377,7 +14377,7 @@ SIM.Game = (function () {
     // a slow computer (under 20 frames a second) used to run the whole flight in slow motion, so the stick and throttle felt dead.
     // Controls now follow real time (up to a quarter second a frame) and the physics keeps real time down to 10 frames a second.
     const t = tms / 1000, raw = this.last ? Math.max(0, Math.min(0.25, t - this.last)) : 0.016; let dt = Math.min(0.1, raw); this.last = t; this._dt = dt;
-    Song.update(this.mode === 'play' && !!this.ac && !!this.ac.spec && this.ac.spec.id === 'titan');   // the Nova Titan plays the theme song
+    Song.update(this.mode === 'play' && !!this.ac && !!this.ac.spec && this.ac.spec.id === 'titan');   // the Delta Titan plays the theme song
     const w3 = this.world3d, ent = this.ent;
     if (!ent) return;
     const ac = this.ac;
@@ -15111,7 +15111,7 @@ SIM.Game = (function () {
     window.__aerosim = { sel, game, buildTrips, startFree: () => $('btnFly').click(), start: (id, ac) => { const d = SIM.Challenges.byId[id]; game.startChallenge(d, ac || d.aircraft[0]); } };
   }
   const ready = window.__hot_ready;
-  // the game is picked on the home page (index.html); here: the Nova Air access code (or the admin signed in), then the game starts
+  // the game is picked on the home page (index.html); here: the Delta Air access code (or the admin signed in), then the game starts
   Promise.resolve().then(() => { if (window.__gateStart) window.__gateStart(); return window.__gateReady; }).then(boot);
 })();
 

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Nova Rockets</title>
+<title>Delta Rockets</title>
 <meta name="description" content="Launch real rockets: the V-2, New Shepard, Electron, Soyuz, Falcon 9, Falcon Heavy, Ariane 5, the Space Shuttle, Saturn V, SLS and Starship. Fly to space, to orbit, to the Moon and to Mars, and land the booster.">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-nova-192.png">
+<link rel="icon" href="icon-delta-192.png">
 <script src="offline.js" defer></script>
 <script src="intro.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,7 +14,7 @@
 <style>
 
 /* Layout: full-screen 3D track; a menu card on the left (tabs: Race, Career, Garage) over a slowly circling preview; in the race a HUD
-   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Nova Pro look as the
+   (position and laps top left, timing top right, speed and gear bottom centre, track map bottom right). Same Delta Pro look as the
    other games. */
 :root {
   color-scheme: dark;
@@ -196,7 +196,7 @@ select option { background: #11151c }
 
 <section id="menu">
   <div class="card">
-    <div class="top"><h1>Nova <b>Rockets</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
+    <div class="top"><h1>Delta <b>Rockets</b></h1><span class="lic" id="mLic"></span><span class="wallet" id="mWallet"></span></div>
     <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="missions">Missions</button><button type="button" role="tab" data-tab="chal">Challenges</button><button type="button" role="tab" data-tab="free">Free flight</button><button type="button" role="tab" data-tab="hangar">Hangar</button></div>
     <div class="pane" id="pMissions">
       <div class="pane" id="mList" style="gap:8px"></div>
@@ -230,7 +230,7 @@ select option { background: #11151c }
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js"></script>
-<script>window.ERIKA_GAME = 'rocket';   // Nova Rockets needs a rockets code</script>
+<script>window.ERIKA_GAME = 'rocket';   // Delta Rockets needs a rockets code</script>
 <script src="sound.js"></script>   <!-- the sound settings from the home page -->
 <script src="gate.js"></script>
 <script src="replay.js"></script>
@@ -331,7 +331,7 @@ const ROCKETS = {
     stages: [{ dry: 120000, prop: 600000, Tsl: 6900e3, Tvac: 7400e3, IspSl: 330, IspVac: 355, minThr: .4, relight: 3 }],
     look: [{ st: 0, kind: 'core', len: 40, dia: 9, col: '#c4c9ce', steel: true }, { st: 1, kind: 'starship', len: 14, dia: 9, col: '#c4c9ce' }], price: 0, rank: 0,
     blurb: 'Starship on Mars, its tanks filled with fuel made from Martian air and ice, ready to take its crew home' },
-  erika: { name: 'Nova Rocket', maker: 'Nova', cls: 'Nova', dia: 4, Cd: .3, rate: 8, payload: 20000, music: true, fun: true,
+  erika: { name: 'Delta Rocket', maker: 'Delta', cls: 'Delta', dia: 4, Cd: .3, rate: 8, payload: 20000, music: true, fun: true,
     stages: [{ dry: 50000, prop: 2000000, Tsl: 120000e3, Tvac: 125000e3, IspSl: 600, IspVac: 700, minThr: .1, relight: 99 }, { dry: 10000, prop: 300000, Tsl: 6000e3, Tvac: 8000e3, IspSl: 700, IspVac: 900, minThr: .1, relight: 99 }],
     look: [{ st: 0, kind: 'core', len: 40, dia: 4, col: '#d4af37', band: '#10161c', fins: 4 }, { st: 1, kind: 'core', len: 12, dia: 4, col: '#d4af37' }, { st: 2, kind: 'cone', len: 8, dia: 4, col: '#10161c' }], price: 0, rank: 0,
     blurb: 'The gold rocket: impossible engines, it plays the theme song, and it goes anywhere. Its flights pay no prizes' },
@@ -1384,7 +1384,7 @@ const Cr = {
 const CHALLENGES = [
   { id: 'hopdash', name: 'Hop and back', base: 'hop', rocket: 'grasshopper', m: { alt: 250, zone: 20, landV: 4 }, medals: [50, 63, 80], goal: 'Up to 250 m and back down on the pad, as fast as you can (still under 4 m/s at touchdown).' },
   { id: 'spacerace', name: 'Race to space', base: 'v2', rocket: 'v2', medals: [127, 145, 175], goal: 'Get the V-2 past 100 km as fast as you can. Straight up is quickest!' },
-  { id: 'erikaorbit', name: 'Nova rocket to orbit', base: 'electron', rocket: 'erika', rank: 0, m: { peri: 150e3, apo: 400e3 }, medals: [390, 485, 620], goal: 'Get the Nova rocket into orbit (low point above 150 km) in the shortest time.' },
+  { id: 'erikaorbit', name: 'Delta rocket to orbit', base: 'electron', rocket: 'erika', rank: 0, m: { peri: 150e3, apo: 400e3 }, medals: [390, 485, 620], goal: 'Get the Delta rocket into orbit (low point above 150 km) in the shortest time.' },
   { id: 'quickorbit', name: 'Quickest orbit', base: 'electron', rocket: 'electron', medals: [415, 520, 660], goal: 'Rocket Lab Electron to orbit, low point above 150 km, against the clock.' },
   { id: 'boosterrace', name: 'Booster speed landing', base: 'f9land', rocket: 'f9booster', medals: [135, 170, 215], goal: 'From 60 km up, land the Falcon 9 booster on the drone ship as fast as you can, under 6 m/s at touchdown. Light the landing burn late!' },
   { id: 'moondash', name: 'Moon dash', base: 'apollo', rocket: 'saturnv', medals: [930, 1160, 1480], goal: 'Saturn V: orbit, then out to the Moon\'s distance. How fast can you send Apollo on its way?' },
@@ -1987,7 +1987,7 @@ const Game = {
     if (r.b) rows.push(['Booster', r.b.result ? (r.b.result.ok ? (r.b.caught ? 'Caught by the tower, ' : 'Landed, ') + fmtN(r.b.result.off) + ' m from the middle' : r.b.result.why) : 'Still flying']);
     rows.push(['Fuel left', Math.round(fuelLeft / Math.max(1, fuelAll) * 100) + '%'], ['Assist', ASSIST_NAME[assist]]);
     $('rT').innerHTML = rows.map((q) => '<span>' + q[0] + '</span><b>' + q[1] + '</b>').join('');
-    $('rE').innerHTML = ok && !r.free ? (pay ? '+' + fmtN(pay + bonus) + ' credits' + (first ? ' (first time bonus)' : '') + (bonus ? '<small>' + fmtN(bonus) + ' of them for landing the booster</small>' : '') : ROCKETS[M.rocket].fun ? 'The Nova rocket flies for fun: no prize' : '') + '<small>' + (stars < 3 ? (assist === 'auto' ? 'Fly it without the autopilot for more stars.' : assist === 'steer' ? 'Fly it on Manual for the third star.' : M.type === 'space' ? 'Third star: keep it within 10° of straight up.' : (M.type === 'orbit' || M.type === 'gto' || M.type === 'tli' || M.type === 'tmi') ? 'Third star: get there with 5% of the fuel left.' : 'Third star: touch down under 2.5 m/s, right on the target.') : 'A perfect flight.') + '</small>' : r.free ? '' : '<small>' + (res.fail || '') + '</small>';
+    $('rE').innerHTML = ok && !r.free ? (pay ? '+' + fmtN(pay + bonus) + ' credits' + (first ? ' (first time bonus)' : '') + (bonus ? '<small>' + fmtN(bonus) + ' of them for landing the booster</small>' : '') : ROCKETS[M.rocket].fun ? 'The Delta rocket flies for fun: no prize' : '') + '<small>' + (stars < 3 ? (assist === 'auto' ? 'Fly it without the autopilot for more stars.' : assist === 'steer' ? 'Fly it on Manual for the third star.' : M.type === 'space' ? 'Third star: keep it within 10° of straight up.' : (M.type === 'orbit' || M.type === 'gto' || M.type === 'tli' || M.type === 'tmi') ? 'Third star: get there with 5% of the fuel left.' : 'Third star: touch down under 2.5 m/s, right on the target.') : 'A perfect flight.') + '</small>' : r.free ? '' : '<small>' + (res.fail || '') + '</small>';
     const next = ok && !r.free ? MISSIONS[MISSIONS.indexOf(M) + 1] : null, rk = Cr.rank();
     $('rB').innerHTML = (next && rk.i >= next.rank ? '<button class="btn" type="button" id="rNext">Next mission</button>' : '') + '<button class="btn' + (next && rk.i >= next.rank ? ' ghost' : '') + '" type="button" id="rAgain">' + (ok ? 'Fly again' : 'Try again') + '</button><button class="btn ghost" type="button" id="rMenu">Menu</button>' + (this.rp && this.rp.can() ? '<button class="btn ghost" type="button" id="rRp">▶ Watch replay</button>' : '');
     if ($('rRp')) $('rRp').onclick = () => this.watch();

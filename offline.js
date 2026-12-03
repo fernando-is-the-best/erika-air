@@ -1,5 +1,5 @@
-// Nova Proxy: turns on the saved copy of the website (sw.js) and, on the home page, shows the
-// "Nova Proxy" box: how many games are saved on this device and an "Install Nova" button.
+// Delta Proxy: turns on the saved copy of the website (sw.js) and, on the home page, shows the
+// "Delta Proxy" box: how many games are saved on this device and an "Install Delta" button.
 (function () {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => { /* not allowed here */ }); });

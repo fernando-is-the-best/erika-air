@@ -1,4 +1,4 @@
-/* Nova sound settings, shared by the home page and every game.
+/* Delta sound settings, shared by the home page and every game.
    The home page saves them in this browser (localStorage 'erika.sound'):
      on:    false makes every game quiet
      fx:    0-100, game sounds (engines, beeps, radio and voice)
