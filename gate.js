@@ -114,19 +114,19 @@
     return [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
   }
 
-  const cfg = window.ERIKA_FIREBASE || {};
-  if (!window.firebase && canOffline()) { openOffline(); return; }
-  if (!window.firebase || !cfg.apiKey || /PASTE_/.test(cfg.apiKey + cfg.projectId)) {
+  // the access server on Cloudflare (cloud.js): checks codes, keeps the admin's grants, takes messages
+  const cloud = window.DeltaCloud;
+  if (!cloud && canOffline()) { openOffline(); return; }
+  if (!cloud || !cloud.ready) {
     busy(true); say('The access system is not set up yet. Ask Fernando to finish the setup.', 'bad');
     return;
   }
 
-  firebase.initializeApp(cfg);
-  const auth = firebase.auth(), db = firebase.firestore();
-  let uid = null, unwatch = null;
+  const P = cloud.player;
+  let unwatch = null;
 
   // ---- messages to Fernando: anyone can ask for a code or send a note. They land on Fernando's desk (admin.html).
-  // Only the name, an optional way to reply, the text, the game and this browser's anonymous id are stored.
+  // Only the name, an optional way to reply, the text, the game and a fingerprint of this browser's player key are stored.
   const MSG_CSS = `
     #erikaMsg{position:fixed;inset:0;z-index:1001;display:grid;place-items:center;padding:16px;background:rgba(4,8,12,.78);overflow:auto}
     #erikaMsg form{width:min(420px,100%);box-sizing:border-box;background:var(--panel-solid,#0d1620);border-radius:14px;padding:24px;display:grid;gap:12px;color:var(--text,#e8f0f6);
@@ -185,19 +185,13 @@
       if (Date.now() - lastAt < 60000) { say2('You just sent one. Wait a minute before sending another.', 'bad'); return; }
       send.disabled = true; say2('Sending…');
       try {
-        const u = auth.currentUser || (await auth.signInAnonymously()).user;
-        const msg = { kind: k, game: GAME, name, contact, text, by: u.uid, at: firebase.firestore.FieldValue.serverTimestamp(), seen: false };
-        try { await db.collection('messages').add(msg); }
-        catch (err0) {   // rules published before this game existed only know air, race and boat: send it as a Racing message, labelled
-          if (!(err0 && err0.code === 'permission-denied') || ['air', 'race', 'boat'].includes(GAME)) throw err0;
-          await db.collection('messages').add(Object.assign(msg, { game: 'race', text: ('[' + NAME + '] ' + text).slice(0, 1000), at: firebase.firestore.FieldValue.serverTimestamp() }));
-        }
+        await P.message({ kind: k, game: GAME, name, contact, text });
         try { localStorage.setItem('erika.msg.at', String(Date.now())); localStorage.setItem('erika.msg.me', JSON.stringify({ name, contact })); } catch (err) { /* storage unavailable */ }
         say2(k === 'code' ? 'Sent. Fernando will see your code request.' : 'Sent. Fernando will see your message.', 'ok');
         q('text').value = ''; setTimeout(close, 2600);
       } catch (err) {
         console.error('Delta message failed', err);
-        say2(err && err.code === 'permission-denied' ? 'Messages are not switched on yet. Try again later.' : 'Could not send. Check your connection and try again.', 'bad');
+        say2(err && err.code === 'resource-exhausted' ? 'Lots of messages were just sent from here. Try again in a few minutes.' : 'Could not send. Check your connection and try again.', 'bad');
         send.disabled = false;
       }
     });
@@ -207,12 +201,12 @@
   if ($('gateAsk')) $('gateAsk').addEventListener('click', (e) => { e.preventDefault(); openMessage('code'); });
 
   // every flight started with a code adds one to that aircraft's count on the code (shown on the admin desk on request)
-  let codeHash = null, statusField = 'status';
+  let codeHash = null;
   window.ErikaAccess = {
     flew(name) {
       if (!codeHash || !name) return;
       const key = String(name).replace(/[.~*/\[\]`]/g, ' ').slice(0, 60);
-      db.collection('codes').doc(codeHash).update(new firebase.firestore.FieldPath('fleet', key), firebase.firestore.FieldValue.increment(1)).catch(() => {});
+      P.flew(codeHash, key).catch(() => {});
     },
     // the game hands over its wallet (credits and what it owns) so the admin's grants can be applied to it
     attach(a) { adapter = a; syncControl(); },
@@ -275,8 +269,7 @@
       // older grants don't show up as "waiting" again once there are many
       const live = ctl.grants || {}, st = { credits: Math.round(adapter.credits() || 0), owned: adapter.ownedIds().slice(0, 250), applied: getApplied().filter((g) => live[g]).slice(-300) }, key = JSON.stringify(st);
       if (key === lastRep) return; lastRep = key;
-      st.at = firebase.firestore.FieldValue.serverTimestamp();
-      db.collection('codes').doc(codeHash).update({ [statusField]: st }).catch(() => { lastRep = ''; });
+      P.status(codeHash, GAME, st).catch(() => { lastRep = ''; });
     }, lastRep ? 15000 : 2000);
   }
   setInterval(() => syncControl(), 5000);   // picks up a save being opened, credits earned, and so on
@@ -287,81 +280,67 @@
     gate.remove();
     release();
     // log this flight for the admin desk (last flew + flight count)
-    db.collection('codes').doc(hash).update({ lastSeen: firebase.firestore.FieldValue.serverTimestamp(), plays: firebase.firestore.FieldValue.increment(1) }).catch(() => {});
-    // if the admin turns the code off or hands it to someone else, lock the game again
-    unwatch = db.collection('codes').doc(hash).onSnapshot((d) => {
-      const c = d.exists ? d.data() : null;
-      if (!c || c.revoked || c.claimedBy !== uid || !gamesOf(c).includes(GAME)) { store.set(null); offForget(hash); location.reload(); return; }
-      if (!c.once) offRemember(gamesOf(c), hash);
-      const b = c[field(c, 'blocked')];
-      statusField = field(c, 'status');
-      ctl = { grants: c[field(c, 'grants')] || {}, blocked: Array.isArray(b) ? b : [] };
+    P.played(hash).catch(() => {});
+    // if the admin turns the code off or hands it to someone else, lock the game again. Checked every 20 seconds;
+    // no internet just waits for the next check
+    const look = async () => {
+      let r;
+      try { r = await P.control(hash, GAME); } catch (e) { return; }
+      if (!r.ok) { store.set(null); offForget(hash); location.reload(); return; }
+      if (!r.once) offRemember(r.games, hash);
+      ctl = { grants: r.grants || {}, blocked: Array.isArray(r.blocked) ? r.blocked : [] };
       syncControl();
-    }, () => {});
+    };
+    look();
+    const t = setInterval(look, 20000);
+    unwatch = () => clearInterval(t);
   }
 
   // a 10-digit one-time code may be typed with spaces or dashes ("12345 67890")
   const normal = (code) => (/^[\d\s-]+$/.test(code) ? code.replace(/\D/g, '') : code);
+  // what the server's answer means, in words. Someone trying a code that belongs to another player is reported to
+  // Fernando's desk by the server itself.
+  const WHY = {
+    invalid: 'That code is not valid. Check it and try again.',
+    off: 'This code has been turned off by Fernando.',
+    'once-used': 'This one-time code has already been used.',
+    taken: 'This code is already being used by someone else.',
+    'slow-down': 'Too many tries from here. Wait a few minutes and try again.',
+  };
   async function check(code, quiet) {
     const hash = await sha256(normal(code));
-    const ref = db.collection('codes').doc(hash);
-    let snap = await ref.get();
-    if (!snap.exists) return { ok: false, why: 'That code is not valid. Check it and try again.' };
-    let c = snap.data();
-    if (!gamesOf(c).includes(GAME)) return { ok: false, why: 'That code is not for ' + NAME + '. It only works in ' + namesOf(c) + '.' };
-    if (c.revoked) return { ok: false, why: 'This code has been turned off by Fernando.' };
-    if (c.once && c.claimedBy) { if (c.claimedBy !== uid) reportShared(hash); return { ok: false, why: 'This one-time code has already been used.' }; }
-    if (c.claimedBy === uid) return { ok: true, hash };
-    if (c.claimedBy) { reportShared(hash); return { ok: false, why: 'This code is already being used by someone else.' }; }
-    if (quiet) return { ok: false, why: '' };
-    try {
-      await ref.update({ claimedBy: uid, claimedAt: firebase.firestore.FieldValue.serverTimestamp() });
-      return { ok: true, hash, once: !!c.once };
-    } catch (e) {
-      if (e && e.code !== 'permission-denied') throw e;
-      snap = await ref.get(); c = snap.exists ? snap.data() : {};
-      if (c.claimedBy && c.claimedBy !== uid) reportShared(hash);
-      return { ok: false, why: c.claimedBy && c.claimedBy !== uid ? 'This code is already being used by someone else.' : 'Could not use this code. Try again in a moment.' };
-    }
-  }
-
-  // someone tried a code that belongs to another player: leave an alert for the admin desk (at most once per code every
-  // 10 minutes from this browser). Only the code's id, this browser's anonymous id and the time are stored.
-  function reportShared(hash) {
-    const k = 'erika.alerted.' + hash.slice(0, 16);
-    try { const t = +sessionStorage.getItem(k) || 0; if (Date.now() - t < 600000) return; sessionStorage.setItem(k, String(Date.now())); } catch (e) { /* storage unavailable */ }
-    db.collection('alerts').add({ code: hash, by: uid, at: firebase.firestore.FieldValue.serverTimestamp(), seen: false }).catch(() => {});
+    const r = await P.check(hash, GAME, quiet);
+    if (r.ok) return { ok: true, hash, once: !!r.once };
+    if (r.why === 'wrong-game') return { ok: false, why: 'That code is not for ' + NAME + '. It only works in ' + namesOf({ games: r.games }) + '.' };
+    return { ok: false, why: r.why in WHY ? WHY[r.why] : r.why ? 'Could not use this code. Try again in a moment.' : '' };
   }
 
   async function checkSaved(hash, quiet) {
-    const snap = await db.collection('codes').doc(hash).get();
-    const c = snap.exists ? snap.data() : null;
-    if (c && !c.revoked && !c.once && gamesOf(c).includes(GAME) && c.claimedBy === uid) return true;
+    const r = await P.saved(hash, GAME);
+    if (r.ok) return true;
     if (quiet) return false;
     settled = true; store.set(null); offForget(hash);
-    say(!c ? 'Your code no longer exists. Enter a new one.' : c.revoked ? 'Your code has been turned off by Fernando.' : 'Your code is now assigned to someone else.', 'bad');
+    say(r.why === 'gone' ? 'Your code no longer exists. Enter a new one.' : r.why === 'off' ? 'Your code has been turned off by Fernando.' : 'Your code is now assigned to someone else.', 'bad');
     return false;
   }
 
-  // turn Firebase errors into something the player (or admin) can act on, with the code for troubleshooting
+  // turn access-server errors into something the player (or admin) can act on, with the code for troubleshooting
   function explain(e, fallback) {
     const c = (e && e.code) || '';
-    if (c === 'auth/admin-restricted-operation' || c === 'auth/operation-not-allowed') return 'Player sign-in is turned off. Fernando needs to enable Anonymous sign-in in Firebase. (' + c + ')';
-    if (c === 'auth/unauthorized-domain') return 'This website is not on the Firebase authorized-domains list. (' + c + ')';
-    if (c === 'auth/network-request-failed' || c === 'unavailable') return 'Could not reach the access server. Check your internet connection and reload. (' + c + ')';
-    if (c === 'permission-denied') return 'The access server refused the request. Fernando should check the Firestore rules are published. (' + c + ')';
-    if (c === 'failed-precondition' || c === 'not-found') return 'The code database is not set up. Fernando needs to create the Firestore database. (' + c + ')';
+    if (c === 'unavailable') return 'Could not reach the access server. Check your internet connection and reload. (' + c + ')';
+    if (c === 'not-configured') return 'The access server address is missing. Fernando needs to fill in cloud-config.js. (' + c + ')';
+    if (c === 'permission-denied') return 'The access server refused this website. Fernando should check ALLOWED_ORIGINS on the server. (' + c + ')';
+    if (c === 'resource-exhausted') return 'Too many tries from here. Wait a few minutes and try again. (' + c + ')';
     return fallback + (c ? ' (' + c + ')' : '');
   }
 
-  // the admin, signed in on admin.html in this browser, can always fly: the database itself decides,
-  // because only the admin's account is allowed to list the codes
-  // a refusal from the rules means "not the admin"; a network hiccup is retried so the admin is not signed out by mistake
-  async function isAdmin(user) {
-    if (!user || user.isAnonymous) return false;
+  // the admin, signed in on admin.html in this browser, can always play: the server checks the admin pass.
+  // A network hiccup is retried so the admin is not signed out by mistake
+  async function isAdmin() {
+    if (!cloud.admin.signedIn()) return false;
     for (let i = 0; i < 3; i++) {
-      try { await db.collection('codes').limit(1).get({ source: 'server' }); return true; }
-      catch (e) { if (e && e.code === 'permission-denied') return false; await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
+      try { return !!(await cloud.admin.me()); }
+      catch (e) { await new Promise((r) => setTimeout(r, 800 * (i + 1))); }
     }
     return false;
   }
@@ -396,10 +375,14 @@
     alertSeen = n;
   }
   function watchAlerts(on) {
-    if (!on) { if (alertOff) { alertOff(); alertOff = null; } if (msgOff) { msgOff(); msgOff = null; } alertSeen = null; nAlerts = nMsgs = 0; return; }
+    if (!on) { if (alertOff) { alertOff(); alertOff = null; } alertSeen = null; nAlerts = nMsgs = 0; return; }
     if (alertOff) return;
-    alertOff = db.collection('alerts').where('seen', '==', false).onSnapshot((qs) => { nAlerts = qs.size; paintBadge('alert'); }, () => {});
-    msgOff = db.collection('messages').where('seen', '==', false).onSnapshot((qs) => { nMsgs = qs.size; paintBadge('msg'); }, () => {});
+    const look = () => cloud.admin.unseen().then((u) => {
+      const was = nAlerts + nMsgs, kind = u.msgs > nMsgs ? 'msg' : 'alert';
+      nAlerts = u.alerts; nMsgs = u.msgs; if (nAlerts + nMsgs !== was || alertSeen == null) paintBadge(kind);
+    }, () => {});
+    look(); const t = setInterval(look, 30000);
+    alertOff = () => clearInterval(t);
   }
   // keep the button in step with the sign-in: it appears whenever the admin account is signed in on this
   // browser (also if that happens in another tab while the game is open) and goes away on sign-out
@@ -409,25 +392,22 @@
   if (adminDevice()) adminButton();
   window.addEventListener('storage', (e) => { if (e.key === 'erika.admin.device') { if (adminDevice()) adminButton(); else dropButton(); } });
   let adminSeq = 0;
-  auth.onAuthStateChanged(async (usr) => {
-    const n = ++adminSeq, ok = await isAdmin(usr);
-    if (n !== adminSeq) return;
+  async function adminCheck() {
+    const n = ++adminSeq, ok = await isAdmin();
+    if (n !== adminSeq) return ok;
     if (ok || adminDevice()) adminButton(); else dropButton();
     watchAlerts(ok);
-  });
-
-  const firstUser = new Promise((r) => { const off = auth.onAuthStateChanged((u) => { off(); r(u); }); });
+    return ok;
+  }
+  // signing in or out on the admin page in another tab
+  window.addEventListener('storage', (e) => { if (e.key === 'delta.admin.token') adminCheck(); });
 
   busy(true); say('Checking access…');
-  firstUser.then(async (u) => {
-    if (await isAdmin(u)) { selfMode = true; settled = true; gate.remove(); release(); adminButton(); syncControl(); return null; }
-    return u || (await auth.signInAnonymously()).user;
-  }).then(async (user) => {
-    if (!user) return;
-    uid = user.uid;
+  adminCheck().then(async (admin) => {
+    if (admin) { selfMode = true; settled = true; gate.remove(); release(); adminButton(); syncControl(); return; }
     const saved = store.get();
     // no internet: the catch below opens the game offline instead of asking for the code again
-    const netDown = (e) => e && (e.code === 'unavailable' || e.code === 'auth/network-request-failed' || /offline/i.test(e.message || ''));
+    const netDown = (e) => e && (e.code === 'unavailable' || /offline/i.test(e.message || ''));
     if (saved && await checkSaved(saved).catch((e) => { if (netDown(e) && canOffline()) throw e; return false; })) { unlock(saved); return; }
     // no code saved for this game yet: a code already entered in another game may cover this one too
     if (!saved) {
@@ -451,16 +431,6 @@
     const done = (r) => { if (r.ok) { say(r.once ? 'Access granted for this visit.' : 'Access granted.', 'ok'); unlock(r.hash, r.once); } else { say(r.why, 'bad'); busy(false); $('gateCode').select(); } };
     try { done(await check(code)); }
     catch (err) {
-      // a refusal here means this browser's player sign-in is no longer valid (for example the anonymous account was
-      // removed in Firebase): start a fresh player session and try the code once more
-      if (err && (err.code === 'permission-denied' || err.code === 'unauthenticated')) {
-        try {
-          say('Refreshing your player session…');
-          await auth.signOut().catch(() => {});
-          uid = (await auth.signInAnonymously()).user.uid; store.set(null);
-          done(await check(code)); return;
-        } catch (err2) { err = err2; }
-      }
       console.error('Delta access check failed', err);
       say(explain(err, 'Could not reach the access server. Check your connection and try again.'), 'bad'); busy(false);
     }

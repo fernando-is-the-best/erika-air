@@ -175,8 +175,8 @@ button.main { font-weight: 700 }
 
   <section class="card" id="stepSign" hidden>
     <h2>Sign in</h2>
-    <p>Sign in with the Google account set as admin in your Firebase rules. While you stay signed in, this browser can play the game without a code.</p>
-    <div class="row"><button class="main" id="btnGoogle" type="button">Sign in with Google</button><button id="btnOut2" type="button" hidden>Sign out</button></div>
+    <p>Sign in with your admin Google account. While you stay signed in, this browser can play the games without a code.</p>
+    <div class="row"><div id="gBtn"></div><button id="btnOut2" type="button" hidden>Sign out</button></div>
     <div class="msg" id="signMsg" role="status" aria-live="polite"></div>
   </section>
 
@@ -249,6 +249,13 @@ button.main { font-weight: 700 }
       <div class="list" id="list"><p>Loading codes…</p></div>
       <div class="msg" id="listMsg" role="status" aria-live="polite"></div>
     </section>
+
+    <section class="card" id="moveCard">
+      <h2>Copy codes from Firebase</h2>
+      <p>Brings the old codes, messages and alerts over from Firebase to the new Cloudflare server. Do it once. Doing it again is safe: codes that are already here are left alone. Players keep their codes.</p>
+      <div class="row"><button class="main" id="btnImport" type="button">Copy from Firebase</button></div>
+      <div class="msg" id="importMsg" role="status" aria-live="polite"></div>
+    </section>
   </section>
 </main>
 <dialog class="mg" id="mg" aria-labelledby="mgTitle"><div class="in">
@@ -263,6 +270,10 @@ button.main { font-weight: 700 }
   <div class="msg" id="mgMsg" role="status" aria-live="polite"></div>
 </div></dialog>
 
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="cloud-config.js"></script>
+<script src="cloud.js"></script>
+<!-- only for "Copy codes from Firebase" (the move to Cloudflare); can go once that is done -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -333,47 +344,77 @@ button.main { font-weight: 700 }
     } else say('codeMsg', 'That admin code is not right.', 'bad');
   });
 
-  const cfg = window.ERIKA_FIREBASE || {};
-  const configured = window.firebase && cfg.apiKey && !/PASTE_/.test(cfg.apiKey + cfg.projectId);
-  let auth = null, db = null, isAdmin = false, unsub = null, me = null;
+  // the access server on Cloudflare (cloud.js). The desk checks it again every few seconds instead of live updates.
+  const cloud = window.DeltaCloud, A = cloud && cloud.admin;
+  const configured = !!(cloud && cloud.ready && cloud.googleClientId);
+  let isAdmin = false, unsub = null, me = null;
   let alerts = [], unAlerts = null, alertsLoaded = false;
   let msgs = [], unMsgs = null, msgsLoaded = false;
-  if (configured) { firebase.initializeApp(cfg); auth = firebase.auth(); db = firebase.firestore(); }
-
-  async function checkAdmin(user) {
-    if (!user || user.isAnonymous) return false;
-    try { await db.collection('codes').limit(1).get(); return true; } catch (e) { return false; }
+  // times come from the server as milliseconds; the desk reads them with .toDate()
+  const T = (v) => (typeof v === 'number' ? { toDate: () => new Date(v) } : v);
+  function withTimes(c) {
+    ['createdAt', 'claimedAt', 'lastSeen', 'at'].forEach((k) => { c[k] = T(c[k]); });
+    Object.keys(c).forEach((k) => { if (/^status/.test(k) && c[k] && typeof c[k] === 'object') c[k].at = T(c[k].at); });
+    return c;
   }
+  // ask again now, and then every few seconds, until stop() is called
+  function poll(fn, ms, onErr) {
+    let on = true, t = null;
+    const run = async () => { clearTimeout(t); if (!on) return; try { await fn(); } catch (e) { if (onErr) onErr(e); } if (on) t = setTimeout(run, ms); };
+    run();
+    const stop = () => { on = false; clearTimeout(t); };
+    stop.now = run;
+    return stop;
+  }
+  const refresh = () => { if (unsub) unsub.now(); };
+  // a code on the desk: change or delete it on the server, then show the new state
+  const codeRef = (id) => ({ id, update: (set) => A.update([{ id, set }]).then(refresh), delete: () => A.remove([id]).then(refresh) });
+  const itemRef = (what, id) => ({ id, delete: () => A.drop(what, [id]).then(() => (what === 'messages' ? unMsgs : unAlerts).now()) });
+
   function route() {
     show('stepCode', !codeOk);
     show('stepSign', codeOk && !isAdmin);
     show('desk', codeOk && isAdmin);
-    if (codeOk && !configured) say('signMsg', 'Firebase is not set up yet: fill in firebase-config.js first.', 'bad');
+    if (codeOk && !configured) say('signMsg', 'The Cloudflare server is not set up yet: fill in cloud-config.js first.', 'bad');
+    if (codeOk && !isAdmin) googleButton();
     if (codeOk && isAdmin) { paintPilot(); if (!unsub) watch(); if (!unAlerts) watchAlerts(); if (!unMsgs) watchMsgs(); markDevice(true); }
   }
   // remember that the admin uses this browser, so the game shows its Admin button here even while
   // flying with a player code (the button is only a link; the desk itself still needs the Google sign-in)
   function markDevice(on) { try { if (on) localStorage.setItem('erika.admin.device', '1'); else localStorage.removeItem('erika.admin.device'); } catch (e) { /* storage unavailable */ } }
-  if (configured) auth.onAuthStateChanged(async (u) => {
-    me = u; isAdmin = await checkAdmin(u);
-    const wrong = u && !u.isAnonymous && !isAdmin;
-    if (wrong) say('signMsg', 'This Google account (' + (u.email || 'unknown') + ') is not the admin. Sign out and use the admin account.', 'bad');
-    show('btnOut2', !!wrong);
-    if (!isAdmin && unsub) { unsub(); unsub = null; }
-    if (!isAdmin && unAlerts) { unAlerts(); unAlerts = null; alerts = []; paintAlerts(); }
-    if (!isAdmin && unMsgs) { unMsgs(); unMsgs = null; msgs = []; paintMsgs(); }
+  function signedOut() {
+    isAdmin = false; me = null;
+    if (unsub) { unsub(); unsub = null; }
+    if (unAlerts) { unAlerts(); unAlerts = null; alerts = []; paintAlerts(); }
+    if (unMsgs) { unMsgs(); unMsgs = null; msgs = []; paintMsgs(); }
     route();
-  });
+  }
+  function signedIn(who) {
+    me = { displayName: who.name, email: who.email, photoURL: who.picture, metadata: { lastSignInTime: who.at || null } };
+    isAdmin = true; say('signMsg', ''); show('btnOut2', false); route();
+  }
+  // the Google sign-in button (Google Identity Services). Google hands back a sign-in token, the server checks it
+  let gReady = false;
+  function googleButton() {
+    if (!configured || gReady) return;
+    if (!window.google || !google.accounts || !google.accounts.id) { setTimeout(googleButton, 300); return; }
+    gReady = true;
+    google.accounts.id.initialize({ client_id: cloud.googleClientId, auto_select: true, callback: async (resp) => {
+      say('signMsg', 'Checking…');
+      try {
+        const r = await A.login(resp.credential);
+        if (r.ok) signedIn(Object.assign({ at: Date.now() }, r.me));
+        else { say('signMsg', 'This Google account (' + (r.email || 'unknown') + ') is not the admin. Use the admin account.', 'bad'); show('btnOut2', true); }
+      } catch (e) { say('signMsg', 'Sign-in did not finish. Try again. (' + (e.code || e.message) + ')', 'bad'); }
+    } });
+    google.accounts.id.renderButton($('gBtn'), { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
+  }
+  if (configured) A.me().then((who) => { if (who) signedIn(who); else route(); }, () => { say('signMsg', 'Could not reach the Cloudflare server. Check your connection and reload.', 'bad'); route(); });
   route();
 
-  $('btnGoogle').addEventListener('click', async () => {
-    if (!configured) return;
-    say('signMsg', 'Opening Google sign-in…');
-    try { await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); say('signMsg', ''); }
-    catch (e) { say('signMsg', e.code === 'auth/popup-blocked' ? 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.' : 'Sign-in did not finish. Try again.', 'bad'); }
-  });
-  $('btnOut').addEventListener('click', () => { markDevice(false); auth.signOut(); });
-  $('btnOut2').addEventListener('click', () => { markDevice(false); auth.signOut(); });
+  const signOut = () => { markDevice(false); A.signOut(); try { google.accounts.id.disableAutoSelect(); } catch (e) { /* not loaded */ } signedOut(); };
+  $('btnOut').addEventListener('click', signOut);
+  $('btnOut2').addEventListener('click', signOut);
 
   // ---- pilot card: who is signed in
   function paintPilot() {
@@ -399,13 +440,12 @@ button.main { font-weight: 700 }
     const n = +$('qty').value || 1, base = $('who').value.trim().slice(0, 60), games = pickedIn($('games')), game = games[0], once = $('kind').value === 'once';
     if (!games.length) { say('makeMsg', 'Pick at least one game for the code.', 'bad'); b.disabled = false; return; }
     try {
-      const batch = db.batch(), made = [];
+      const made = [];
       for (let i = 0; i < n; i++) {
-        const code = once ? makeOnce() : makeCode(), id = await sha256(code), label = base && n > 1 ? base + ' ' + (i + 1) : base;
-        batch.set(db.collection('codes').doc(id), { code, label, game, games, once, createdAt: firebase.firestore.FieldValue.serverTimestamp(), claimedBy: null, claimedAt: null, revoked: false, plays: 0, lastSeen: null });
+        const code = once ? makeOnce() : makeCode(), label = base && n > 1 ? base + ' ' + (i + 1) : base;
         made.push({ code, label, game, games, once });
       }
-      await batch.commit();
+      await A.make(made); refresh();
       fresh = made; paintFresh(); $('who').value = '';
       say('makeMsg', n === 1 ? 'Code saved.' : n + ' codes saved.', 'ok');
     } catch (e) { say('makeMsg', 'Could not save the codes. Check your connection and that you are signed in as admin.', 'bad'); }
@@ -443,10 +483,13 @@ button.main { font-weight: 700 }
   const stateOf = (c) => (c.revoked ? 'off' : c.claimedBy ? 'used' : 'free');
 
   function watch() {
-    unsub = db.collection('codes').orderBy('createdAt', 'desc').onSnapshot((qs) => {
-      docs = []; qs.forEach((d) => docs.push({ ref: d.ref, c: d.data() }));
+    let seen = '';
+    unsub = poll(async () => {
+      const list = await A.codes(), key = JSON.stringify(list);
+      if (key === seen) return; seen = key;   // nothing changed: leave the desk as it is (keeps an open edit box)
+      docs = list.map(({ id, ...c }) => ({ ref: codeRef(id), c: withTimes(c) }));
       paintStats(); paintList(); if (alerts.length) paintAlerts(); if (mgTarget) paintManage();
-    }, () => { $('list').innerHTML = '<p>Could not load codes. Check that you are signed in as admin.</p>'; });
+    }, 15000, (e) => { if (e.code === 'unauthenticated' || e.code === 'permission-denied') signOut(); else if (!docs.length) $('list').innerHTML = '<p>Could not load codes. Check your connection.</p>'; });
   }
   function paintStats() {
     let free = 0, used = 0, off = 0, live = 0; const day = Date.now() - 86400000;
@@ -578,7 +621,6 @@ button.main { font-weight: 700 }
     ['Orbital', [['electron', 'Rocket Lab Electron', 2500], ['soyuz', 'Soyuz-2.1b', 4000], ['falcon9', 'SpaceX Falcon 9', 6000], ['ariane5', 'Ariane 5 ECA', 9000], ['shuttle', 'Space Shuttle', 14000], ['falconheavy', 'SpaceX Falcon Heavy', 16000]]],
     ['Moon and super heavy', [['saturnv', 'Saturn V', 22000], ['sls', 'SLS Block 1', 26000], ['starship', 'SpaceX Starship', 34000]]], ['Delta', [['erika', 'Delta Rocket', 0]]]];
   let mgTarget = null;   // { game, id } for one code, or { game, all: true }
-  const FV = () => firebase.firestore.FieldValue;
   const targets = () => mgTarget.all ? docs.filter(({ c }) => gamesOf(c).includes(mgTarget.game) && !c.revoked) : docs.filter(({ ref }) => ref.id === mgTarget.id);
   const nameOf = (game, id) => { for (const [, l] of CATALOG[game]) { const x = l.find((i) => i[0] === id); if (x) return x[1]; } return id; };
   function openManage(t) { mgTarget = t; $('mgFind').value = ''; say('mgMsg', ''); paintManage(); if (!$('mg').open) $('mg').showModal(); }
@@ -592,13 +634,15 @@ button.main { font-weight: 700 }
     const gid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     g.at = Date.now();
     try {
-      for (let i = 0; i < list.length; i += 400) { const b = db.batch(); list.slice(i, i + 400).forEach(({ ref, c }) => b.update(ref, new firebase.firestore.FieldPath(field(c, mgTarget.game, 'grants'), gid), g)); await b.commit(); }
+      for (let i = 0; i < list.length; i += 400) await A.update(list.slice(i, i + 400).map(({ ref, c }) => ({ id: ref.id, set: { [field(c, mgTarget.game, 'grants') + '.' + gid]: g } })));
+      refresh();
       say('mgMsg', what + (list.length > 1 ? ' for ' + list.length + ' players' : '') + '. It reaches the player the next time they play (straight away if they are playing now).', 'ok');
     } catch (e) { say('mgMsg', 'That did not save: ' + (e.code || e.message), 'bad'); }
   }
   async function setBlock(id, on) {
     const list = targets();
-    try { for (let i = 0; i < list.length; i += 400) { const b = db.batch(); list.slice(i, i + 400).forEach(({ ref, c }) => b.update(ref, { [field(c, mgTarget.game, 'blocked')]: on ? FV().arrayUnion(id) : FV().arrayRemove(id) })); await b.commit(); }
+    try { for (let i = 0; i < list.length; i += 400) await A.update(list.slice(i, i + 400).map(({ ref, c }) => ({ id: ref.id, [on ? 'union' : 'remove']: { [field(c, mgTarget.game, 'blocked')]: [id] } })));
+      refresh();
       say('mgMsg', (on ? 'Blocked: ' : 'Unblocked: ') + nameOf(mgTarget.game, id) + (list.length > 1 ? ' for ' + list.length + ' players' : ''), 'ok'); }
     catch (e) { say('mgMsg', 'That did not save: ' + (e.code || e.message), 'bad'); }
   }
@@ -630,7 +674,7 @@ button.main { font-weight: 700 }
         const o = document.createElement('div'); o.innerHTML = '<div class="lbl">Bought or given</div>'; const t = document.createElement('div'); t.textContent = (st.owned || []).map((id) => nameOf(game, id)).join(', ') || 'Nothing yet'; o.appendChild(t);
         const w = document.createElement('div'); w.className = 'sub'; w.textContent = 'Reported ' + (st.at ? ago(st.at) : 'just now');
         W.append(a, o, w);
-      } else W.textContent = 'Nothing reported yet. The game reports credits and items once the player plays after this update (and once the new Firestore rules are published).';
+      } else W.textContent = 'Nothing reported yet. The game reports credits and items once the player plays after this update .';
     }
     // grants not yet delivered
     const P = $('mgPend'); P.textContent = '';
@@ -642,7 +686,7 @@ button.main { font-weight: 700 }
       n.textContent = [typeof g.set === 'number' ? 'Set credits to ' + g.set.toLocaleString() : '', g.credits ? (g.credits > 0 ? 'Give ' : 'Take ') + Math.abs(g.credits).toLocaleString() + ' credits' : '',
         (g.give || []).map((id) => 'Give ' + nameOf(game, id)).join(', '), (g.take || []).map((id) => 'Take ' + nameOf(game, id)).join(', ')].filter(Boolean).join(' · ');
       const b = document.createElement('div'); b.className = 'b'; const x = document.createElement('button'); x.type = 'button'; x.className = 'danger'; x.textContent = 'Cancel';
-      x.addEventListener('click', () => list[0].ref.update(new firebase.firestore.FieldPath(grantsF, gid), FV().delete()).catch(() => say('mgMsg', 'Could not cancel that.', 'bad')));
+      x.addEventListener('click', () => A.update([{ id: list[0].ref.id, del: [grantsF + '.' + gid] }]).then(refresh).catch(() => say('mgMsg', 'Could not cancel that.', 'bad')));
       b.appendChild(x); it.append(n, b); P.appendChild(it);
     });
     // the catalogue
@@ -675,9 +719,12 @@ button.main { font-weight: 700 }
   // ---- messages: code requests from the enter-code page and notes sent from the games (gate.js writes them)
   function watchMsgs() {
     msgsLoaded = false;
-    unMsgs = db.collection('messages').orderBy('at', 'desc').limit(100).onSnapshot((qs) => {
+    let seen = '';
+    unMsgs = poll(async () => {
+      const list = await A.list('messages'), key = JSON.stringify(list);
+      if (key === seen) return; seen = key;
       const before = new Set(msgs.map((m) => m.id));
-      msgs = []; qs.forEach((d) => msgs.push({ id: d.id, ref: d.ref, m: d.data() }));
+      msgs = list.map(({ id, ...m }) => ({ id, ref: itemRef('messages', id), m: withTimes(m) }));
       const fresh = msgsLoaded ? msgs.filter((x) => !before.has(x.id)) : [];
       msgsLoaded = true;
       if (fresh.length) {
@@ -686,7 +733,7 @@ button.main { font-weight: 700 }
         chime();
       }
       paintMsgs(); markMsgsSeenSoon();
-    }, () => { /* rules not published yet: the panel stays hidden */ });
+    }, 20000);
   }
   function paintMsgs() {
     const L = $('msgList'); L.textContent = '';
@@ -724,7 +771,7 @@ button.main { font-weight: 700 }
     msgSeenT = setTimeout(() => {
       if (document.hidden) return;
       const un = msgs.filter((x) => !x.m.seen); if (!un.length) return;
-      const b = db.batch(); un.forEach((x) => b.update(x.ref, { seen: true })); b.commit().catch(() => {});
+      A.seen('messages', un.map((x) => x.id)).then(() => unMsgs && unMsgs.now(), () => {});
     }, 5000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && msgs.length) markMsgsSeenSoon(); });
@@ -732,20 +779,23 @@ button.main { font-weight: 700 }
   $('btnClearMsgs').addEventListener('click', (e) => {
     const b = e.currentTarget;
     if (!clearMsgsArmed) { clearMsgsArmed = true; b.textContent = 'Confirm clear'; setTimeout(() => { clearMsgsArmed = false; b.textContent = 'Clear all'; }, 3000); return; }
-    const batch = db.batch(); msgs.forEach((x) => batch.delete(x.ref)); batch.commit().catch(() => {});
+    if (msgs.length) A.drop('messages', msgs.map((x) => x.id)).then(() => unMsgs && unMsgs.now(), () => {});
   });
   // ---- code-sharing alerts: written by the game when someone tries a code that another player already owns
   const baseTitle = document.title;
   function watchAlerts() {
     alertsLoaded = false;
-    unAlerts = db.collection('alerts').orderBy('at', 'desc').limit(50).onSnapshot((qs) => {
+    let seen = '';
+    unAlerts = poll(async () => {
+      const list = await A.list('alerts'), key = JSON.stringify(list);
+      if (key === seen) return; seen = key;
       const before = new Set(alerts.map((a) => a.id));
-      alerts = []; qs.forEach((d) => alerts.push({ id: d.id, ref: d.ref, a: d.data() }));
+      alerts = list.map(({ id, ...a }) => ({ id, ref: itemRef('alerts', id), a: withTimes(a) }));
       const fresh = alertsLoaded ? alerts.filter((x) => !before.has(x.id)) : [];
       alertsLoaded = true;
       if (fresh.length) notify(fresh);
       paintAlerts(); markSeenSoon();
-    }, () => { /* rules not published yet: the panel stays hidden */ });
+    }, 20000);
   }
   // "Alex's code", "an unnamed code", "a deleted code"
   const codeName = (hash) => { const d = docs.find((x) => x.ref.id === hash); return !d ? 'a deleted code' : d.c.label ? d.c.label + "'s code" : 'an unnamed code'; };
@@ -778,7 +828,7 @@ button.main { font-weight: 700 }
     seenT = setTimeout(() => {
       if (document.hidden) return;
       const un = alerts.filter((x) => !x.a.seen); if (!un.length) return;
-      const b = db.batch(); un.forEach((x) => b.update(x.ref, { seen: true })); b.commit().catch(() => {});
+      A.seen('alerts', un.map((x) => x.id)).then(() => unAlerts && unAlerts.now(), () => {});
     }, 5000);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && alerts.length) markSeenSoon(); });
@@ -798,7 +848,35 @@ button.main { font-weight: 700 }
   $('btnClearAlerts').addEventListener('click', (e) => {
     const b = e.currentTarget;
     if (!clearArmed) { clearArmed = true; b.textContent = 'Confirm clear'; setTimeout(() => { clearArmed = false; b.textContent = 'Clear all'; }, 3000); return; }
-    const batch = db.batch(); alerts.forEach((x) => batch.delete(x.ref)); batch.commit().catch(() => {});
+    if (alerts.length) A.drop('alerts', alerts.map((x) => x.id)).then(() => unAlerts && unAlerts.now(), () => {});
+  });
+
+  // ---- the move from Firebase: read everything from Firestore (signed in with the admin Google account there)
+  // and send it to the Cloudflare server. Firestore times become milliseconds.
+  $('btnImport').addEventListener('click', async () => {
+    const b = $('btnImport'), fcfg = window.ERIKA_FIREBASE || {};
+    if (!window.firebase || !fcfg.apiKey) { say('importMsg', 'Firebase did not load. Reload the page and try again.', 'bad'); return; }
+    b.disabled = true; say('importMsg', 'Sign in to Firebase with your admin Google account in the window that opens…');
+    try {
+      if (!firebase.apps.length) firebase.initializeApp(fcfg);
+      const fauth = firebase.auth(), fdb = firebase.firestore();
+      if (!fauth.currentUser || fauth.currentUser.isAnonymous) await fauth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+      say('importMsg', 'Reading from Firebase…');
+      const plain = (v) => (v && typeof v.toMillis === 'function' ? v.toMillis() : Array.isArray(v) ? v.map(plain) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, plain(x)])) : v);
+      const read = async (name) => (await fdb.collection(name).get()).docs.map((d) => Object.assign(plain(d.data()), { id: d.id }));
+      const codes = await read('codes');
+      const messages = await read('messages').catch(() => []), alerts2 = await read('alerts').catch(() => []);
+      say('importMsg', 'Sending ' + codes.length + ' codes to Cloudflare…');
+      const n = { codes: 0, messages: 0, alerts: 0 };
+      for (let i = 0; i < codes.length; i += 300) { const r = await A.importAll({ codes: codes.slice(i, i + 300) }); n.codes += r.codes; }
+      const r2 = await A.importAll({ messages, alerts: alerts2 }); n.messages = r2.messages; n.alerts = r2.alerts;
+      say('importMsg', 'Done: ' + n.codes + ' codes, ' + n.messages + ' messages and ' + n.alerts + ' alerts copied over.', 'ok');
+      refresh(); if (unMsgs) unMsgs.now(); if (unAlerts) unAlerts.now();
+    } catch (e) {
+      console.error(e);
+      say('importMsg', e && e.code === 'permission-denied' ? 'Firebase said no: sign in with the admin Google account.' : 'Copying stopped: ' + ((e && (e.code || e.message)) || 'unknown problem'), 'bad');
+    }
+    b.disabled = false;
   });
 })();
 </script>
