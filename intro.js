@@ -487,7 +487,7 @@
   }
 
   // ---------- the intro music ----------
-  // One Delta tune for every game, made right here with the Web Audio API (no music file to download,
+  // One dark, dramatic Delta tune for every game (big movie-trailer horns and war drums), made right here with the Web Audio API (no music file to download,
   // so it works offline too). Each game adds its own sounds on top: the jet in Air, the start beeps and
   // engine in Racing, the bike in Moto, the turbine in Boats, the kart, the train horn, the rocket countdown.
   // It follows the sound settings from the home page (sound.js): sound off or music at 0 means no music.
@@ -536,39 +536,52 @@
     }
     function kick(t, v) { tone('sine', 150, t, .02, v || .9, { to: 40, glide: .18, rel: .28 }); }
     function snare(t, v) { noise(t, .16, v || .35, 'highpass', 1500); tone('triangle', 220, t, .02, (v || .35) * .6, { to: 120, rel: .1 }); }
-    function hat(t, v) { noise(t, .04, v || .12, 'highpass', 7000); }
     var nf = function (n) { return 440 * Math.pow(2, (n - 69) / 12); };   // MIDI note -> Hz
 
-    var B = .2;                                       // one beat at 150 bpm is .4 s: B is an eighth note
-    var H = T + HIT;
-
-    // build-up: drums that speed up into the hit, and a whoosh rising underneath
-    for (var k = 0; k < HIT / (2 * B) - .5; k++) kick(T + k * 2 * B, .7);
-    for (var h = 0; h < HIT / B - 1; h++) hat(T + h * B + B / 2, .08);
-    for (var r = 0; r < 8; r++) snare(H - .4 + r * .05, .1 + r * .03);
-    noise(T + .1, HIT - .1, .12, 'bandpass', 300, { to: 5000, a: HIT - .2, q: 2 });
-
-    // the hit: big drum, deep boom and a crash cymbal, right as the title slams in
-    kick(H, 1.2); tone('sine', 70, H, .05, .7, { to: 30, glide: .9, rel: 1.1 }); noise(H, 1.4, .3, 'highpass', 4000);
-
-    // the Delta tune: four chords, a lead on top and a bass that drives it
-    var chords = [[57, 60, 64], [53, 57, 60], [55, 59, 62], [57, 61, 64]];      // Am  F  G  A (bright ending)
-    var lead = [[76, 0, 1], [81, 1, 1], [79, 2, 1], [77, 3, 1], [76, 4, 1], [74, 5, 1], [76, 6, 1], [79, 7, 1], [81, 8, 6]];
-    var bass = [45, 41, 43, 45];
-    var LEAD = { air: ['triangle', 0], race: ['sawtooth', 0], moto: ['square', 0], boat: ['triangle', 12], kart: ['square', 12], train: ['sawtooth', -12], rocket: ['sawtooth', 0] }[game];
-    var end = T + LONG;
-    for (var c = 0; c < 4; c++) {
-      var ct = H + c * 2 * B, last = c === 3, len = last ? end - ct - .15 : 2 * B;
-      chords[c].forEach(function (n) {
-        tone('sawtooth', nf(n), ct, len, .05, { cut: 1800, detune: -7, rel: last ? .2 : .08 });
-        tone('sawtooth', nf(n), ct, len, .05, { cut: 1800, detune: 7, rel: last ? .2 : .08 });
-      });
-      tone('sawtooth', nf(bass[c]), ct, last ? len : B * .9, .22, { cut: 500, rel: .1 });
-      if (!last) tone('sawtooth', nf(bass[c] + 12), ct + B, B * .9, .16, { cut: 600 });
-      if (!last) { kick(ct, .8); snare(ct + B, .3); hat(ct + B / 2); hat(ct + B * 1.5); }
+    function tom(t, v, f) {                           // a big low war drum (like a taiko)
+      tone('sine', f || 110, t, .03, v || .8, { to: (f || 110) * .45, glide: .35, rel: .55 });
+      noise(t, .25, (v || .8) * .25, 'lowpass', 600);
     }
-    lead.forEach(function (n) { tone(LEAD[0], nf(n[0] + LEAD[1]), H + n[1] * B, n[2] * B * .95, .11, { cut: 4000, rel: n[2] > 1 ? .4 : .06 }); });
-    noise(H + 8 * B, .9, .18, 'highpass', 5000);     // cymbal on the last chord
+    function braam(t, notes, len, vol) {              // the huge dark movie-trailer horn: stacked saws, a filter that opens then closes
+      var fl = ac.createBiquadFilter(), g = ac.createGain();
+      fl.type = 'lowpass'; fl.Q.value = 2;
+      fl.frequency.setValueAtTime(150, t); fl.frequency.exponentialRampToValueAtTime(1400, t + .18); fl.frequency.exponentialRampToValueAtTime(320, t + len);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + .06); g.gain.setTargetAtTime(0.0001, t + len * .55, len * .2);
+      fl.connect(g); g.connect(out);
+      notes.forEach(function (n) { [-9, 0, 9].forEach(function (dt) {
+        var o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = nf(n); o.detune.value = dt; o.connect(fl); o.start(t); o.stop(t + len + .5);
+      }); });
+    }
+    function strings(t, notes, len, vol) {            // slow swelling strings
+      notes.forEach(function (n) { [-6, 6].forEach(function (dt) { tone('sawtooth', nf(n), t, len, vol, { cut: 1300, detune: dt, a: .35, rel: .5 }); }); });
+    }
+
+    var H = T + HIT, end = T + LONG;
+
+    // build-up: a low dark drone, a heartbeat drum, a snare roll that grows, and a rising whoosh
+    tone('sawtooth', nf(33), T, HIT - .02, .14, { cut: 260, a: HIT * .8, rel: .05 });
+    tone('sawtooth', nf(45), T, HIT - .02, .08, { cut: 320, a: HIT * .8, detune: 8, rel: .05 });
+    for (var k = 0; k * .4 < HIT - .3; k++) { kick(T + k * .4, .75); kick(T + k * .4 + .14, .4); }
+    for (var r = 0; r < 12; r++) snare(H - .45 + r * .037, .04 + r * .025);
+    noise(T + .1, HIT - .1, .14, 'bandpass', 200, { to: 4000, a: HIT - .2, q: 3 });
+
+    // the hit: the huge horn, war drums, a deep boom and a crash, right as the title slams in
+    braam(H, [33, 45, 52, 57, 60], 1.5, .32);
+    kick(H, 1.2); tom(H, 1, 90); tone('sine', 55, H, .05, .8, { to: 28, glide: 1.2, rel: 1.4 }); noise(H, 1.8, .26, 'highpass', 3500);
+
+    // the Delta tune, slow and serious: A minor, F, then E to leave you waiting for the race
+    var LEAD = { air: ['triangle', 12], race: ['sawtooth', 0], moto: ['square', 0], boat: ['triangle', 12], kart: ['square', 0], train: ['sawtooth', -12], rocket: ['sawtooth', 0] }[game];
+    strings(H + .05, [57, 60, 64], .75, .045);
+    strings(H + .8, [53, 57, 60, 65], .6, .045);
+    strings(H + 1.4, [52, 56, 59, 64], end - H - 1.55, .05);
+    tone('sawtooth', nf(33), H + .8, .6, .16, { cut: 300 }); tone('sawtooth', nf(29), H + .8, .6, .12, { cut: 300 });
+    tone('sawtooth', nf(28), H + 1.4, end - H - 1.55, .2, { cut: 300, rel: .4 });
+    [[64, .3, .45], [65, .8, .3], [64, 1.1, .3], [71, 1.4, end - H - 1.6]].forEach(function (n) {   // E, F, E ... high B: a tense call
+      tone(LEAD[0], nf(n[0] + LEAD[1]), H + n[1], n[2], .1, { cut: 3000, a: .04, rel: .3 });
+    });
+    tom(H + .8, .8, 100); tom(H + 1.2, .6, 120); tom(H + 1.3, .6, 120); tom(H + 1.4, 1, 85);   // war drums
+    braam(H + 1.4, [28, 40, 47, 52], end - H - 1.4, .2);
+    noise(H + 1.4, 1.2, .14, 'highpass', 4500);
 
     // each game's own sounds
     if (game === 'air') {                              // the F-16 roars past, left to right
