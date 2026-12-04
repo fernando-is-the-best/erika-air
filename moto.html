@@ -2033,6 +2033,16 @@ function makeTextures() {
     g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t;
   })();
   // tyre marks: dark rubber streaks laid down under braking (alpha texture, u across one tyre, v along)
+  // gravel dust: pale streaks of grit dragged back onto the track by cars leaving a gravel trap (alpha texture, white so vertex colours tint it)
+  TEX.dust = canvasTex(64, (g, s, r) => {
+    g.clearRect(0, 0, s, s);
+    for (let k = 0; k < 70; k++) {
+      const x = r() * s, w = .6 + r() * 2.2, y0 = r() * s * .3, len = s * (.25 + r() * .7);
+      const gr = g.createLinearGradient(0, y0, 0, y0 + len); gr.addColorStop(0, `rgba(255,255,255,${.35 + r() * .4})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(x, y0, w, len);
+    }
+    for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${(.5 + r() * .5) * (1 - k / 500)})`; g.fillRect(r() * s, r() * s * (.2 + .8 * k / 500), 1, 1); }   // loose stones, thinning out
+  }, { seed: 43 });
   TEX.marks = canvasTex(64, (g, s, r) => {
     g.clearRect(0, 0, s, s);
     for (let k = 0; k < 26; k++) {
@@ -2189,6 +2199,7 @@ function makeMaterials() {
   const std = o => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .85, metalness: 0, side: THREE.DoubleSide }, o));
   MAT.asphalt = macro(std({ map: TEX.asphalt, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(.3, .3), roughness: .86 }), 'asphalt', 70, .14, 0);
   MAT.grass = macro(std({ map: TEX.grassC, normalMap: TEX.grassN, normalScale: new THREE.Vector2(.8, .8), roughness: 1 }), 'grass', 55, .22, .07);
+  MAT.dust = std({ map: TEX.dust, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
   MAT.paint = std({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -2206,7 +2217,7 @@ function makeMaterials() {
   MAT.glass = std({ roughness: .05, metalness: .9 });
   MAT.water = std({ color: '#1d4a63', roughness: .22, metalness: 0, envMapIntensity: .45 }); CAR_ENV_MATS.add(MAT.water);
   Object.assign(LAYER, {
-    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
+    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
     paint: { mat: MAT.paint, uv: [1, 1] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
     concrete: { mat: MAT.concrete, uv: [3, 1.2], cast: true }, metal: { mat: MAT.metal, uv: [1, 1], cast: true },
     facade: { mat: MAT.facade, uv: [4, 3.2], cast: true }, crowd: { mat: MAT.crowd, uv: [9, 4.5] },
@@ -5297,6 +5308,15 @@ CircuitWorld.prototype.build3D = function (root) {
     if (!this.gravel[s > 0 ? 1 : 0][i]) continue;
     const j = i + 2, out = Math.max(hw + 3, (this.barrier[s > 0 ? 1 : 0][i] || hw + 14) - 1.5);
     m.quad(at(i, s * (hw + 1.35), .035), at(j, s * (hw + 1.35), .035), at(j, s * out, .035), at(i, s * out, .035), hex('#e7dcc3'));
+  }
+  // gravel dragged back onto the track: where a gravel trap ends, cars that ran wide rejoin and leave a fan of pale grit and stones
+  // across the kerb and the edge of the track, thinning out over the next 20 m or so
+  {
+    m.use('dust'); const dc = hex('#d8c9a6'), dlen = Math.max(4, Math.round(22 / this.seg));
+    for (const s of [-1, 1]) { const G = this.gravel[s > 0 ? 1 : 0];
+      for (let i = 0; i < N; i++) { if (!G[i] || G[(i + 1) % N]) continue;   // the last bit of a gravel trap
+        for (let k = 0; k < dlen; k += 2) { const a = i + k, b = i + k + 2, w0 = 4.2 * (1 - k / dlen) + .6, w1 = 4.2 * (1 - (k + 2) / dlen) + .6;
+          m.quadUV(at(a, s * (hw + 1.3), .058), at(b, s * (hw + 1.3), .058), at(b, s * (hw + 1.3 - w1), .058), at(a, s * (hw + 1.3 - w0), .058), dc, 0, k / dlen, 1, (k + 2) / dlen); } } }
   }
   // run-off tarmac strip on wall-lined tracks, pavement on street circuits
   if (this.walls !== 'none') {
