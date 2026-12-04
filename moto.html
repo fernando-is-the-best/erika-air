@@ -2052,6 +2052,20 @@ function makeTextures() {
     const gr = g.createLinearGradient(0, 0, s, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.6, 'rgba(255,255,255,.07)'); gr.addColorStop(1, 'rgba(255,255,255,.16)');
     g.fillStyle = gr; g.fillRect(0, 0, s, s);   // a faint dark film under the crumbs
   }, { seed: 47 });
+  // cement dust: after a bike spills oil, marshals throw pale absorbent powder over it and brush it out; a grey-white blotch with a
+  // darker, oily middle and broom strokes at the edges (alpha texture, white so the vertex colour tints it)
+  TEX.oildry = canvasTex(128, (g, s, r) => {
+    g.clearRect(0, 0, s, s); const c = s / 2;
+    for (let k = 0; k < 26; k++) { const x = c + (r() - .5) * s * .45, y = c + (r() - .5) * s * .55, rad = s * (.08 + r() * .14);
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(255,255,255,${.4 + r() * .3})`); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, s, s); }
+    for (let k = 0; k < 60; k++) { const y = c + (r() - .5) * s * .8, x0 = c - s * (.15 + r() * .3), len = s * (.3 + r() * .4);   // broom strokes
+      g.fillStyle = `rgba(255,255,255,${.08 + r() * .14})`; g.fillRect(x0, y, len, 1 + r() * 1.5); }
+    for (let k = 0; k < 700; k++) { const a = r() * 6.283, d = Math.pow(r(), .7) * s * .42; g.fillStyle = `rgba(255,255,255,${.3 + r() * .5})`; g.fillRect(c + Math.cos(a) * d, c + Math.sin(a) * d * 1.2, 1, 1); }
+    g.globalCompositeOperation = 'destination-out';   // the oil still shows through in the middle
+    for (let k = 0; k < 5; k++) { const x = c + (r() - .5) * s * .2, y = c + (r() - .5) * s * .3, rad = s * (.04 + r() * .05);
+      const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, s, s); }
+    g.globalCompositeOperation = 'source-over';
+  }, { seed: 53 });
   TEX.marks = canvasTex(64, (g, s, r) => {
     g.clearRect(0, 0, s, s);
     for (let k = 0; k < 26; k++) {
@@ -2210,6 +2224,7 @@ function makeMaterials() {
   MAT.grass = macro(std({ map: TEX.grassC, normalMap: TEX.grassN, normalScale: new THREE.Vector2(.8, .8), roughness: 1 }), 'grass', 55, .22, .07);
   MAT.dust = std({ map: TEX.dust, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marbles = std({ map: TEX.marbles, transparent: true, depthWrite: false, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  MAT.oildry = std({ map: TEX.oildry, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
   MAT.paint = std({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -2227,7 +2242,7 @@ function makeMaterials() {
   MAT.glass = std({ roughness: .05, metalness: .9 });
   MAT.water = std({ color: '#1d4a63', roughness: .22, metalness: 0, envMapIntensity: .45 }); CAR_ENV_MATS.add(MAT.water);
   Object.assign(LAYER, {
-    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, marbles: { mat: MAT.marbles, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
+    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, marbles: { mat: MAT.marbles, uv: [1, 1] }, oildry: { mat: MAT.oildry, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
     paint: { mat: MAT.paint, uv: [1, 1] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
     concrete: { mat: MAT.concrete, uv: [3, 1.2], cast: true }, metal: { mat: MAT.metal, uv: [1, 1], cast: true },
     facade: { mat: MAT.facade, uv: [4, 3.2], cast: true }, crowd: { mat: MAT.crowd, uv: [9, 4.5] },
@@ -5344,6 +5359,19 @@ CircuitWorld.prototype.build3D = function (root) {
       const v0 = i * this.seg / 9, v1 = (i + 2) * this.seg / 9, c = hex('#141414');
       const [p0, p1, p2, p3] = s > 0 ? [at(i, in0, .057), at(i, out0, .057), at(j, out1, .057), at(j, in1, .057)] : [at(i, out0, .057), at(i, in0, .057), at(j, in1, .057), at(j, out1, .057)];
       m.quadUV(p0, p1, p2, p3, c, s > 0 ? 0 : amt, v0, s > 0 ? amt : 0, v1);   // u runs 0 (line) to amt (edge): fewer crumbs where the bend is gentle
+    }
+  }
+  // Moto: cement dust where a bike went down. In a few corners there is a pale patch of absorbent powder that the marshals threw
+  // over spilt oil, brushed out across the racing line just past the apex, where riders lose the front and slide
+  if (MOTO) {
+    m.use('oildry'); const orr = mulberry32(this.key.length * 61 + N * 11), Wn = Math.max(2, Math.round(16 / this.seg)), seen = [];
+    const tight = (k) => Math.abs(this.curv[(k + N) % N]) >= 1 / 70;
+    for (let e = 0; e < N; e++) { if (!tight(e) || tight(e + 1)) continue;   // the end of a tight bend: walk back to its start and take the middle
+      let b = e; while (tight(b - 1) && e - b < N) b--; const i = (Math.round((b + e) / 2) + N) % N, c0 = this.curv[i];
+      if (seen.some((q) => Math.abs(q - i) < 60 / this.seg) || orr() < .45) continue; seen.push(i);
+      const s = c0 > 0 ? -1 : 1, len = 8 + orr() * 7, wd = 3.8 + orr() * 2, a0 = i + Math.round((3 + orr() * 6) / this.seg), a1 = a0 + Math.max(1, Math.round(len / this.seg));
+      const mid = (k) => clamp(rl[k % N] + s * (.6 + orr() * .6), -hw + wd / 2 + .3, hw - wd / 2 - .3), m0 = mid(a0), m1 = mid(a1), col = hex('#cfcac0');
+      m.quadUV(at(a0, m0 - wd / 2, .059), at(a0, m0 + wd / 2, .059), at(a1, m1 + wd / 2, .059), at(a1, m1 - wd / 2, .059), col, 0, 0, 1, 1);
     }
   }
   // gravel dragged back onto the track: where a gravel trap ends, cars that ran wide rejoin and leave a fan of pale grit and stones
