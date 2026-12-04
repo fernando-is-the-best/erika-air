@@ -442,7 +442,6 @@ function initRenderer() {
   M.railSide = new THREE.MeshStandardMaterial({ color: 0x4a3b30, roughness: .9 });
   M.sleeper = new THREE.MeshLambertMaterial({ color: 0x6b6a66 });
   M.ballast = new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#6d665d'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = 70 + Math.random() * 90 | 0; x.fillStyle = 'rgb(' + v + ',' + (v - 6) + ',' + (v - 14) + ')'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, [1, 1]) });
-  M.ballast.side = THREE.DoubleSide;   // the ballast strips are wound facing down: draw both sides so the stone bed shows under the sleepers
   M.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
   // ground grain: a soft speckled map laid over the vertex colours in world space at two sizes, so fields, banks and rock have
   // texture up close (fading out with distance) instead of being smooth flat colour
@@ -547,7 +546,8 @@ const World = {
     // a ribbon along the line through given (offset, height) points
     const strip = (pts, mat, i0b, i1b, uvLen) => { const pos = [], uv = [], idx = []; const W = pts.length;
       for (let i = i0b; i <= i1b; i++) { const p = P[i]; pts.forEach(([off, dy], q) => { pos.push(p.x - Math.sin(p.h) * off, p.y + dy, p.z + Math.cos(p.h) * off); uv.push(q / (W - 1), p.s / (uvLen || 4)); }); }
-      for (let a = 0; a < i1b - i0b; a++) for (let b = 0; b < W - 1; b++) { const q = a * W + b; idx.push(q, q + W, q + 1, q + 1, q + W, q + W + 1); }
+      // wound so a profile listed left to right faces out and up: ballast and platform tops, rail heads and viaduct decks show from above
+      for (let a = 0; a < i1b - i0b; a++) for (let b = 0; b < W - 1; b++) { const q = a * W + b; idx.push(q, q + 1, q + W, q + 1, q + W + 1, q + W); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; g.add(m); return m; };
     // formation, ballast and rails for both tracks
