@@ -3966,7 +3966,20 @@ SIM.Terrain = (function () {
     const n = this.detail(x * 0.01, z * 0.01, 3) * 0.5 + 0.5;
     const n2 = this.detail(x * 0.0021 + 90, z * 0.0021 + 33, 3) * 0.5 + 0.5;
     let base;
-    if (bp.desert) base = lerp3(lerp3(COL.desertSand, [0.84, 0.70, 0.47], n2), COL.desertRock, U.smooth(0.08, 0.5, slope));
+    if (bp.desert) {
+      base = lerp3(lerp3(COL.desertSand, [0.84, 0.70, 0.47], n2), COL.desertRock, U.smooth(0.08, 0.5, slope));
+      // the desert from the air: dark stony plains (desert pavement), white salt pans in the flat hollows, and dry riverbeds (wadis)
+      // winding across it, pale sand in the middle with a fringe of olive scrub where the last water soaks in
+      const pave = this.detail(x * 0.0005 + 520, z * 0.0005 - 130, 2) * 0.5 + 0.5;
+      base = lerp3(base, lerp3([0.44, 0.34, 0.25], [0.52, 0.41, 0.30], n), U.smooth(0.5, 0.7, pave) * (1 - U.smooth(0.05, 0.2, slope)) * 0.5);
+      const pan = this.detail(x * 0.00045 - 300, z * 0.00045 + 610, 2) * 0.5 + 0.5;
+      const salt = U.smooth(0.6, 0.67, pan) * (1 - U.smooth(0.02, 0.06, slope));
+      if (salt > 0.01) base = lerp3(base, lerp3([0.90, 0.88, 0.82], [0.80, 0.76, 0.66], U.smooth(0.68, 0.6, pan + (n - 0.5) * 0.08)), salt);
+      const wv = Math.abs(this.detail(x * 0.00028 + 41, z * 0.00028 - 77, 2) + this.detail(x * 0.003, z * 0.003, 1) * 0.04) / Math.max(0.05, U.smooth(0.45, 0.6, this.detail(x * 0.00017 - 9, z * 0.00017 + 3, 1) * 0.5 + 0.5));   // only in some areas
+      const wadi = 1 - U.smooth(0.006, 0.014, wv), fringe = (1 - U.smooth(0.014, 0.03, wv)) * (1 - wadi);
+      if (fringe > 0.01) base = lerp3(base, lerp3([0.38, 0.38, 0.20], [0.30, 0.33, 0.17], n), fringe * U.smooth(0.35, 0.65, n) * 0.8 * (1 - salt));
+      if (wadi > 0.01) base = lerp3(base, [0.88, 0.80, 0.62], wadi * 0.85 * (1 - salt));
+    }
     else {
       const isForest = this.isForestAt(x, z, h, slope, a);
       let g;
