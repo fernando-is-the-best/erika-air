@@ -927,6 +927,17 @@ const World = {
       // the launch pad: a concrete square with a flame trench, the launch tower beside the rocket and a water tower
       const pad = new THREE.Mesh(new THREE.BoxGeometry(90, 3, 90), concrete); pad.position.y = -1.5; g.add(pad);
       const trench = new THREE.Mesh(new THREE.BoxGeometry(14, 3.2, 70), dark); trench.position.set(0, -1.4, 0); g.add(trench);
+      // scorch: soot on the pad round the flame trench, and burnt, blackened ground fanning out where the trench blows the flame out at each end
+      { const soot = canvasTex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); const r = rng(13);
+          for (let i = 0; i < 90; i++) { const px = w / 2 + (r() - .5) * w * .5, py = h / 2 + (r() - .5) * h * .8, rad = 10 + r() * 40, gr = x.createRadialGradient(px, py, 0, px, py, rad);
+            gr.addColorStop(0, `rgba(18,16,14,${.12 + r() * .2})`); gr.addColorStop(1, 'rgba(18,16,14,0)'); x.fillStyle = gr; x.fillRect(px - rad, py - rad, rad * 2, rad * 2); } });
+        const sm = new THREE.MeshLambertMaterial({ map: soot, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        const onPad = new THREE.Mesh(new THREE.PlaneGeometry(60, 88), sm); onPad.rotation.x = -Math.PI / 2; onPad.position.y = .02; onPad.renderOrder = 2; g.add(onPad);   // drawn after the (see-through) ground
+        const burn = canvasTex(256, 256, (x, w, h) => { x.clearRect(0, 0, w, h); const r = rng(29);
+          for (let i = 0; i < 140; i++) { const t = Math.pow(r(), .7), px = w / 2 + (r() - .5) * w * (.15 + t * .8), py = t * h, rad = 8 + r() * 30 * (1 - t * .5), gr = x.createRadialGradient(px, py, 0, px, py, rad);
+            const a = (.28 + r() * .25) * (1 - t * .75); gr.addColorStop(0, `rgba(${r() < .25 ? 70 : 24},${r() < .25 ? 52 : 20},16,${a})`); gr.addColorStop(1, 'rgba(24,20,16,0)'); x.fillStyle = gr; x.fillRect(px - rad, py - rad, rad * 2, rad * 2); } });
+        const bm = new THREE.MeshLambertMaterial({ map: burn, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        for (const sd of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(110, 160), bm); f.rotation.x = -Math.PI / 2; f.rotation.z = sd > 0 ? 0 : Math.PI; f.position.set(0, .03, sd * (45 + 80)); f.renderOrder = 2; g.add(f); } }
       if (M && (M.type !== 'hop' || true)) {
         const tw = Math.max(4, R.dia * .9), th = H + 12, tx = -(R.dia / 2 + tw / 2 + 4) * (R.shuttle ? 1.9 : 1);
         if (['v2', 'newshepard', 'grasshopper', 'electron'].indexOf(id) < 0) {
