@@ -1337,7 +1337,7 @@ const GP_BIKE = { id: 'road_moto', name: 'GP Bike 1000', desc: '1000 cc V4 proto
   mod: { engineName: '1000 cc V4', massAdd: -1460, limit: 18000, idle: 2200, reverseLimit: 3000, autoUp: 17300, autoDown: 10500, autoDownCoast: 8000,
     torque: [[0, 40], [4000, 70], [8000, 95], [11000, 112], [13500, 122], [15500, 118], [17500, 105], [18000, 98], [20000, 40]],
     wheelR: .31, final: 1, gears: 6, ratios: { '-1': -13, 0: 0, 1: 13.3, 2: 10.4, 3: 8.7, 4: 7.5, 5: 6.6, 6: 5.85 }, shiftTime: .04, eff: .9,
-    grip: 7, maxLat: 26, hbMaxLat: 6, aMax: 24, traction: 9.5, brake: 12.5, rolling: .25, drag: .00077, noDrift: true,
+    grip: 7, maxLat: 26, hbMaxLat: 6, aMax: 24, traction: 9.5, brake: 19, rolling: .25, drag: .00077, noDrift: true,
     wheelbase: 1.45, length: 2.05, width: .8, lock: .7, eye: [0.44, 1.18, 0], lookDrop: .5, chase: [5.2, 1.9],
     sound: { cyl: 4, pattern: [1, .85, 1, .85], tone: 2.7, scream: 1.1, crackle: .7, turbo: 0, gearW: 0, shift: 'quick' } } };
 // Delta Moto's other bikes: real MotoGP bikes and road superbikes, each in its real colours, with its own power, weight and feel.
@@ -1355,14 +1355,14 @@ function makeBike(id, name, desc, paint, look, o = {}) {
   return { id, name, desc, price: 0, paint, model: 'moto', hidden: true, look, group: o.group || 'Superbikes', mod };
 }
 const I4_FLAT = { pattern: [1, 1, 1, 1], scream: 1.25 }, I4_CROSS = { pattern: [1, .7, 1, .55], scream: .9 };   // engine sounds: a screaming flat-plane four, a growly crossplane four
-const ROAD = { grip: 6.8, maxLat: 25, brake: 11.6, drag: .00088 };   // road superbikes: road-legal tyres, lights and mirrors (less grip, more drag)
+const ROAD = { grip: 6.8, maxLat: 25, brake: 17, drag: .00088 };   // road superbikes: road-legal tyres, lights and mirrors (less grip, more drag)
 const MOTO_BIKES = [Object.assign(GP_BIKE, { look: 'gp', group: 'MotoGP bikes' }),
   makeBike('moto_ducati', 'Ducati Desmosedici GP', 'MotoGP bike: 1000 cc V4, about 300 hp and 157 kg. The fastest one down the straights', ['#c8102e', '#f2f2f2'], 'gp',
     { group: 'MotoGP bikes', power: 1.155, engine: '1000 cc Desmo V4', sound: { tone: 2.6 } }),
   makeBike('moto_yamaha', 'Yamaha YZR-M1', 'MotoGP bike: 1000 cc crossplane inline-four, about 290 hp and 157 kg. Smooth and sweet in the corners', ['#0a2c8c', '#0b0b10'], 'gp',
     { group: 'MotoGP bikes', power: 1.115, engine: '1000 cc inline-4', sound: I4_CROSS, mod: { maxLat: 27, grip: 7.3 } }),
   makeBike('moto_honda', 'Honda RC213V', 'MotoGP bike: 1000 cc V4, about 290 hp and 157 kg. Brakes later than anything', ['#f2f2f2', '#d0021b'], 'gp',
-    { group: 'MotoGP bikes', power: 1.115, engine: '1000 cc V4', mod: { brake: 13.3 } }),
+    { group: 'MotoGP bikes', power: 1.115, engine: '1000 cc V4', mod: { brake: 20 } }),
   makeBike('moto_ktm', 'KTM RC16', 'MotoGP bike: 1000 cc V4, about 285 hp and 157 kg. Fierce on the way out of the corners', ['#ff6a00', '#0d1b3d'], 'gp',
     { group: 'MotoGP bikes', power: 1.096, engine: '1000 cc V4', mod: { traction: 10 } }),
   makeBike('moto_aprilia', 'Aprilia RS-GP', 'MotoGP bike: 1000 cc V4, about 285 hp and 157 kg. Lots of grip in fast corners', ['#141414', '#b0123f'], 'gp',
@@ -1378,7 +1378,7 @@ const MOTO_BIKES = [Object.assign(GP_BIKE, { look: 'gp', group: 'MotoGP bikes' }
   makeBike('moto_gsxr', 'Suzuki GSX-R1000R', 'Road superbike: 999 cc inline-four, 202 hp and 203 kg', ['#0c3c9e', '#f2f2f2'], 'lights',
     { power: .777, rpm: .8, kg: 203, engine: '999 cc inline-4', sound: I4_FLAT, mod: ROAD }),
   makeBike('moto_h2r', 'Kawasaki Ninja H2R', 'Track-only supercharged bike: 998 cc, 310 hp and 216 kg. About 370 km/h flat out', ['#1a1d21', '#5bbf21'], 'wings,stub',
-    { power: 1.19, rpm: .78, gear: .8, kg: 216, engine: '998 cc supercharged inline-4', sound: Object.assign({ turbo: 1 }, I4_FLAT), mod: { grip: 6.6, maxLat: 24, brake: 11.4, drag: .0006 } }),
+    { power: 1.19, rpm: .78, gear: .8, kg: 216, engine: '998 cc supercharged inline-4', sound: Object.assign({ turbo: 1 }, I4_FLAT), mod: { grip: 6.6, maxLat: 24, brake: 16.5, drag: .0006 } }),
 ];
 const isBike = (id) => MOTO_BIKES.some((b) => b.id === id);
 const MOTO_SEL = 'erikamoto.v1.bike';   // the bike you picked last
@@ -1525,6 +1525,7 @@ class Car {
     this.wImp = 0; this.yawRate = 0; this.yawT = 0; this.spinning = false;   // extra spin from collisions (rad/s), damped by the tyres
     this.gear = 1; this.shiftT = 0; this.rpm = this.spec.idle; this.wheelspin = 0; this.limiter = false; this.shifted = false;
     this.wh = 0; this.whV = 0;   // bikes: wheelie (+) or stoppie (-) angle
+    this.lean = 0;               // bikes: how far over the bike leans (rad, + = turning left)
   }
   get speed() { return Math.hypot(this.vx, this.vy); }
   get slipAngle() { return Math.atan2(Math.abs(this.vL), Math.abs(this.vF) + 0.001); }
@@ -1595,7 +1596,9 @@ class Car {
     if (brakeIn > 0.02 && Math.abs(vF) > 0.05) {
       // no ABS + stamping on the brake → the wheels lock: less braking, little steering, flat spots
       this.locked = this.abs === false && brakeIn > .92 && Math.abs(vF) > 8 && !this.hb;
-      const b = E.brake * (E.brakeEff || 1) * (this.brakeFade ?? 1) * Math.min(dfMul, 1.8) * surf.traction * brakeIn * dt * (this.locked ? .78 : 1);
+      // a bike leaned right over has little grip left for braking: brake hard upright, gently in the corner
+      const leanBrk = this.isBike ? 1 - .45 * Math.min(1, Math.pow(Math.sin(Math.abs(this.lean || 0)) / .88, 2)) : 1;
+      const b = E.brake * (E.brakeEff || 1) * (this.brakeFade ?? 1) * Math.min(dfMul, 1.8) * surf.traction * brakeIn * dt * (this.locked ? .78 : 1) * leanBrk;
       vF = vF > 0 ? Math.max(0, vF - b) : Math.min(0, vF + b); this.braking = true;
     }
     // deep gravel / grass drags hard at speed, but eases off as you crawl, so a car that stops in a gravel trap
@@ -1658,6 +1661,18 @@ class Car {
     // trail-braking / lifting mid-corner: the light rear steps out a little and tightens the line
     if (lt > .15 && Math.abs(vF) > 12 && Math.abs(yaw) > .05 && !this.hb)
       this.wImp += Math.sign(yaw) * clamp(lt - .15, 0, 1.2) * Math.min(1, this.latSat) * (nd ? .25 : .9) * (E.rotGain || 1) * dt;
+    // Bikes turn by leaning. The bars only ask the bike to lean; it takes a moment to roll over (slower at high speed, where
+    // the spinning wheels hold it up), and then the lean sets the turn: tan(lean) × g of cornering force. So the faster you go,
+    // the wider the same lean turns you, and a quick tap on the keys gives a smooth lean, not a snap. At walking pace it
+    // steers like a bicycle.
+    if (this.isBike && !E.driftAssist) {
+      const v = Math.abs(vF), maxLean = Math.min(1.2, Math.atan(E.aMax * dfMul * gripMul / 9.81));   // about 67° at most (game-strong grip)
+      const want = clamp(Math.atan(vF * yaw / 9.81), -maxLean, maxLean);
+      const rate = clamp(4 - v / 25, 1.7, 3.6);                            // rad/s the bike can roll over
+      this.lean = (this.lean || 0) + clamp((want - (this.lean || 0)) * 7, -rate, rate) * dt;
+      const leanYaw = Math.sign(vF) * 9.81 * Math.tan(this.lean) / Math.max(v, 1);
+      yaw = lerp(yaw, leanYaw, clamp((v - 3) / 5, 0, 1));
+    }
     this.latG = vF * yaw / 9.81;                                           // for body roll
     yaw = clamp(yaw, -lim, lim);
     // collisions can spin the car past what the tyres would do; grip slowly takes it back
@@ -1673,7 +1688,7 @@ class Car {
       }
     }
     // the car has weight: it takes a moment (~0.05 s, less for a single-seater) to start rotating into a turn
-    if (!E.driftAssist) { const tau = nd ? .04 : .055; this.yawT = (this.yawT ?? yaw) + (yaw - (this.yawT ?? yaw)) * Math.min(1, dt / tau); yaw = this.yawT; }
+    if (!E.driftAssist && !this.isBike) { const tau = nd ? .04 : .055; this.yawT = (this.yawT ?? yaw) + (yaw - (this.yawT ?? yaw)) * Math.min(1, dt / tau); yaw = this.yawT; }
     yaw += this.wImp;
     this.yawRate = yaw;
     const spd = Math.hypot(this.vx, this.vy);   // a slow or stopped car's tyres scrub the spin out quickly
@@ -8221,6 +8236,7 @@ const Tricks = {
       T.inZone = inZone;
       inp.steer *= TRICK.steer;   // front wheel in the air (or loaded up in a stoppie): only a little steering
       if (!stoppie) inp.brake = Math.min(inp.brake, .25);   // the front brake can't stop a wheel that's in the air
+      else inp.brake = Math.min(inp.brake, .7);             // balancing on the front wheel: you ease off the brake a little
     } else if (this.cur && a === 0) this.land();
     return inp;
   },
