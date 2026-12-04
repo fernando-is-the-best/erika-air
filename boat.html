@@ -816,15 +816,20 @@ B.World.prototype.terrain = function (I, c, r, veg) {
   const Rw = I.r * (1 - .9 / (I.h + 2)), shoreR = (a) => Rw * (1 + .12 * Math.sin(a * 3 + I.x) + .08 * Math.sin(a * 7 + I.z));
   const s1 = I.x * .013, s2 = I.z * .017, nz = (x, z) => Math.sin(x * .031 + s1) * Math.sin(z * .027 + s2) * .5 + Math.sin(x * .071 + z * .053 + s2) * .3 + Math.sin(x * .17 - z * .13 + s1) * .2;
   const pw = ice ? .35 : rocky ? .5 : green ? .75 : sand ? 1.4 : 1.0;
+  // rain gullies: shallow valleys running down the hillsides from the top to the beach, with ridges between them.
+  // Deeper on rocky islands, faint on palm islands, none on flat sandy cays or icebergs. g = 0 on a ridge, 1 in a gully floor.
+  const gN = 7 + Math.floor(Math.abs(Math.sin(I.x * .37 + I.z * .21)) * 6), gAmp = ice || sand || land === 'city' ? 0 : rocky ? .3 : green ? .2 : .12;
+  const gully = (x, z, a) => { const w = .5 + .5 * Math.sin(a * gN + Math.sin(a * 2 + s1) * 1.6 + nz(x * .6, z * .6) * 1.2); return w * w * w; };
   // height (m) at a point d metres from the centre in direction a
   const H = (d, a) => {
     const x = Math.cos(a) * d, z = Math.sin(a) * d, rho = d / shoreR(a), u = 1 - rho, n = nz(x, z);
     if (u < 0) return -Math.min(ice ? 9 : rocky ? 7 : 4, -u * Rw * (rocky || ice ? .35 : .12));            // the shelf under the water
     if (ice) return Math.max(.3, I.h * Math.pow(smoothstep(0, .18, u), .6) * (.85 + .15 * n));            // sheer-sided berg, rounded top
     const beach = (rocky ? .5 : 1.1) * smoothstep(0, rocky ? .04 : .12, u);
-    return beach + Math.max(0, I.h - 1.1) * Math.pow(smoothstep(rocky ? .02 : .1, 1, u), pw) * (1 + (rocky ? .45 : .3) * n);
+    const cut = gAmp ? 1 - gAmp * gully(x, z, a) * smoothstep(.05, .3, u) * (1 - smoothstep(.8, 1, u)) : 1;   // gullies fade out at the top and at the beach
+    return beach + Math.max(0, I.h - 1.1) * Math.pow(smoothstep(rocky ? .02 : .1, 1, u), pw) * (1 + (rocky ? .45 : .3) * n) * cut;
   };
-  const RINGS = [0, .15, .3, .42, .52, .6, .67, .73, .78, .83, .87, .9, .93, .955, .975, .99, 1, 1.015, 1.04, 1.08, 1.14, 1.22], NS = 56;
+  const RINGS = [0, .15, .3, .42, .52, .6, .67, .73, .78, .83, .87, .9, .93, .955, .975, .99, 1, 1.015, 1.04, 1.08, 1.14, 1.22], NS = gAmp ? 96 : 56;   // finer round the island when it has gullies to show
   const pos = [], idx = [];
   for (let i = 0; i < RINGS.length; i++) for (let k = 0; k < NS; k++) { const a = k / NS * Math.PI * 2, d = RINGS[i] * shoreR(a); pos.push(Math.cos(a) * d, H(d, a), Math.sin(a) * d); if (!i) break; }
   const at = (i, k) => (i === 0 ? 0 : 1 + (i - 1) * NS + (k % NS));
@@ -845,6 +850,10 @@ B.World.prototype.terrain = function (I, c, r, veg) {
     else if (ny < (rocky ? .68 : .78)) k = mix3(C.rock, C.rock2, clamp(.5 + n * .5, 0, 1));
     else if (rocky) k = mix3(mix3(C.grass2, C.scrub, clamp(.4 + n, 0, 1)), C.rock, clamp(.15 + t * .9 - n * .4 + (.85 - ny) * 2, 0, 1));   // moss and scrub low down, bare rock higher up
     else k = mix3(sand ? C.scrub : C.grass, C.grass2, clamp(.5 + n * .7, 0, 1));
+    if (gAmp && !ice && y > 1.6) {   // gully floors: darker and greener (water runs there, plants grow thicker); ridges: drier and lighter
+      const g = gully(x, z, Math.atan2(z, x)) * smoothstep(1.6, 4, y);
+      k = mix3(k, rocky ? mix3(k, C.grass2, .45) : mix3(k, C.grass2, .6), g * .55); if (g < .08) k = mix3(k, rocky ? C.rock : C.scrub, .18);
+    }
     const j = 1 + n * .05; col.push(Math.pow(k[0], 1.7) * j, Math.pow(k[1], 1.7) * j, Math.pow(k[2], 1.7) * j);   // to linear-ish, so they read as these colours on screen
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
