@@ -2059,6 +2059,80 @@ const Game = {
     $('rAgain').onclick = () => this.start(r.free); $('rMenu').onclick = () => this.toMenu();
   },
 };
+// The intro movie (intro.js): the real Falcon 9 from the game (same model, same engine flames and smoke) on its pad at dusk,
+// counting down and lifting off. A small launch site is built just for the movie, so the big Earth is only made once, by the game.
+window.GameIntro3D = {
+  track: 'Launch Complex', vehicle: 'Falcon 9', round: 'T-0',
+  setup(canvas) {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1;
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 1, .5, 2e5); scene.add(cam);
+    scene.fog = new THREE.Fog(0x2a3550, 900, 9000);
+    // dusk sky
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(1e5, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false,
+      vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}',
+      fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec3 vD; void main(){\n#include <logdepthbuf_fragment>\n vec3 d = normalize(vD); float e = max(d.y, 0.0); float s = pow(max(dot(d, normalize(vec3(-.8, .05, .3))), 0.0), 8.0);\n vec3 c = mix(vec3(.95, .55, .3), vec3(.16, .22, .42), pow(e, .5)); c = mix(c, vec3(.03, .05, .14), smoothstep(.25, .9, e)); c += vec3(1., .6, .3) * s * .6; gl_FragColor = vec4(c, 1.0); }' })));
+    const hemi = new THREE.HemisphereLight(0x8fa3d0, 0x3a3328, .75), sun = new THREE.DirectionalLight(0xffb27a, 1.3); sun.position.set(-800, 120, 300); scene.add(hemi, sun);
+    const fire = new THREE.PointLight(0xffa040, 0, 400, 1.4); scene.add(fire);
+    // the ground: scrub land to the west, a beach and the sea to the east (like the game's cape)
+    const land = new THREE.Mesh(new THREE.PlaneGeometry(2e4, 2e4), new THREE.MeshLambertMaterial({ color: 0x4a5a38 })); land.rotation.x = -Math.PI / 2; land.position.set(-9600, -.1, 0); scene.add(land);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(2e4, 2e4), new THREE.MeshPhongMaterial({ color: 0x1c3f63, specular: 0xffb27a, shininess: 80 })); sea.rotation.x = -Math.PI / 2; sea.position.set(10400, -.3, 0); scene.add(sea);
+    const beach = new THREE.Mesh(new THREE.PlaneGeometry(80, 2e4), new THREE.MeshLambertMaterial({ color: 0xcdbb8e })); beach.rotation.x = -Math.PI / 2; beach.position.set(400, -.05, 0); scene.add(beach);
+    // the pad, flame trench and launch tower
+    const concrete = new THREE.MeshLambertMaterial({ color: 0xa9a59c }), dark = new THREE.MeshLambertMaterial({ color: 0x2a2c30 }), grey = new THREE.MeshLambertMaterial({ color: 0x6d747c });
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(90, 3, 90), concrete); pad.position.y = -1.5; scene.add(pad);
+    const trench = new THREE.Mesh(new THREE.BoxGeometry(14, 3.2, 70), dark); trench.position.set(0, -1.4, 0); scene.add(trench);
+    const id = 'falcon9', R = ROCKETS[id], H = rocketHeight(id), tw = Math.max(4, R.dia * .9), th = H + 12, tx = -(R.dia / 2 + tw / 2 + 4), tower = new THREE.Group();
+    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const p = new THREE.Mesh(new THREE.BoxGeometry(.7, th, .7), grey); p.position.set(px * tw / 2, th / 2, pz * tw / 2); tower.add(p); }
+    for (let yy = 4; yy < th; yy += 5) for (const sd of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(tw, .4, .4), grey); b.position.set(0, yy, sd * tw / 2); tower.add(b); const b2 = new THREE.Mesh(new THREE.BoxGeometry(.4, .4, tw), grey); b2.position.set(sd * tw / 2, yy, 0); tower.add(b2); }
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a2a, toneMapped: false })); beacon.position.y = th + .6; tower.add(beacon);
+    tower.position.set(tx, 0, 0); scene.add(tower);
+    // the rocket itself, built by the game, with its flames and smoke (the game's Fx needs R3 and World.fx while it works)
+    const keep = { fx: World.fx, r3: Object.assign({}, R3) }, fx = new Fx(scene); World.fx = fx;
+    const parts = buildRocket(id), rocket = new THREE.Group(); for (const p of parts) rocket.add(p.obj); scene.add(rocket); rocket.position.y = .3;
+    const plumes = [];
+    for (const part of parts) { if (!part.flames.length || part.st !== 0) continue; const groups = new Map(); for (const bl of part.flames) { const k = bl.parent; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(bl); }
+      for (const [par, bells] of groups) { const b0 = bells[0], bh = b0.geometry.parameters.height, rad = Math.max(...bells.map((q) => Math.hypot(q.position.x, q.position.z))) + b0.geometry.parameters.radiusBottom;
+        const pl = makePlume(rad, 'kero'); par.add(pl); pl.position.set(0, b0.position.y - bh / 2, 0); pl.visible = false; plumes.push(pl); } }
+    World.fx = keep.fx;
+    const use = (f) => { const k2 = Object.assign({}, R3), f2 = World.fx; R3.renderer = r; R3.cam = cam; R3.scene = scene; World.fx = fx; try { return f(); } finally { Object.keys(R3).forEach((k) => { R3[k] = k2[k] === undefined ? null : k2[k]; }); World.fx = f2; } };
+    const LIFT = 1.0, alt = (t) => { const u = Math.max(0, t - LIFT - .35); return 9 * u * u; };
+    let last = -1, aspect = 1;
+    const aim = (x, y, z) => {   // look at the rocket; on a wide screen keep it on the right, clear of the title
+      const dx = x - cam.position.x, dz = z - cam.position.z, d = Math.hypot(dx, dz) || 1, o = aspect > 1 ? d * Math.tan(Math.min(.36, .19 * aspect)) : 0;
+      cam.lookAt(x + dz / d * o, y, z - dx / d * o);
+    };
+    const step = (t, dt) => {   // smoke: the steam cloud rolling out of the trench at ignition, then the trail under the rocket
+      if (t < LIFT - .3) return; const R0 = Math.random, y = alt(t);
+      if (y < 60) for (let i = 0; i < Math.ceil(dt * 160); i++) { const sd = R0() < .5 ? -1 : 1, sp = 18 + R0() * 30; fx.puff((R0() - .5) * 10, 2, sd * (10 + R0() * 20), (R0() - .5) * 10, 3 + R0() * 6, sd * sp, 6, 26 + R0() * 22, 4 + R0() * 4, .9); }
+      for (let i = 0; i < Math.ceil(dt * 40); i++) fx.puff((R0() - .5) * 3, y - 6 - R0() * 10, (R0() - .5) * 3, (R0() - .5) * 4, -2 - R0() * 3, (R0() - .5) * 4, 4, 14 + R0() * 10, 3 + R0() * 3, .85);
+      fx.update(0, 0, dt);
+    };
+    return {
+      size(w, h) { aspect = w / Math.max(1, h); r.setSize(w, h, false); },
+      frame(t) {
+        use(() => {
+          if (t < last) { fx.list.length = 0; last = -1; }
+          if (last < 0) { for (let k = LIFT - .3; k < t; k += 1 / 30) step(k, 1 / 30); } else for (let k = last + 1 / 60; k <= t; k += 1 / 60) step(k, 1 / 60);
+          last = t;
+          const y = alt(t), on = t > LIFT - .25, thr = Math.min(1, Math.max(0, (t - LIFT + .25) / .4));
+          rocket.position.y = .3 + y;
+          for (const pl of plumes) { pl.visible = on; if (!on) continue; const rr = pl.userData.r, L = rr * (6 + 9 * thr) * (.94 + Math.random() * .12); pl.scale.set(rr * 1.05, Math.max(L, 4), rr * 1.05); pl.userData.outer.material.opacity = .55 * thr; pl.userData.inner.material.opacity = .85 * (.45 + .55 * thr); }
+          fire.intensity = on ? 6 * thr * (.9 + Math.random() * .2) : 0; fire.position.set(0, y - 4, 0);
+          beacon.visible = t % .8 < .4;
+          if (t < LIFT + .2) {                                    // shot 1: wide and low across the scrub, the rocket and tower against the dusk
+            cam.fov = 30; cam.position.set(150 - t * 12, 4, 210 - t * 16); aim(0, H * .55, 0);
+          } else {                                                // shot 2: nearer the pad, low, the whole rocket climbing out of its own cloud
+            const e = Math.min(1, (t - LIFT - .2) / 2.4); cam.fov = 38 - e * 4; cam.position.set(92 - e * 10, 3, 118 - e * 12); aim(0, y + H * (.36 + e * .1), 0);
+          }
+          cam.aspect = aspect; cam.updateProjectionMatrix();
+          r.render(scene, cam);
+        });
+      },
+      dispose() { try { r.dispose(); r.forceContextLoss(); } catch (e) { /* already gone */ } },
+    };
+  },
+};
 (window.__gateReady || Promise.resolve()).then(() => { Game.init(); if (window.DayPlay && DayPlay.active()) Game.dayInit(); });
 window.__rockets = { Game, World, Night, R3, ROCKETS, MISSIONS, MISSION, CHALLENGES, Ch, autopilot, judge, orbit, alt, local, setPlanet, startState, step, steerTo, vinf, mass, Boost, BACK, stepBooster, stageSep, ignite };
 })();

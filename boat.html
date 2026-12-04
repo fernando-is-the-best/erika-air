@@ -2884,6 +2884,65 @@ B.Game = function () {
   };
 })();
 
+// The intro movie (intro.js): two Unlimited Hydroplanes flat out down Lake Speedway, made with the game's own sea, course and boats
+window.GameIntro3D = {
+  track: 'Lake Speedway', vehicle: 'Unlimited Hydroplane', round: 'Heat 1',
+  setup(canvas) {
+    const W = new B.World(canvas), c = B.buildCourse('lake'), R = W.renderer, cam = W.cam;
+    W.build(c);
+    const spray = new B.Spray(W.root), foam = B.seaTex(R).foam, trails = new B.Trails(W.root, foam);
+    const mk = (cols, num, lane, s0, v) => { const b = new B.Boat('unl'), m = W.makeBoat('unl', cols, num, num === 7); W.root.add(m); let sh = null; try { sh = new B.BowSheets(m, foam); } catch (e) { /* no bow sheets */ }
+      return { b, m, sh, lane, s0, v, tr: trails.add(B.TYPES.unl.beam * .5) }; };
+    const fleet = [mk(B.TYPES.unl.col, 7, -9, 0, 58), mk(['#ffd400', '#10161c'], 21, 9, -14, 57.4)];
+    let last = -1, aspect = 1;
+    const put = (o, t) => {   // where each boat is at time t: on its lane, riding the waves, nose up a touch
+      const b = o.b, p = B.at(c, 120 + o.s0 + o.v * t), x = p.x + p.rx * o.lane, z = p.z + p.rz * o.lane, f = [Math.cos(p.h), Math.sin(p.h)], hl = b.T.len * .45;
+      const w = B.waveAt(x, z, t), slope = (B.waveAt(x + f[0] * hl, z + f[1] * hl, t) - B.waveAt(x - f[0] * hl, z - f[1] * hl, t)) / (2 * hl);
+      Object.assign(b, { x, z, h: p.h, y: w + .25, pitch: slope + .035 + Math.sin(t * 7 + o.s0) * .006, roll: Math.sin(t * 3.1 + o.lane) * .012, speed: o.v, u: o.v, plane: 1, thr: 1, air: false });
+      o.m.position.set(b.x, b.y, b.z); o.m.rotation.set(0, 0, 0); o.m.rotation.order = 'YZX'; o.m.rotation.y = -b.h; o.m.rotation.z = b.pitch; o.m.rotation.x = b.roll;
+    };
+    const step = (t, dt) => {   // wake, chine spray and the rooster tail, the same way the game throws them
+      const Rn = Math.random;
+      for (const o of fleet) {
+        put(o, t); const b = o.b, T = b.T, f = [Math.cos(b.h), Math.sin(b.h)], s = [-f[1], f[0]], v = b.speed, vx = f[0] * v, vz = f[1] * v;
+        trails.push(o.tr, b.x - f[0] * T.len * .48, b.z - f[1] * T.len * .48, b.h, t, v, false);
+        for (let n = v * .5 * dt; n > 0; n--) { if (n < 1 && Rn() > n) break;
+          for (const sd of [-1, 1]) { const out = 2 + v * .09 + Rn() * 2, along = T.len * (.15 - Rn() * .2); spray.emit(b.x + f[0] * along + s[0] * sd * T.beam * .5, b.y + .2, b.z + f[1] * along + s[1] * sd * T.beam * .5, vx * .5 + s[0] * sd * out, 1.5 + v * .05 + Rn() * 1.5, vz * .5 + s[1] * sd * out, .6 + v * .012, .8 + Rn() * .5, .5); } }
+        for (let m = v * .9 * dt; m > 0; m--) { if (m < 1 && Rn() > m) break;
+          const up = v * .26 * (.7 + Rn() * .5), sx = (Rn() - .5) * 3; spray.emit(b.x - f[0] * T.len * .52, b.y + .1, b.z - f[1] * T.len * .52, vx * .1 + s[0] * sx, up, vz * .1 + s[1] * sx, 1.8, 1.3 + Rn() * .8, .75); }
+      }
+      spray.update(dt);
+    };
+    return {
+      size(w, h) { aspect = w / Math.max(1, h); R.setSize(w, h, false); },
+      frame(t) {
+        if (t < last) last = -1;
+        if (last < 0) { for (let k = -1.2; k < t; k += 1 / 30) step(k, 1 / 30); }   // start with the spray already in the air
+        else for (let k = last + 1 / 60; k <= t; k += 1 / 60) step(k, 1 / 60);
+        last = t; trails.update(t);
+        for (const o of fleet) { put(o, t); if (o.sh) o.sh.update(o.b, t); if (o.m.userData.fan) o.m.userData.fan.rotation.x += .5; }
+        const me = fleet[0].b, f = [Math.cos(me.h), Math.sin(me.h)], sd = [-f[1], f[0]];
+        if (t < 1.5) {                                                 // shot 1: low on the water ahead, they come at you
+          const p = B.at(c, 120 + 58 * 1.75); cam.fov = 38;
+          cam.position.set(p.x + p.rx * -17, 1.1, p.z + p.rz * -17); cam.lookAt(me.x + f[0] * 4, me.y + 2.4, me.z + f[1] * 4);
+        } else {                                                       // shot 2: tracking alongside, the rooster tail behind
+          const e = Math.min(1, (t - 1.5) / 2), back = 4 + e * 6;
+          cam.fov = 46; cam.position.set(me.x - f[0] * back + sd[0] * -15, 2.6 + e * 1.4, me.z - f[1] * back + sd[1] * -15);
+          cam.lookAt(me.x + f[0] * 3, me.y + 3.3, me.z + f[1] * 3);
+        }
+        cam.aspect = aspect; cam.near = .3; cam.updateProjectionMatrix();
+        for (const y of W.buoys) y.g.visible = Math.hypot(y.x - cam.position.x, y.z - cam.position.z) > 40;   // no buoy right in front of the lens
+        const sz = R.getSize(new THREE.Vector2());
+        W.waterMat.uniforms.t.value = t; W.waterMat.uniforms.camXZ.value.set(cam.position.x, cam.position.z);
+        spray.mat.uniforms.sc.value = sz.y * R.getPixelRatio() / (2 * Math.tan(cam.fov * Math.PI / 360)); spray.mat.uniforms.nf.value = 2;
+        W.skyMesh.position.copy(cam.position); W.sun.target.position.set(me.x, 0, me.z);
+        if (W.buoyLamps) { const L = W.buoyLamps, pr = .5 + .5 * Math.sin(t * 3.4), pg = .5 + .5 * Math.sin(t * 3.4 + Math.PI); L.glows[0].opacity = .35 + .65 * pr; L.glows[1].opacity = .35 + .65 * pg; }
+        R.render(W.scene, cam);
+      },
+      dispose() { try { R.dispose(); R.forceContextLoss(); } catch (e) { /* already gone */ } },
+    };
+  },
+};
 (window.__gateReady || Promise.resolve()).then(() => { window.__boats = new B.Game(); if (window.DayPlay && DayPlay.active()) __boats.dayInit(); });
 </script>
 </body>

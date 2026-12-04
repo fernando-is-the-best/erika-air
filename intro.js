@@ -10,13 +10,13 @@
 // Everything is drawn here on a 2D canvas, so it needs no internet and no three.js.
 (function () {
   var GAMES = {
-    air:    { name: 'AIR',     line: 'Take to the skies',          color: '#ffb52e' },
-    race:   { name: 'RACING',  line: 'Lights out and away we go',  color: '#4aa3ff' },
-    moto:   { name: 'MOTO',    line: 'Lean in. Hold on.',          color: '#ff3b4a' },
-    boat:   { name: 'BOATS',   line: 'Full throttle on the water', color: '#2fd4c4' },
-    kart:   { name: 'KARTS',   line: 'Small karts. Big speed.',    color: '#ff6b3d' },
-    train:  { name: 'TRAINS',  line: 'All aboard',                 color: '#a78bfa' },
-    rocket: { name: 'ROCKETS', line: '3, 2, 1... liftoff!',        color: '#c6f24e' },
+    air:    { name: 'AIR',     line: 'Take to the skies',          color: '#ffb52e', tv: ['F-16C Fighting Falcon', 'Sunset patrol'] },
+    race:   { name: 'RACING',  line: 'Lights out and away we go',  color: '#4aa3ff', tv: ['F1 2026', 'Grand Prix · Race start'] },
+    moto:   { name: 'MOTO',    line: 'Lean in. Hold on.',          color: '#ff3b4a', tv: ['GP Bike 1000', 'MotoGP · Main straight'] },
+    boat:   { name: 'BOATS',   line: 'Full throttle on the water', color: '#2fd4c4', tv: ['Unlimited Hydroplane', 'World Series'] },
+    kart:   { name: 'KARTS',   line: 'Small karts. Big speed.',    color: '#ff6b3d', tv: ['KZ2 Shifter', 'Sunny Park · Round 1'] },
+    train:  { name: 'TRAINS',  line: 'All aboard',                 color: '#a78bfa', tv: ['Shinkansen N700', 'Night service'] },
+    rocket: { name: 'ROCKETS', line: '3, 2, 1... liftoff!',        color: '#c6f24e', tv: ['Falcon 9', 'Launch Complex · T-0'] },
   };
   var PAGES = { 'air.html': 'air', 'gp.html': 'race', 'moto.html': 'moto', 'boat.html': 'boat', 'kart.html': 'kart', 'train.html': 'train', 'rocket.html': 'rocket' };
   var me = document.currentScript;
@@ -35,6 +35,17 @@
   var holding = true, held = [];
   window.requestAnimationFrame = function (cb) { if (!holding) return realRAF(cb); held.push(cb); return -held.length; };
   window.cancelAnimationFrame = function (id) { if (id < 0) { if (held[-id - 1]) held[-id - 1] = null; } else realCAF(id); };
+  // The game waits for the intro: games start with (window.__gateReady || Promise.resolve()).then(init).
+  // Building a game's world is heavy work, and doing it in the middle of the intro made it freeze, so
+  // whatever the access check says, the game only starts once the intro is over.
+  var introOver, introOverP = new Promise(function (r) { introOver = r; }), gateP;
+  try {
+    Object.defineProperty(window, '__gateReady', {
+      configurable: true,
+      get: function () { return (gateP || Promise.resolve()).then(function (v) { return introOverP.then(function () { return v; }); }); },
+      set: function (v) { gateP = v; },
+    });
+  } catch (e) { introOver = function () {}; }
   function release() {
     if (!holding) return;
     holding = false;
@@ -57,7 +68,7 @@
   document.documentElement.appendChild(box);              // beside <body>, not in it, so the page below can be hidden
   // the page under the cover is hidden while the intro plays, so the browser doesn't spend time drawing it
   var hide = document.createElement('style');
-  hide.textContent = 'body{visibility:hidden!important}';
+  hide.textContent = 'body{display:none!important}';
   document.documentElement.appendChild(hide);
 
   // ---------- the intro music ----------
@@ -335,13 +346,19 @@
       brand: top ? words(top, '700 ' + bpx + 'px Saira, "Saira Condensed", Inter, sans-serif', bpx, '#ffffff', 'rgba(0,0,0,.6)', 12 * S, 12 * S + 4) : null,
       name: words(G.name, '800 italic ' + Math.round(big) + 'px "Saira Condensed", Saira, Impact, sans-serif', big, G.color, G.color, 40 * S),
       line: words(G.line, '600 ' + lineFont + 'px Inter, system-ui, sans-serif', lineFont, '#eef2f7', 'rgba(0,0,0,.7)', 10 * S) };
+    var tvf = Math.round(13 * S + 9), tvi = G.tv || ['', ''];
+    t.live = words('LIVE', '800 ' + tvf + 'px Inter, system-ui, sans-serif', tvf, '#ffffff', 'rgba(0,0,0,0)', 0);
+    t.bug = words((top ? top + ' ' : '') + G.name, '800 italic ' + tvf + 'px "Saira Condensed", Saira, Inter, sans-serif', tvf, '#ffffff', 'rgba(0,0,0,0)', 0);
+    var l1 = Math.round(18 * S + 12), l2 = Math.round(11 * S + 8);
+    t.l1 = words(tvi[0].toUpperCase(), '800 italic ' + l1 + 'px "Saira Condensed", Saira, Inter, sans-serif', l1, '#ffffff', 'rgba(0,0,0,0)', 0);
+    t.l2 = words(tvi[1].toUpperCase(), '700 ' + l2 + 'px Inter, system-ui, sans-serif', l2, '#0b0d12', 'rgba(0,0,0,0)', 0);
     if (key === 'rocket') t.digits = ['3', '2', '1'].map(function (n) { var px = Math.round(160 * S * 1.4); return words(n, '800 italic ' + px + 'px "Saira Condensed", sans-serif', px, G.color, 'rgba(0,0,0,0)', 0); });
     return t;
   }
   function sendTitles() {                               // the word pictures go to the worker as bitmaps
     var t = titles();
     if (!worker) { P.titles(t); return; }
-    var all = [t.brand, t.name, t.line].concat(t.digits || []).filter(Boolean);
+    var all = [t.brand, t.name, t.line, t.live, t.bug, t.l1, t.l2].concat(t.digits || []).filter(Boolean);
     Promise.all(all.map(function (o) { return createImageBitmap(o.img).then(function (b) { o.img = b; }); }))
       .then(function () { if (worker) worker.postMessage({ type: 'titles', titles: t }, all.map(function (o) { return o.img; })); }, function () { /* no title then */ });
   }
@@ -365,14 +382,41 @@
   function onResize() {
     measure();
     if (worker) worker.postMessage({ type: 'size', W: W, H: H, dpr: DPR }); else P.size({ W: W, H: H, dpr: DPR });
+    if (m3d) try { m3d.size(W, H); } catch (e) { /* ignore */ }
     sendTitles();
   }
   window.addEventListener('resize', onResize);
 
+  // ---------- the real 3D movie ----------
+  // A game can give a movie made with its own 3D world: window.GameIntro3D = { track, vehicle, round, setup(canvas) }
+  // where setup returns { frame(t), size(w, h), dispose() }. Then that plays under the TV-style graphics.
+  // If a game has none (or it fails), the drawn movie plays instead.
+  var m3d = null, raf3d = 0, cv3 = null;
+  function setup3d() {
+    var g = window.GameIntro3D;
+    if (!g || !window.THREE || still) return;
+    try {
+      cv3 = document.createElement('canvas');
+      cv3.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block';
+      box.insertBefore(cv3, cv);
+      m3d = g.setup(cv3); m3d.size(W, H); m3d.frame(0);   // the first picture also gets the graphics card ready
+      if (g.vehicle) G.tv = [g.vehicle, [g.track, g.round].filter(Boolean).join(' · ')];
+      if (worker) worker.postMessage({ type: 'overlay', on: true }); else P.overlay(true);
+    } catch (e) {
+      if (window.console) console.warn('intro 3D movie failed, playing the drawn one', e);
+      m3d = null; if (cv3 && cv3.parentNode) cv3.parentNode.removeChild(cv3);
+    }
+  }
+  function frame3d() {
+    if (done || !m3d) return;
+    try { m3d.frame(Math.max(0, Math.min(LONG, (clock() - epoch) / 1000))); } catch (e) { /* keep the last picture */ }
+    raf3d = realRAF(frame3d);
+  }
   function begin() {                                    // start (or start again) the movie and its music together
     epoch = clock() + 80; window.__introBegun = performance.now();
     if (worker) worker.postMessage({ type: 'start', epoch: epoch });
     else { realCAF(raf); raf = realRAF(frame); }
+    if (m3d) { realCAF(raf3d); raf3d = realRAF(frame3d); }
     startMusic(epoch);
     clearTimeout(endTimer);
     endTimer = setTimeout(finish, (still ? 2.2 : LONG) * 1000 + 80);
@@ -382,14 +426,14 @@
     P.frame(Math.max(0, (clock() - epoch) / 1000));
     raf = realRAF(frame);
   }
-  window.__gameIntroAt = function (t) { if (!P) return; done = true; realCAF(raf); clearTimeout(endTimer); P.frame(t); };   // for screenshots (page mode only)
+  window.__gameIntroAt = function (t) { if (!P) return; done = true; realCAF(raf); realCAF(raf3d); clearTimeout(endTimer); if (m3d) m3d.frame(t); P.frame(t); };   // for screenshots (page mode only)
 
   // The hand-over to the game: the intro's last picture stays on screen while the game wakes up behind it
   // (its first frames are the slow ones), and only once the game is drawing smoothly does the cover fade away.
   var leaving = false;
   function finish() {
     if (leaving) return;
-    leaving = done = true; realCAF(raf); clearTimeout(endTimer); stopMusic();
+    leaving = done = true; realCAF(raf); realCAF(raf3d); clearTimeout(endTimer); stopMusic();
     if (worker) worker.postMessage({ type: 'stop' });  // the worker stops drawing; its last picture stays
     ['keydown', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (e) { window.removeEventListener(e, skip, true); });
     window.removeEventListener('resize', onResize);
@@ -406,7 +450,11 @@
   function fade() {
     box.style.opacity = '0';   // the cover still catches the click that follows a skip tap, so it can't hit a menu button
     var w = worker;
-    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); if (w) w.terminate(); }, 400);
+    setTimeout(function () {
+      if (box.parentNode) box.parentNode.removeChild(box); if (w) w.terminate();
+      if (m3d) { try { m3d.dispose(); } catch (e) { /* ignore */ } m3d = null; }
+      introOver();                                      // now the game may build its world (see "the game waits" above)
+    }, 400);
     window.dispatchEvent(new Event('game-intro-done'));
   }
   // while the intro is on, keys and taps belong to it, not to the game behind
@@ -446,6 +494,7 @@
     fontsReady.then(go, go);
     function go() {
       if (done) return;
+      setup3d();
       sendTitles();
       Promise.race([recordMusic(), new Promise(function (r) { setTimeout(r, 500); })]).then(begin, begin);   // a short wait so the music can start with the picture
     }
@@ -455,7 +504,7 @@
   // then the movie keeps playing smoothly even while the page is busy building the game, which used to make
   // the intro stutter and freeze. On browsers without that, it runs on the page as before.
   function painter(scope) {
-    var cv, ctx, W = 0, H = 0, S = 1, DPR = 1, key, G, LONG, still, TI = null, cache = {};
+    var cv, ctx, W = 0, H = 0, S = 1, DPR = 1, key, G, LONG, still, TI = null, cache = {}, overlay = false;
     // ---------- helpers ----------
     function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
     function ease(x) { x = clamp(x); return 1 - Math.pow(1 - x, 3); }
@@ -879,12 +928,46 @@
       var b = H * .07 * (1 - ease((t - LONG + .5) / .4));
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, b); ctx.fillRect(0, H - b, W, b);
     }
+    // TV-style graphics, like a sports broadcast: a LIVE bug in the corner and a name strip along the bottom
+    function tv(t) {
+      if (!TI || !TI.bug) return;
+      var top = H * .07 * (1 - ease((t - LONG + .5) / .4)) + 12 * S + 6, left = 14 * S + 10;
+      var a = ease((t - .25) / .35);
+      if (a > 0) {
+        ctx.save(); ctx.globalAlpha = a; ctx.translate((1 - a) * -40 * S, 0);
+        var bh = Math.max(TI.live.h, TI.bug.h) * .62, lw = TI.live.w * .8 + bh * .6, bw = TI.bug.w * .9 + 18 * S;
+        ctx.fillStyle = '#e10600'; ctx.fillRect(left, top, lw, bh);
+        if (t % 1 < .6) circle(left + bh * .3, top + bh / 2, bh * .12, '#fff');
+        ctx.drawImage(TI.live.img, left + bh * .45 + (lw - bh * .45 - TI.live.w) / 2, top + bh / 2 - TI.live.h / 2, TI.live.w, TI.live.h);
+        ctx.fillStyle = 'rgba(8,10,14,.82)'; ctx.fillRect(left + lw, top, bw, bh);
+        ctx.fillStyle = G.color; ctx.fillRect(left + lw, top + bh - 3 * S, bw, 3 * S);
+        ctx.drawImage(TI.bug.img, left + lw + (bw - TI.bug.w) / 2, top + bh / 2 - TI.bug.h / 2, TI.bug.w, TI.bug.h);
+        ctx.restore();
+      }
+      var b = ease((t - 1.75) / .45);                   // the name strip slides in from the left
+      if (b > 0 && TI.l1) {
+        var sc = Math.min(1, (W - 32) / (Math.max(TI.l1.w, TI.l2.w) + 40 * S)), bottom = H - H * .07 * (1 - ease((t - LONG + .5) / .4)) - 20 * S - 10;
+        var w = (Math.max(TI.l1.w, TI.l2.w) * .97 + 40 * S) * sc, h1 = TI.l1.h * .62 * sc, h2 = TI.l2.h * .62 * sc, x = left - (1 - b) * (w + 40), y = bottom - h1 - h2;
+        ctx.save(); ctx.globalAlpha = b;
+        ctx.fillStyle = 'rgba(8,10,14,.86)'; shape([x, y, x + w, y, x + w - 10 * S, y + h1, x, y + h1, 'z'], 'rgba(8,10,14,.86)');
+        ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(x, y + h1, w - 10 * S, h2);
+        ctx.fillStyle = G.color; ctx.fillRect(x, y, 6 * S, h1 + h2);
+        ctx.drawImage(TI.l1.img, x + 14 * S + 2, y + h1 / 2 - TI.l1.h * sc / 2, TI.l1.w * sc, TI.l1.h * sc);
+        ctx.drawImage(TI.l2.img, x + 14 * S + 2, y + h1 + h2 / 2 - TI.l2.h * sc / 2, TI.l2.w * sc, TI.l2.h * sc);
+        ctx.restore();
+      }
+    }
     function draw(t) {
       ctx.clearRect(0, 0, W, H);
-      SCENES[key](t);
+      if (!overlay) SCENES[key](t);                     // with a 3D movie underneath, this canvas only carries the graphics
+      else if (key === 'rocket' && t < 1) {             // ...and the rocket's big 3, 2, 1
+        var n = 3 - Math.floor(t * 3), f = (t * 3) % 1, dg = TI && TI.digits && TI.digits[3 - n];
+        if (dg) { ctx.save(); ctx.globalAlpha = 1 - f; ctx.translate(W > H ? W * .32 : W * .5, H * .45); var k = (1 + f * .4) / 1.4; ctx.scale(k, k); pic(dg, 0, 0); ctx.restore(); }
+      }
       var v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .75);   // dark edges
-      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.5)');
+      v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,' + (overlay ? .35 : .5) + ')');
       ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+      tv(t);
       title(t);
       bars(t);
     }
@@ -902,6 +985,7 @@
         ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
       },
       titles: function (o) { TI = o; },
+      overlay: function (on) { overlay = !!on; },
       frame: frame,
     };
     // In a worker: draw on our own, every screen refresh, even while the page is busy loading the game
@@ -918,6 +1002,7 @@
         if (m.type === 'init') { api.init(m); loop(); }
         else if (m.type === 'size') api.size(m);
         else if (m.type === 'titles') api.titles(m.titles);
+        else if (m.type === 'overlay') api.overlay(m.on);
         else if (m.type === 'start') epoch = m.epoch;
         else if (m.type === 'stop') stopped = true;
       else if (m.type === 'times') scope.postMessage({ type: 'times', times: times });

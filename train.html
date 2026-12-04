@@ -1540,6 +1540,46 @@ const Game = {
   },
 };
 window.__trains = { Game, R3, World, TRAINS, LINES, SERVICES, CHALLENGES, Ch, raceTime, Cr, spec, getLine, bookTimes, trackPos, limUnder };
+// The intro movie (intro.js): the real Shinkansen N700 flying through a station on High Speed One, made with the game's
+// own line, world and train on the intro's canvas. The game's renderer and world are set up fresh after the intro, as usual.
+window.GameIntro3D = {
+  track: 'High Speed One', vehicle: 'Shinkansen N700', round: '300 km/h',
+  setup(canvas) {
+    const keep = Object.assign({}, R3), real = $('view');
+    real.id = 'view-game'; canvas.id = 'view';                 // initRenderer() draws on #view: point it at the intro's canvas for now
+    try { initRenderer(); } finally { canvas.id = ''; real.id = 'view'; }
+    const r = R3.renderer, scene = R3.scene, cam = R3.cam, Ln = getLine('highspeed'), T = spec('bullet');
+    World.build(Ln, 'day');
+    const st = Ln.stations[1].s, cars = makeTrain(T); cars.forEach((m) => R3.world.add(m));
+    const V = 72, at = (t) => st - 60 + V * t;                  // 260 km/h: the nose passes the end of the platform at about 1.7 s
+    for (let n = 0; n < 14; n++) World.update(st);
+    const mine = Object.assign({}, R3); Object.keys(R3).forEach((k) => { R3[k] = keep[k] === undefined ? null : keep[k]; });
+    const use = (f) => { const k2 = Object.assign({}, R3); Object.assign(R3, mine); try { return f(); } finally { Object.keys(R3).forEach((k) => { R3[k] = k2[k] === undefined ? null : k2[k]; }); } };
+    let aspect = 1;
+    return {
+      size(w, h) { aspect = w / Math.max(1, h); r.setSize(w, h, false); },
+      frame(t) {
+        use(() => {
+          const s = at(t); placeTrain(cars, Ln, s, TRACK_OFF, 1);
+          const nose = trackPos(Ln, s, TRACK_OFF);
+          if (t < 1.45) {                                         // shot 1: low by the track past the platform end, the nose coming straight at you
+            const c = trackPos(Ln, st + 64, TRACK_OFF + 5); cam.fov = 34;
+            cam.position.set(c.x, c.y + 1.3, c.z); const l = trackPos(Ln, s - 10, TRACK_OFF); cam.lookAt(l.x, l.y + 3.2, l.z);
+          } else {                                                // shot 2: alongside, the long white train streaking by
+            const e = Math.min(1, (t - 1.45) / 2.1), c = trackPos(Ln, s - 30 - e * 25, TRACK_OFF + 9 + e * 4); cam.fov = 44;
+            cam.position.set(c.x, c.y + 2.4 + e * 1.5, c.z); const l = trackPos(Ln, s - 18, TRACK_OFF); cam.lookAt(l.x, l.y + 3.6, l.z);
+          }
+          cam.aspect = aspect; cam.near = .3; cam.updateProjectionMatrix();
+          Game.light(nose); World.update(s); r.render(scene, cam);
+        });
+      },
+      dispose() {
+        use(() => { World.dispose(); World.Ln = null; World.tod = null; });
+        try { r.dispose(); r.forceContextLoss(); } catch (e) { /* already gone */ }
+      },
+    };
+  },
+};
 (window.__gateReady || Promise.resolve()).then(() => { Game.init(); if (window.DayPlay && DayPlay.active()) Game.dayInit(); });
 })();
 </script>
