@@ -894,6 +894,24 @@ const World = {
     const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); gg.setIndex(idx); gg.computeVertexNormals();
     this.groundMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true });
     g.add(new THREE.Mesh(gg, this.groundMat));
+    // the Florida beach, close up: the ground grid is far too coarse for it, so a ribbon follows the coastline 25 km either way with
+    // dry sand, wet sand at the waterline, a broken white line of surf, then turquoise shallows fading out to the deep blue
+    this.coastMat = null;
+    if (kind === 'cape') {
+      const coastX = (z) => 1400 + (fbm(z / 2500, 1, 4) - .5) * 900;
+      const bands = [[-80, [200, 186, 146]], [-40, [226, 212, 172]], [-14, [208, 192, 150]], [-3, [150, 134, 100]], [0, [120, 150, 140]], [5, [232, 236, 234]], [13, [200, 222, 222]],
+        [22, [64, 170, 176]], [140, [44, 128, 152]], [520, [30, 70, 110]]];
+      const cp = [], cc = [], ci = [], NB = bands.length, step = 25, zs = [];
+      for (let z = -25e3; z <= 25e3; z += step) zs.push(z);
+      zs.forEach((z) => { const cx = coastX(z), foam = .55 + .45 * fbm(z / 60, 7, 3), wet = .8 + .2 * fbm(z / 140, 3, 2);
+        bands.forEach(([o, c]) => { const x = cx + o, y = -(x * x + z * z) / (2 * RE) + .25 + (o > 0 ? 1.5 * smooth(0, 80, o) : 0); cp.push(x, y, z);   // lifted a little more out to sea so it never flickers into the ground below
+          let k = c; if (o === 5 || o === 13) k = [lerp(170, c[0], foam), lerp(200, c[1], foam), lerp(205, c[2], foam)]; else if (o === -3) k = c.map((v) => v * wet);
+          cc.push(Math.pow(k[0] / 255, 2.2), Math.pow(k[1] / 255, 2.2), Math.pow(k[2] / 255, 2.2)); }); });
+      for (let r = 0; r < zs.length - 1; r++) for (let b = 0; b < NB - 1; b++) { const a = r * NB + b, c2 = a + NB; ci.push(a, c2, a + 1, a + 1, c2, c2 + 1); }
+      const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cg.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); cg.setIndex(ci); cg.computeVertexNormals();
+      this.coastMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      g.add(new THREE.Mesh(cg, this.coastMat));
+    }
     // the sea: a big shiny disc just below the land, also curved
     const wg = new THREE.CircleGeometry(Rg, 96); wg.rotateX(-Math.PI / 2); const wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) { const x = wp.getX(i), z = wp.getZ(i); wp.setY(i, -(x * x + z * z) / (2 * RE) - .6); } wg.computeVertexNormals();
     this.seaMat = new THREE.MeshPhongMaterial({ color: 0x1c4f78, specular: 0x9fc4e0, shininess: 60, transparent: true, map: canvasTex(256, 256, (x, w, h) => { x.fillStyle = '#7f9fb5'; x.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { x.fillStyle = 'rgba(255,255,255,' + Math.random() * .25 + ')'; x.fillRect(Math.random() * w, Math.random() * h, 6 + Math.random() * 10, 1); } }, [900, 900]) });
@@ -1760,7 +1778,7 @@ const Game = {
     { const vUp = (c.vx * Math.cos(up) + c.vy * Math.sin(up)); if (c.R.legs && !c.landed && c.t > 5 && vUp < -2 && h < 1500) c.legsOut = true; if ((c.landed && c.flown) || c.id === 'grasshopper' || c.id === 'newshepard') c.legsOut = true;   // the rocket's own legs come out for the landing (Grasshopper and New Shepard stand on fixed legs)
       for (const p of World.parts) if (p.legs && !p.dropped) swingLegs(p.legs, c.legsOut, menu ? 9 : dt || .016); }
     World.site.position.set(RE * Math.cos(pa) - F.x, RE * Math.sin(pa) - F.y, 0); World.site.rotation.set(0, 0, pa - Math.PI / 2);
-    const gk = 1 - smooth(25e3, 70e3, h); World.site.visible = gk > .01; World.groundMat.opacity = gk; World.seaMat.opacity = gk; World.groundMat.depthWrite = gk > .99; World.seaMat.depthWrite = gk > .99;
+    const gk = 1 - smooth(25e3, 70e3, h); World.site.visible = gk > .01; World.groundMat.opacity = gk; if (World.coastMat) World.coastMat.opacity = gk; World.seaMat.opacity = gk; World.groundMat.depthWrite = gk > .99; World.seaMat.depthWrite = gk > .99;
     World.earth.position.set(-F.x, -F.y, 0); World.earth.rotation.set(0, 0, pa - Math.PI / 2 + Math.PI / 2 - Math.PI / 2); World.earth.rotation.z = pa;
     World.clouds.position.copy(World.earth.position); World.clouds.rotation.z = pa + .2; World.clouds.material.opacity = smooth(14e3, 45e3, h) * .85; World.clouds.visible = h > 14e3;
     World.atmo.position.copy(World.earth.position); World.atmo.visible = h > 92e3; World.atmo.material.uniforms.k.value = smooth(92e3, 180e3, h);
