@@ -376,7 +376,29 @@ function buildWorld(T) {
   // ground
   const gcol = '#' + S.ground.toString(16).padStart(6, '0'), gcol2 = '#' + S.ground2.toString(16).padStart(6, '0');
   const grassT = canvasTex(256, 256, (x, w, h) => { x.fillStyle = gcol; x.fillRect(0, 0, w, h); x.fillStyle = gcol2; for (let i = 0; i < 8; i += 2) x.fillRect(i * 32, 0, 32, h); noiseFill(x, 0, 0, 'transparent', 0, 0, 1); const r = rng(9); for (let i = 0; i < 3000; i++) { x.fillStyle = r() < .5 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.05)'; x.fillRect(r() * w, r() * h, 2, 2); } }, [140, 140]);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshLambertMaterial({ map: grassT })); ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; ground.receiveShadow = true; g.add(ground);
+  // big soft patches of lighter and darker ground (drier and lusher grass, or paler and redder sand), two sizes, laid over the
+  // repeating grass in world space so the field never looks tiled; plus little clumps of clover and daisies (pebbles in the desert)
+  const desertG = T.t.sky === 'desert';
+  const macroT = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); const r = rng(77);
+    for (let i = 0; i < 40; i++) { const px = r() * w, py = r() * h, rad = 10 + r() * 24, v = r() < .5 ? 0 : 255, a = .3 + r() * .3;
+      for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { const gr = x.createRadialGradient(px + ox, py + oy, 0, px + ox, py + oy, rad); gr.addColorStop(0, `rgba(${v},${v},${v},${a})`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); x.fillStyle = gr; x.fillRect(px + ox - rad, py + oy - rad, rad * 2, rad * 2); } } }, [1, 1]);
+  macroT.encoding = THREE.LinearEncoding;
+  const tuftT = canvasTex(128, 128, (x, w, h) => { x.clearRect(0, 0, w, h); const r = rng(31);
+    for (let i = 0; i < 12; i++) { const cx = r() * w, cy = r() * h, n = 3 + (r() * 6) | 0;
+      for (let k = 0; k < n; k++) { const px = cx + (r() - .5) * 7, py = cy + (r() - .5) * 7;
+        x.fillStyle = desertG ? ['#8a5a32', '#b98a5c', '#e2c49c'][(r() * 3) | 0] : S.night ? '#2a4a30' : r() < .3 ? '#f4f1e4' : r() < .5 ? '#f3d34a' : '#3f7d2c';
+        x.beginPath(); x.arc(px, py, desertG ? .8 + r() * 1.4 : .7 + r() * 1.1, 0, 6.283); x.fill(); } } }, [1, 1]);
+  const groundMat = new THREE.MeshLambertMaterial({ map: grassT });
+  groundMat.onBeforeCompile = (sh) => {
+    sh.uniforms.macroMap = { value: macroT }; sh.uniforms.tuftMap = { value: tuftT };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;\nuniform sampler2D macroMap, tuftMap;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float gm = texture2D(macroMap, vGW / 120.0).r * .6 + texture2D(macroMap, vGW / 37.0 + .37).r * .4;
+        diffuseColor.rgb *= clamp(1.0 + (gm - .5) * 1.6, .6, 1.4);
+        vec4 tf = mapTexelToLinear(texture2D(tuftMap, vGW / 14.0)); diffuseColor.rgb = mix(diffuseColor.rgb, tf.rgb, tf.a * .85);`);
+  };
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), groundMat); ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; ground.receiveShadow = true; g.add(ground);
   // the track ribbon, the run-off and the kerbs
   const P = T.P, N = T.N;
   const asph = canvasTex(256, 256, (x, w, h) => { noiseFill(x, w, h, S.night ? '#2b2f36' : '#3b3f46', .16, 9000, 3); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h); }, [1, 1]);
