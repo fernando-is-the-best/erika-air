@@ -5183,6 +5183,23 @@ CircuitWorld.prototype.build3D = function (root) {
       for (let k = 0; k < prof.length - 1; k++) m.quad(at(i, s * prof[k][0], prof[k][1]), at(j, s * prof[k][0], prof[k][1]), at(j, s * prof[k + 1][0], prof[k + 1][1]), at(i, s * prof[k + 1][0], prof[k + 1][1]), col);
     }
   }
+  // Moto: rubber on the kerbs. Bikes clip the inside kerb at every apex with the tyre leaned right over, so the paint there is
+  // smudged dark with rubber, heaviest in the tightest part of the bend
+  if (MOTO && this.walls !== 'both') {
+    m.use('marks');
+    const kr = mulberry32(this.key.length * 71 + N), dark = hex('#15130f');
+    for (let i = 0; i < N; i++) {
+      const c = this.curv[i], ac = Math.abs(c); if (ac < 1 / 200) continue;
+      const sIn = c > 0 ? 1 : -1;                                   // the inside of the bend
+      if (this.walls === 'outside' && sIn === this.outside) continue;
+      const k = Math.min(1, (ac - 1 / 200) / (1 / 60 - 1 / 200)); if (kr() > .35 + k * .6) continue;
+      const j = i + 1, prof = [[hw - .05, .055], [hw + .35, .12], [hw + 1.0, .1]], u0 = kr() * .6;
+      for (let q = 0; q < prof.length - 1; q++) {
+        const a = prof[q], b = prof[q + 1];
+        m.quadUV(at(i, sIn * a[0], a[1] + .006), at(j, sIn * a[0], a[1] + .006), at(j, sIn * b[0], b[1] + .006), at(i, sIn * b[0], b[1] + .006), dark, u0 + q * .2, i * .17, u0 + q * .2 + .2, i * .17 + .17);
+      }
+    }
+  }
   // green painted run-off strip just outside the kerbs (between kerb and gravel/grass)
   m.use('paint');
   for (let i = 0; i < N; i += 2) {
