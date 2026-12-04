@@ -2042,6 +2042,15 @@ function makeTextures() {
     }
     for (let k = 0; k < 500; k++) { g.fillStyle = `rgba(255,255,255,${(.5 + r() * .5) * (1 - k / 500)})`; g.fillRect(r() * s, r() * s * (.2 + .8 * k / 500), 1, 1); }   // loose stones, thinning out
   }, { seed: 43 });
+  // marbles: little balls of worn-off rubber that the cars flick off the racing line; they pile up off-line on the outside of corners
+  // (alpha texture of round black crumbs, denser toward the outside edge at u = 1)
+  TEX.marbles = canvasTex(128, (g, s, r) => {
+    g.clearRect(0, 0, s, s);
+    for (let k = 0; k < 900; k++) { const u = Math.pow(r(), .5), x = u * s, y = r() * s, rad = .5 + r() * 1.3;
+      g.fillStyle = `rgba(255,255,255,${(.3 + r() * .5) * u * u})`; g.beginPath(); g.arc(x, y, rad, 0, 7); g.fill(); g.beginPath(); g.arc(x, y - s, rad, 0, 7); g.fill(); g.beginPath(); g.arc(x, y + s, rad, 0, 7); g.fill(); }
+    const gr = g.createLinearGradient(0, 0, s, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.6, 'rgba(255,255,255,.07)'); gr.addColorStop(1, 'rgba(255,255,255,.16)');
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);   // a faint dark film under the crumbs
+  }, { seed: 47 });
   TEX.marks = canvasTex(64, (g, s, r) => {
     g.clearRect(0, 0, s, s);
     for (let k = 0; k < 26; k++) {
@@ -2199,6 +2208,7 @@ function makeMaterials() {
   MAT.asphalt = macro(std({ map: TEX.asphalt, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(.3, .3), roughness: .86 }), 'asphalt', 70, .14, 0);
   MAT.grass = macro(std({ map: TEX.grassC, normalMap: TEX.grassN, normalScale: new THREE.Vector2(.8, .8), roughness: 1 }), 'grass', 55, .22, .07);
   MAT.dust = std({ map: TEX.dust, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  MAT.marbles = std({ map: TEX.marbles, transparent: true, depthWrite: false, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
   MAT.paint = std({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
@@ -2216,7 +2226,7 @@ function makeMaterials() {
   MAT.glass = std({ roughness: .05, metalness: .9 });
   MAT.water = std({ color: '#1d4a63', roughness: .22, metalness: 0, envMapIntensity: .45 }); CAR_ENV_MATS.add(MAT.water);
   Object.assign(LAYER, {
-    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
+    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, marbles: { mat: MAT.marbles, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
     paint: { mat: MAT.paint, uv: [1, 1] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
     concrete: { mat: MAT.concrete, uv: [3, 1.2], cast: true }, metal: { mat: MAT.metal, uv: [1, 1], cast: true },
     facade: { mat: MAT.facade, uv: [4, 3.2], cast: true }, crowd: { mat: MAT.crowd, uv: [9, 4.5] },
@@ -5320,6 +5330,20 @@ CircuitWorld.prototype.build3D = function (root) {
           const i0 = i + Math.round(len * (.1 + fr() * .5)), L = Math.round((12 + fr() * 14) / this.seg), out0 = hw + 2 + fr() * 2, bar = this.barrier[s > 0 ? 1 : 0][((i0 % N) + N) % N] || hw + 14, out1 = Math.max(out0 + 3, bar - 2 - fr() * 3), w = .18 + fr() * .2;
           for (let k = 0; k < L; k += 2) { const t0 = k / L, t1 = Math.min(1, (k + 2) / L), o0 = out0 + (out1 - out0) * Math.sqrt(t0), o1 = out0 + (out1 - out0) * Math.sqrt(t1);
             m.quadUV(at(i0 + k, s * (o0 - w), .04), at(i0 + k + 2, s * (o1 - w), .04), at(i0 + k + 2, s * (o1 + w), .04), at(i0 + k, s * (o0 + w), .04), fc, .3, t0, .5, t1); } } } }
+  }
+  // marbles off the racing line: through each corner the cars throw off crumbs of rubber that collect on the outside of the line,
+  // between it and the track edge, thickest just after the apex
+  {
+    m.use('marbles'); const Wn = Math.max(2, Math.round(16 / this.seg));
+    for (let i = 0; i < N; i += 2) { const j = (i + 2) % N;
+      let k0 = 0, k1 = 0; for (let q = -Wn; q <= Wn; q++) { k0 += this.curv[(i + q + N) % N]; k1 += this.curv[(j + q + N) % N]; } k0 /= 2 * Wn + 1; k1 /= 2 * Wn + 1;
+      const amt = Math.min(1, Math.max(Math.abs(k0), Math.abs(k1)) * 26); if (amt < .06) continue;
+      const s = (k0 + k1) > 0 ? -1 : 1, in0 = rl[i] + s * 1.8, in1 = rl[j] + s * 1.8, out0 = s * (hw - .35), out1 = s * (hw - .35);
+      if ((out0 - in0) * s < 1 || (out1 - in1) * s < 1) continue;
+      const v0 = i * this.seg / 9, v1 = (i + 2) * this.seg / 9, c = hex('#141414');
+      const [p0, p1, p2, p3] = s > 0 ? [at(i, in0, .057), at(i, out0, .057), at(j, out1, .057), at(j, in1, .057)] : [at(i, out0, .057), at(i, in0, .057), at(j, in1, .057), at(j, out1, .057)];
+      m.quadUV(p0, p1, p2, p3, c, s > 0 ? 0 : amt, v0, s > 0 ? amt : 0, v1);   // u runs 0 (line) to amt (edge): fewer crumbs where the bend is gentle
+    }
   }
   // gravel dragged back onto the track: where a gravel trap ends, cars that ran wide rejoin and leave a fan of pale grit and stones
   // across the kerb and the edge of the track, thinning out over the next 20 m or so
