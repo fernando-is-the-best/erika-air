@@ -236,23 +236,58 @@
       noise(T + .85, 2.6, .5, 'lowpass', 120, { to: 400, a: .4, hold: .5 }); tone('sine', 45, T + .85, 2.4, .35, { a: .3, rel: .5 });
     }
   }
-  var ac = null, master = null, chip = null;
+  // The music is recorded once, ahead of time, into a ready-made sound clip (an OfflineAudioContext renders
+  // all the instruments while the page loads), and that clip is what plays. Playing one clip is light work,
+  // so the sound never crackles even on slow phones. The clip is also kept on the device (Cache Storage),
+  // so the next visit doesn't even need to record it.
+  var MUSIC_V = 'intro-music-1';                         // change this when the tune changes
+  var clipP = null;
+  function recordMusic() {
+    if (clipP) return clipP;
+    var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC || !musicLevel()) return (clipP = Promise.resolve(null));
+    var SR = 44100, len = Math.ceil(SR * (LONG + .5)), url = 'https://intro.local/' + MUSIC_V + '/' + key + '.pcm';
+    function fresh() {
+      var oc = new OAC(2, len, SR);
+      score(oc, masterChain(oc, 1), .02, key);
+      return new Promise(function (ok, no) { oc.oncomplete = function (e) { ok(e.renderedBuffer); }; var r = oc.startRendering(); if (r && r.then) r.then(ok, no); })
+        .then(function (buf) {
+          var both = new Float32Array(buf.length * 2); both.set(buf.getChannelData(0)); both.set(buf.getChannelData(1), buf.length);
+          if (window.caches) caches.open(MUSIC_V).then(function (c) { return c.put(url, new Response(both.buffer)); }).catch(function () { /* fine */ });
+          return { L: buf.getChannelData(0), R: buf.getChannelData(1), sr: SR };
+        });
+    }
+    clipP = (window.caches ? caches.open(MUSIC_V).then(function (c) { return c.match(url); }).then(function (r) { return r ? r.arrayBuffer() : null; }) : Promise.resolve(null))
+      .catch(function () { return null; })
+      .then(function (ab) {
+        if (ab && ab.byteLength === len * 8) { var f = new Float32Array(ab); return { L: f.subarray(0, len), R: f.subarray(len), sr: SR }; }
+        return fresh();
+      })
+      .catch(function () { return null; });
+    if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { if (/^intro-music-/.test(k) && k !== MUSIC_V) caches.delete(k); }); }).catch(function () {});
+    return clipP;
+  }
+  var ac = null, master = null, chip = null, src = null;
   function clock() { return (performance.timeOrigin || 0) + performance.now(); }   // the same clock the worker uses
   function startMusic(epoch) {                          // epoch: the moment the movie starts (clock() time)
     var lvl = musicLevel();
     if (!lvl || !(window.AudioContext || window.webkitAudioContext)) return;
     try {
-      if (!ac) {
-        ac = new (window.AudioContext || window.webkitAudioContext)();
-        master = masterChain(ac, lvl);
-      }
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = lvl; master.connect(ac.destination); }
     } catch (e) { return; }
     function play() {
-      var T = ac.currentTime + (epoch - clock()) / 1000;  // line the music up with the picture
-      if (T < ac.currentTime - .15) return;               // the page was too busy: better no music than music out of step
-      score(ac, master, Math.max(T, ac.currentTime), key); if (chip) { chip.remove(); chip = null; }
+      recordMusic().then(function (clip) {
+        if (!clip || done || ac.state !== 'running') return;
+        var buf = ac.createBuffer(2, clip.L.length, clip.sr);
+        buf.getChannelData(0).set(clip.L); buf.getChannelData(1).set(clip.R);
+        if (src) { try { src.stop(); } catch (e) { /* ignore */ } }
+        src = ac.createBufferSource(); src.buffer = buf; src.connect(master);
+        var late = (clock() - epoch) / 1000;                // the clip joins in step with the picture, even if it's ready late
+        if (late < 0) src.start(ac.currentTime - late); else if (late < LONG - .4) src.start(ac.currentTime, late); else return;
+        if (chip) { chip.remove(); chip = null; }
+      });
     }
-    if (ac.state === 'running') { play(); return; }     // allowed straight away: schedule it now, before the game starts loading
+    if (ac.state === 'running') { play(); return; }
     try { ac.resume(); } catch (e) { /* ignore */ }
     setTimeout(function () {
       if (done) return;
@@ -349,19 +384,34 @@
   }
   window.__gameIntroAt = function (t) { if (!P) return; done = true; realCAF(raf); clearTimeout(endTimer); P.frame(t); };   // for screenshots (page mode only)
 
+  // The hand-over to the game: the intro's last picture stays on screen while the game wakes up behind it
+  // (its first frames are the slow ones), and only once the game is drawing smoothly does the cover fade away.
+  var leaving = false;
   function finish() {
-    if (done && !box.parentNode) return;
-    done = true; realCAF(raf); clearTimeout(endTimer); stopMusic(); release(); if (hide.parentNode) hide.parentNode.removeChild(hide);
-    box.style.opacity = '0';   // the cover still catches the click that follows a skip tap, so it can't hit a menu button
+    if (leaving) return;
+    leaving = done = true; realCAF(raf); clearTimeout(endTimer); stopMusic();
+    if (worker) worker.postMessage({ type: 'stop' });  // the worker stops drawing; its last picture stays
     ['keydown', 'keyup', 'pointerdown', 'mousedown', 'touchstart', 'click'].forEach(function (e) { window.removeEventListener(e, skip, true); });
     window.removeEventListener('resize', onResize);
+    release(); if (hide.parentNode) hide.parentNode.removeChild(hide);
+    var t0 = performance.now(), last = 0, quick = 0;
+    function wait(now) {                                // fade once the game draws 3 quick frames in a row (or after 1.2 s)
+      if (last) quick = (now - last < 50) ? quick + 1 : 0;
+      last = now;
+      if (quick >= 3 || now - t0 > 1200) { fade(); return; }
+      realRAF(wait);
+    }
+    realRAF(wait);
+  }
+  function fade() {
+    box.style.opacity = '0';   // the cover still catches the click that follows a skip tap, so it can't hit a menu button
     var w = worker;
-    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); if (w) { w.postMessage({ type: 'stop' }); w.terminate(); } }, 400);
+    setTimeout(function () { if (box.parentNode) box.parentNode.removeChild(box); if (w) w.terminate(); }, 400);
     window.dispatchEvent(new Event('game-intro-done'));
   }
   // while the intro is on, keys and taps belong to it, not to the game behind
   function skip(e) {
-    if (box.style.opacity === '0') return;
+    if (leaving) return;
     e.stopPropagation(); if (e.cancelable && e.type !== 'keyup') e.preventDefault();
     if (e.target && e.target.__soundChip) {                                   // "Tap for sound": start again from the top, with music
       if (e.type === 'pointerdown' || e.type === 'touchstart') { chip.remove(); chip = null; begin(); }
@@ -388,11 +438,16 @@
     realRAF(tick);
     setTimeout(start, 6500);                            // in case screen refreshes are paused (a hidden tab)
   }
-  whenCalm(function () {
-    sendTitles(); begin();
-    if (document.fonts && document.fonts.load) {       // draw the words again if the real fonts arrive a moment later
-      var fontsIn = function () { if (!done) sendTitles(); };
-      Promise.all([document.fonts.load('800 italic 100px "Saira Condensed"'), document.fonts.load('700 20px Saira'), document.fonts.load('600 20px Inter')]).then(fontsIn, fontsIn);
+  recordMusic();                                        // start recording the music right away, while the page loads
+  var fontsReady = (document.fonts && document.fonts.load)
+    ? Promise.race([Promise.all([document.fonts.load('800 italic 100px "Saira Condensed"'), document.fonts.load('700 20px Saira'), document.fonts.load('600 20px Inter')]), new Promise(function (r) { setTimeout(r, 1500); })])
+    : Promise.resolve();
+  whenCalm(function () {                                // the words are drawn once, with the real fonts, so they never change look halfway
+    fontsReady.then(go, go);
+    function go() {
+      if (done) return;
+      sendTitles();
+      Promise.race([recordMusic(), new Promise(function (r) { setTimeout(r, 500); })]).then(begin, begin);   // a short wait so the music can start with the picture
     }
   });
 
