@@ -5308,6 +5308,19 @@ CircuitWorld.prototype.build3D = function (root) {
     const j = i + 2, out = Math.max(hw + 3, (this.barrier[s > 0 ? 1 : 0][i] || hw + 14) - 1.5);
     m.quad(at(i, s * (hw + 1.35), .035), at(j, s * (hw + 1.35), .035), at(j, s * out, .035), at(i, s * out, .035), hex('#e7dcc3'));
   }
+  // Moto: slide marks in the gravel. Riders who lose the front slide off at an angle and plough long dark furrows through the stones
+  // toward the air fence; a few of them in every trap, each a little different
+  if (MOTO) {
+    m.use('marks'); const fr = mulberry32(this.key.length * 97 + N * 3), fc = hex('#3a3226');
+    for (const s of [-1, 1]) { const G = this.gravel[s > 0 ? 1 : 0];
+      for (let i = 0; i < N; i++) { if (!G[i] || G[(i - 1 + N) % N]) continue;   // the start of a gravel trap
+        let len = 0; while (len < 300 && G[(i + len) % N]) len++;
+        const n = 2 + ((fr() * 3) | 0);
+        for (let f = 0; f < n; f++) {
+          const i0 = i + Math.round(len * (.1 + fr() * .5)), L = Math.round((12 + fr() * 14) / this.seg), out0 = hw + 2 + fr() * 2, bar = this.barrier[s > 0 ? 1 : 0][((i0 % N) + N) % N] || hw + 14, out1 = Math.max(out0 + 3, bar - 2 - fr() * 3), w = .18 + fr() * .2;
+          for (let k = 0; k < L; k += 2) { const t0 = k / L, t1 = Math.min(1, (k + 2) / L), o0 = out0 + (out1 - out0) * Math.sqrt(t0), o1 = out0 + (out1 - out0) * Math.sqrt(t1);
+            m.quadUV(at(i0 + k, s * (o0 - w), .04), at(i0 + k + 2, s * (o1 - w), .04), at(i0 + k + 2, s * (o1 + w), .04), at(i0 + k, s * (o0 + w), .04), fc, .3, t0, .5, t1); } } } }
+  }
   // gravel dragged back onto the track: where a gravel trap ends, cars that ran wide rejoin and leave a fan of pale grit and stones
   // across the kerb and the edge of the track, thinning out over the next 20 m or so
   {
