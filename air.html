@@ -4027,7 +4027,23 @@ SIM.Terrain = (function () {
       col = lerp3(col, lerp3(COL.snow, [0.82, 0.86, 0.93], U.smooth(0.2, 0.55, slope)), sl);
     }
     const ub = this.urbanAt(x, z);
-    if (ub > 0.02) col = lerp3(col, [0.40, 0.40, 0.41], U.smooth(0.05, 0.4, ub) * 0.9);
+    if (ub > 0.02) {
+      // towns from the air: a street grid lined up with the town's main axis, blocks of different roof colours, and a few green parks
+      let c0 = null, cd = Infinity; for (const c of this.urbanCentres()) { const d = Math.hypot(x - c.x, z - c.z); if (d < cd) { cd = d; c0 = c; } }
+      let town = [0.40, 0.40, 0.41];
+      if (c0) {
+        const ca = Math.cos(c0.ang), sa = Math.sin(c0.ang), u = (x - c0.x) * ca + (z - c0.z) * sa, v = -(x - c0.x) * sa + (z - c0.z) * ca;
+        const B = 110, bu = Math.floor(u / B), bv = Math.floor(v / B), fu = u - bu * B, fv = v - bv * B;
+        const street = Math.min(fu, B - fu, fv, B - fv) < 9 || (Math.abs(u) < 14 || Math.abs(v) < 14);   // streets, and two wide main roads through the middle
+        // districts (4 x 4 blocks) share a look: old town red roofs, grey estates, pale new builds, a park now and then; each block a little lighter or darker
+        const hd = U.hash2(Math.floor(bu / 4) * 5 + 71, Math.floor(bv / 4) * 3 + 29), hb = U.hash2(bu * 7 + 311, bv * 13 + 97);
+        if (street) town = [0.30, 0.30, 0.32];
+        else if (hd < 0.1 || hb < 0.03) town = [0.28, 0.40, 0.19];                                  // park
+        else { const roofs = [[0.54, 0.37, 0.29], [0.46, 0.45, 0.44], [0.60, 0.58, 0.54], [0.50, 0.42, 0.35]];
+          const r0 = roofs[Math.floor(hd * 97) % roofs.length], k = 0.9 + hb * 0.2; town = [r0[0] * k, r0[1] * k, r0[2] * k]; }
+      }
+      col = lerp3(col, town, U.smooth(0.05, 0.4, ub) * 0.9);
+    }
     out[0] = col[0]; out[1] = col[1]; out[2] = col[2];
     return out;
   };
