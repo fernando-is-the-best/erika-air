@@ -391,9 +391,12 @@ function buildWorld(T) {
   const groundMat = new THREE.MeshLambertMaterial({ map: grassT });
   groundMat.onBeforeCompile = (sh) => {
     sh.uniforms.macroMap = { value: macroT }; sh.uniforms.tuftMap = { value: tuftT };
+    sh.uniforms.plainCol = { value: new THREE.Color(gcol).convertSRGBToLinear().lerp(new THREE.Color(gcol2).convertSRGBToLinear(), .5) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;\nuniform sampler2D macroMap, tuftMap;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vGW;\nuniform sampler2D macroMap, tuftMap;\nuniform vec3 plainCol;')
       .replace('#include <map_fragment>', `#include <map_fragment>
+        // the mowing stripes fade out with distance (real stripes only show up close and toward the light), so the far field is one even colour
+        diffuseColor.rgb = mix(diffuseColor.rgb, plainCol, smoothstep(18.0, 150.0, distance(vec3(vGW.x, 0.0, vGW.y), cameraPosition)) * .8);
         float gm = texture2D(macroMap, vGW / 120.0).r * .6 + texture2D(macroMap, vGW / 37.0 + .37).r * .4;
         diffuseColor.rgb *= clamp(1.0 + (gm - .5) * 1.6, .6, 1.4);
         vec4 tf = mapTexelToLinear(texture2D(tuftMap, vGW / 14.0)); diffuseColor.rgb = mix(diffuseColor.rgb, tf.rgb, tf.a * .85);`);
