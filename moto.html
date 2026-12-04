@@ -5195,9 +5195,9 @@ CircuitWorld.prototype.build3D = function (root) {
       if (out > hw + 1.6) m.quad(at(i, s * (hw + 1.3), .046), at(j, s * (hw + 1.3), .046), at(j, s * out, .046), at(i, s * out, .046), hex(((i >> 3) & 1) ? '#3f8a4f' : '#357d45'));
     }
   }
-  // Moto: worn grass at corner exits. Bikes run wide on the way out of a bend, so the grass just past the kerb on the outside
-  // is scuffed down to brown dirt, with a few dark tyre lines curving back toward the track
-  if (MOTO && this.walls === 'none' && !city && !desert) {
+  // worn grass at corner exits (Moto and Racing). Bikes and cars run wide on the way out of a bend, so the grass just past the kerb
+  // on the outside is scuffed down to brown dirt, with a few dark tyre lines curving back toward the track
+  if (this.walls === 'none' && !city && !desert) {
     const wr = mulberry32(this.key.length * 53 + N * 7), dirt = [hex('#7c6646'), hex('#8a7352'), hex('#6f5b3e')], segM = this.seg;
     for (let e = 1; e < N; e++) {
       const c0 = this.curv[e - 1], c1 = this.curv[e];
