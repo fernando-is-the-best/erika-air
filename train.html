@@ -442,7 +442,22 @@ function initRenderer() {
   M.railSide = new THREE.MeshStandardMaterial({ color: 0x4a3b30, roughness: .9 });
   M.sleeper = new THREE.MeshLambertMaterial({ color: 0x6b6a66 });
   M.ballast = new THREE.MeshLambertMaterial({ map: canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#6d665d'; x.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { const v = 70 + Math.random() * 90 | 0; x.fillStyle = 'rgb(' + v + ',' + (v - 6) + ',' + (v - 14) + ')'; x.fillRect(Math.random() * w, Math.random() * h, 2, 2); } }, [1, 1]) });
+  M.ballast.side = THREE.DoubleSide;   // the ballast strips are wound facing down: draw both sides so the stone bed shows under the sleepers
   M.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // ground grain: a soft speckled map laid over the vertex colours in world space at two sizes, so fields, banks and rock have
+  // texture up close (fading out with distance) instead of being smooth flat colour
+  { const gt = canvasTex(128, 128, (x, w, h) => { x.fillStyle = '#808080'; x.fillRect(0, 0, w, h); const r = rng(97);
+      for (let i = 0; i < 2400; i++) { const v = r() < .5 ? 0 : 255, a = .05 + r() * .12, sz = 1 + r() * 4; x.fillStyle = `rgba(${v},${v},${v},${a})`; x.fillRect(r() * w, r() * h, sz, sz); } }, [1, 1]);
+    gt.encoding = THREE.LinearEncoding;
+    M.ground.onBeforeCompile = (sh) => {
+      sh.uniforms.grainMap = { value: gt };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;\nuniform sampler2D grainMap;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          { float dd = distance(vGP, cameraPosition), near = 1.0 - smoothstep(40.0, 420.0, dd);
+            float g1 = texture2D(grainMap, vGP.xz / 6.0).r, g2 = texture2D(grainMap, vGP.xz / 41.0 + .31).r;
+            diffuseColor.rgb *= 1.0 + (g1 - .5) * .9 * near + (g2 - .5) * .6; }`);
+    }; }
   M.concrete = new THREE.MeshLambertMaterial({ color: 0xb9b6ae }); M.dark = new THREE.MeshLambertMaterial({ color: 0x2b2e33 }); M.steel = new THREE.MeshStandardMaterial({ color: 0x5f6870, roughness: .5, metalness: .6 });
   M.tunnel = new THREE.MeshLambertMaterial({ color: 0x3e3c38, side: THREE.DoubleSide }); M.stone = new THREE.MeshLambertMaterial({ color: 0x8c8478 });
   M.platform = new THREE.MeshLambertMaterial({ map: canvasTex(64, 64, (x, w, h) => { x.fillStyle = '#9d9a92'; x.fillRect(0, 0, w, h); x.fillStyle = '#f1d23a'; x.fillRect(0, 0, w, 6); x.fillStyle = 'rgba(0,0,0,.08)'; for (let i = 0; i < w; i += 16) x.fillRect(i, 0, 1, h); }, [1, 1]) });
@@ -521,8 +536,13 @@ const World = {
         if (T.sea && off < -25) { const w = smooth(-25, -45, off); cr = lerp(cr, .78, w); cg = lerp(cg, .7, w); cb = lerp(cb, .52, w); }
         if (S.night) { cr *= .55; cg *= .6; cb *= .7; }
         col.push(cr ** 2.2, cg ** 2.2, cb ** 2.2); }); });   // vertex colours are linear: these were picked as screen colours
-      const W = cols.length; for (let a = 0; a < rows.length - 1; a++) for (let b = 0; b < W - 1; b++) { if (b === W / 2 - 1) continue; const q = a * W + b; idx.push(q, q + W, q + 1, q + 1, q + W, q + W + 1); }
+      const W = cols.length; for (let a = 0; a < rows.length - 1; a++) for (let b = 0; b < W - 1; b++) { if (b === W / 2 - 1) continue; const q = a * W + b; idx.push(q, q + 1, q + W, q + 1, q + W + 1, q + W); }   // wound to face up, so the ground shows from above and is lit by the sun
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+      // steep banks (cuttings and embankments, hillsides): grass gives way to bare earth, and to grey rock in the mountains
+      if (!T.city) { const NN = geo.attributes.normal, CC = geo.attributes.color, earth = (T.snow ? [.46, .44, .41] : [.5, .41, .29]).map((v) => v * (S.night ? .6 : 1));
+        for (let v = 0; v < NN.count; v++) { const ny = NN.getY(v), y = pos[v * 3 + 1], ao = Math.abs(cols[v % W]); if (ao < 9 || (T.snow && y > T.snow)) continue;
+          const w = smooth(.93, .72, ny) * (.75 + .25 * vnoise(pos[v * 3] / 9, pos[v * 3 + 2] / 9)); if (w <= 0) continue;
+          CC.setXYZ(v, lerp(CC.getX(v), earth[0] ** 2.2, w), lerp(CC.getY(v), earth[1] ** 2.2, w), lerp(CC.getZ(v), earth[2] ** 2.2, w)); } }
       const m = new THREE.Mesh(geo, M.ground); m.receiveShadow = true; g.add(m); }
     // a ribbon along the line through given (offset, height) points
     const strip = (pts, mat, i0b, i1b, uvLen) => { const pos = [], uv = [], idx = []; const W = pts.length;
