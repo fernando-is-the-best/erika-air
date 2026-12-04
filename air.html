@@ -3970,7 +3970,19 @@ SIM.Terrain = (function () {
     else {
       const isForest = this.isForestAt(x, z, h, slope, a);
       let g;
-      if (isForest) g = bp.tropical ? COL.tropical : lerp3(COL.forest, [0.10, 0.20, 0.09], n);
+      if (isForest) {
+        if (bp.tropical) g = COL.tropical;
+        else {
+          // mixed woods: dark pine stands, brighter leafy patches, pale birch groves, and (away from the snow) a few autumn-touched clumps,
+          // in big soft patches so a forest from the air looks like many kinds of tree, not one green carpet
+          const kind = this.detail(x * 0.0009 - 210, z * 0.0009 + 75, 3) * 0.5 + 0.5, kind2 = this.detail(x * 0.0031 + 17, z * 0.0031 - 60, 2) * 0.5 + 0.5;
+          g = lerp3(COL.forest, [0.10, 0.20, 0.09], n);                                          // pines
+          g = lerp3(g, [0.24, 0.38, 0.13], U.smooth(0.45, 0.65, kind) * (bp.snowy ? 0.35 : 0.85));   // leafy trees
+          g = lerp3(g, [0.33, 0.43, 0.20], U.smooth(0.62, 0.78, kind2) * U.smooth(0.4, 0.6, kind) * 0.7); // birch groves
+          if (!bp.snowy && !bp.seaLevel) g = lerp3(g, [0.42, 0.33, 0.12], U.smooth(0.72, 0.86, kind2) * U.smooth(0.5, 0.7, kind) * 0.6);   // autumn colour
+          g = lerp3(g, [0.07, 0.14, 0.06], U.smooth(0.55, 0.85, n) * 0.35);                    // shadowy gaps between crowns
+        }
+      }
       else {
         g = lerp3(n > 0.5 ? COL.grass2 : COL.grass, [0.52, 0.52, 0.28], U.smooth(0.55, 0.9, n2) * 0.7);   // dry golden patches
         // alpine meadow above the tree line
