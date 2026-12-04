@@ -863,7 +863,7 @@ B.World.prototype.terrain = function (I, c, r, veg) {
     const j = 1 + n * .05; col.push(Math.pow(k[0], 1.7) * j, Math.pow(k[1], 1.7) * j, Math.pow(k[2], 1.7) * j);   // to linear-ish, so they read as these colours on screen
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky || ice })); m.position.set(I.x, 0, I.z); this.root.add(m);
+  const m = new THREE.Mesh(geo, ice ? this.iceMat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky })); m.position.set(I.x, 0, I.z); this.root.add(m);
   // plants and boulders, placed on the terrain where they belong
   const slope = (d, a) => { const e = 1.5, h0 = H(d, a); return Math.hypot(H(d + e, a) - h0, H(d, a + e / Math.max(d, 2)) - h0) / e; };
   const place = (kind, n, uMin, uMax, maxSlope, yMin, sMin, sMax) => {
@@ -879,6 +879,28 @@ B.World.prototype.terrain = function (I, c, r, veg) {
   if (land === 'palm' || sand) { place('palm', Math.round(area / (sand ? 900 : 380)), .06, .85, .5, .9, .85, 1.25); place('bush', Math.round(area / 300), .1, .95, .6, 1, .6, 1.3); }
   else if (green) { place('pine', Math.round(area / 110), .14, 1, .75, 1.6, .7, 1.4); place('bush', Math.round(area / 400), .08, .4, .7, 1, .6, 1.2); }
   else if (rocky) { place('rock', Math.round(Rw / 6), -.05, .2, 9, -1.5, .8, 3.2); place('pine', Math.round(area / 260), .15, .75, .7, 2, .6, 1.2); place('bush', Math.round(area / 300), .06, .7, .8, .8, .5, 1.1); }
+};
+// icebergs: one shared material. On the steep sides the ice shows thin layers of old blue ice and white bubbly ice,
+// streaks where meltwater runs down, a glassy dark band where the waves wash the berg, and a turquoise glow just under the water.
+B.World.prototype.iceMat = function () {
+  if (this._iceMat) return this._iceMat;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55, flatShading: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vIW; varying float vNY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvIW = (modelMatrix * vec4(transformed, 1.0)).xyz; vNY = normalize(mat3(modelMatrix) * objectNormal).y;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vIW; varying float vNY;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float side = 1.0 - smoothstep(.5, .8, vNY);
+      float tilt = vIW.y + vIW.x * .04 + sin(vIW.z * .03 + vIW.x * .015) * 3.0, b = sin(tilt * .55) * (.55 + .45 * sin(tilt * .13 + vIW.z * .01));   // few uneven layers
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .1, .3), smoothstep(.7, .92, b) * side * .7);    // old blue ice
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.85, .9, .95), smoothstep(.75, .95, -b) * side * .45);   // white bubbly ice
+      float melt = pow(.5 + .5 * sin(vIW.x * .21 + vIW.z * .17 + sin(vIW.y * .12) * .8), 10.0) * smoothstep(4.0, 20.0, vIW.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .55, .75), melt * side * .6);                      // meltwater streaks
+      float wash = 1.0 - smoothstep(.5, 3.2, vIW.y);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .2, .32), wash * .7);                              // wet band where waves wash
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .62, .66), 1.0 - smoothstep(-2.5, .2, vIW.y));      // turquoise under water`);
+  };
+  return (this._iceMat = m);
 };
 // shared plant and boulder models, gathered over every island and drawn as one instanced mesh per part
 B.World.prototype.vegKit = function () {
