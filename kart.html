@@ -423,6 +423,23 @@ function buildWorld(T) {
   } else ribbon(-HW, HW, .03, new THREE.MeshLambertMaterial({ map: asph }), 14);
   const runT = canvasTex(64, 64, (x, w, h) => noiseFill(x, w, h, S.sky === undefined ? '#777' : (T.t.sky === 'desert' ? '#d9a066' : '#8a8f80'), .2, 600, 4), [1, 1]);
   for (const sd of [-1, 1]) ribbon(sd * HW, sd * (HW + 2.4), .02, new THREE.MeshLambertMaterial({ map: runT }), 8);
+  // the racing line: a dark band of rubber laid down by every kart, from the outside of the track into the apex
+  // (inside of the corner, by the kerb) and back out to the outside on the exit. Soft at the edges, streaky along its length.
+  { const ks = new Float32Array(N), off = new Float32Array(N), L = HW - 1.7, Wn = 12, A = 70;
+    for (let i = 0; i < N; i++) { let s = 0; for (let j = -Wn; j <= Wn; j++) s += P[(i + j + N) % N].k; ks[i] = s / (2 * Wn + 1); }
+    for (let i = 0; i < N; i++) { const ahead = (ks[(i + 16) % N] + ks[(i - 16 + N) % N]) / 2;
+      off[i] = clamp(-L * Math.tanh(ks[i] * A) + .8 * L * Math.tanh(ahead * A) * (1 - Math.min(1, Math.abs(Math.tanh(ks[i] * A)) * 1.4)), -L, L); }
+    for (let pass = 0; pass < 3; pass++) { const o2 = off.slice(); for (let i = 0; i < N; i++) { let s = 0; for (let j = -6; j <= 6; j++) s += o2[(i + j + N) % N]; off[i] = s / 13; } }
+    const lineT = canvasTex(64, 64, (x, w, h) => { const r = rng(23); x.clearRect(0, 0, w, h);
+      for (let i = 0; i < 90; i++) { const px = w * (.12 + .76 * Math.pow(r(), .8) * (r() < .5 ? .5 : 1)), a = .05 + r() * .12; x.fillStyle = `rgba(255,255,255,${a})`; x.fillRect(px, r() * h, 1 + r() * 3, 8 + r() * 30); }
+      const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.3, 'rgba(255,255,255,.55)'); gr.addColorStop(.7, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = gr; x.fillRect(0, 0, w, h); }, [1, 1]);
+    const pos = [], uv = [], idx = [], hw = 1.3;
+    for (let i = 0; i <= N; i++) { const p = P[i % N], c = off[i % N]; for (const [o, u] of [[c - hw, 0], [c + hw, 1]]) { pos.push(p.x + p.rx * o, .036, p.z + p.rz * o); uv.push(u, i * DS / 6); } }
+    for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+    const line = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x050505, alphaMap: lineT, transparent: true, opacity: T.wet ? .25 : S.night ? .5 : .36, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    line.renderOrder = 1; g.add(line); }
   // kerbs on the corners: red and white blocks (neon pink and green at night)
   const kpos = [], kcol = [], kidx = []; let kn = 0;
   const c1 = new THREE.Color(S.night ? 0xff2bd6 : 0xd8262e), c2 = new THREE.Color(S.night ? 0x19ff8a : 0xf4f4f2);
