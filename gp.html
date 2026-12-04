@@ -2870,9 +2870,10 @@ class Sparks {
 class SkidLayer {
   constructor() {
     const g = new THREE.BufferGeometry();
-    this.pos = new Float32Array(SKID_MAX * 18); this.col = new Float32Array(SKID_MAX * 18);
+    // colour has an alpha too, so a mark can fade in and out (bike tyre lines get darker and lighter like real ones)
+    this.pos = new Float32Array(SKID_MAX * 18); this.col = new Float32Array(SKID_MAX * 24);
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(this.col, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
     g.setDrawRange(0, 0);
     this.mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: .55, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }));
@@ -2880,14 +2881,15 @@ class SkidLayer {
     this.i = 0; this.n = 0;
   }
   clear() { this.i = 0; this.n = 0; this.mesh.geometry.setDrawRange(0, 0); }
-  add(x1, z1, x2, z2, col) {
+  // half = half the mark's width (m); a1, a2 = how dark it is at the start and the end (0..1)
+  add(x1, z1, x2, z2, col, half = 0.13, a1 = 1, a2 = a1) {
     const dx = x2 - x1, dz = z2 - z1, l = Math.hypot(dx, dz); if (l < 1e-4) return;
-    const px = -dz / l * 0.13, pz = dx / l * 0.13, y = 0.1 + GFX.heightAt((x1 + x2) / 2, (z1 + z2) / 2), c = lin(col);
-    const a = [x1 + px, y, z1 + pz], b = [x1 - px, y, z1 - pz], cc = [x2 - px, y, z2 - pz], d = [x2 + px, y, z2 + pz];
-    let k = this.i * 18;
-    for (const p of [a, cc, b, a, d, cc]) { this.pos[k] = p[0]; this.pos[k + 1] = p[1]; this.pos[k + 2] = p[2]; this.col[k] = c[0]; this.col[k + 1] = c[1]; this.col[k + 2] = c[2]; k += 3; }
+    const px = -dz / l * half, pz = dx / l * half, y = 0.1 + GFX.heightAt((x1 + x2) / 2, (z1 + z2) / 2), c = lin(col);
+    const a = [x1 + px, y, z1 + pz, a1], b = [x1 - px, y, z1 - pz, a1], cc = [x2 - px, y, z2 - pz, a2], d = [x2 + px, y, z2 + pz, a2];
+    let k = this.i * 18, q = this.i * 24;
+    for (const p of [a, cc, b, a, d, cc]) { this.pos[k] = p[0]; this.pos[k + 1] = p[1]; this.pos[k + 2] = p[2]; this.col[q] = c[0]; this.col[q + 1] = c[1]; this.col[q + 2] = c[2]; this.col[q + 3] = p[3]; k += 3; q += 4; }
     const g = this.mesh.geometry;
-    g.attributes.position.addUpdateRange(this.i * 18, 18); g.attributes.color.addUpdateRange(this.i * 18, 18);
+    g.attributes.position.addUpdateRange(this.i * 18, 18); g.attributes.color.addUpdateRange(this.i * 24, 24);
     g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
     this.i = (this.i + 1) % SKID_MAX; this.n = Math.min(this.n + 1, SKID_MAX);
     g.setDrawRange(0, this.n * 6);
@@ -7965,7 +7967,7 @@ function startSession(cfg) {
     if (cfg.track !== 'flat') sceneCache[cfg.track] = root;
   } else game.world.startLamps = root.userData.lamps;
   GFX.worldRoot.add(root);
-  GFX.skids.clear(); GFX.sparks.clear(); GFX.puffs.clear(); HIT.sparks.length = 0;
+  GFX.skids.clear(); GFX.sparks.clear(); GFX.puffs.clear(); HIT.sparks.length = 0; game.prevBike = null;
   const prevAuto = game.car ? game.car.auto : false;
   game.car = new Car(cfg.car); game.car.auto = prevAuto || TOUCH.on;
   game.car.spec = tunedSpec(cfg.car, undefined, cfg.variant || cfg.car);   // your car model + garage setup (AI cars use the standard one)
@@ -8324,12 +8326,39 @@ function step(dt, inp) {
   if (game.cfg && game.cfg.rush) Rush.update(dt);
 }
 
-const SKID_DARK = hex('#141414'), SKID_DUST = hex('#4a3a22');
+const SKID_DARK = hex('#141414'), SKID_DUST = hex('#4a3a22'), SKID_RUT = hex('#3a2a16');
+/* Bike tyre marks, like real ones: a bike leaves ONE thin line per wheel (not a car's pair of wide ones), and only when the
+   tyre is really working: a black rubber streak from the back wheel when it spins up on the gas (it wiggles as the tyre
+   squirms), a faint grey line from the front tyre under very hard braking (darker in a stoppie), and a long brown rut in
+   grass and gravel wherever you ride. The lines fade in and out instead of starting and stopping hard, and when the bike is
+   leaned over the line moves a little to the inside, where the tyre touches the ground.                                    */
+function bikeMarks(car, surf) {
+  const c = Math.cos(car.h), s = Math.sin(car.h), hb = car.wheelbase / 2, lx = -s, ly = c;
+  const tilt = Math.sin(car.lean || 0) * .12, wig = Math.sin((car.wheelSpin || 0) * .35) * .05 * clamp(car.wheelspin * 2, 0, 1);
+  const R = [car.x - c * hb + lx * (tilt + wig), car.y - s * hb + ly * (tilt + wig)], F = [car.x + c * hb + lx * tilt, car.y + s * hb + ly * tilt];
+  const v = car.speed, dirt = !!surf.dusty, stoppie = (car.wh || 0) < -.09, wheelie = (car.wh || 0) > .09;
+  let rs = 0, fs = 0;
+  if (!surf.clean && !(car.air)) {
+    if (dirt) { rs = v > 1 ? clamp(.45 + v / 60, 0, .9) : 0; fs = v > 1 ? rs * .8 : 0; }
+    else {
+      rs = Math.max(clamp((car.wheelspin - .08) / .35, 0, 1), car.slide);
+      fs = Math.max(car.braking && v > 12 ? clamp((-(car.axS || 0) - 12) / 9, 0, .45) : 0, stoppie ? .8 : 0, car.slide * .7);
+    }
+    if (wheelie) fs = 0; if (stoppie) rs = 0;   // that wheel is in the air
+  }
+  const P = game.prevBike, col = dirt ? SKID_RUT : SKID_DARK;
+  if (P && Math.hypot(R[0] - P.R[0], R[1] - P.R[1]) < 4) {   // (not across a reset or a jump back to the track)
+    if (rs > .03 || P.rs > .03) GFX.skids.add(P.R[0], P.R[1], R[0], R[1], col, dirt ? .09 : .075, P.rs, rs);
+    if (fs > .03 || P.fs > .03) GFX.skids.add(P.F[0], P.F[1], F[0], F[1], col, dirt ? .07 : .055, P.fs, fs);
+  }
+  game.prevBike = { R, F, rs, fs };
+}
 function effects(dt) {
   const car = game.car, surf = game.world.surfaceFor(car);
   const marking = game.wasMarking ? car.slide > 0.12 : car.slide > 0.3;   // hysteresis: no broken dashes
   const rear = car.rearWheels();
-  if (marking && game.wasMarking && game.prevRear && !surf.clean)
+  if (car.isBike) bikeMarks(car, surf);
+  else if (marking && game.wasMarking && game.prevRear && !surf.clean)
     for (let k = 0; k < 2; k++) GFX.skids.add(game.prevRear[k][0], game.prevRear[k][1], rear[k][0], rear[k][1], surf.dusty ? SKID_DUST : SKID_DARK);
   game.prevRear = rear; game.wasMarking = marking;
   // tyre smoke when the rears slide or spin up; grass and gravel thrown up when you're off
