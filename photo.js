@@ -344,6 +344,7 @@
     let url;
     try {
       draw();   // draw and read in the same moment, so the picture is not blank
+      if (window.DeltaGFX) window.DeltaGFX.flush();   // gfx.js finishes its picture (glow, shading) right after the draw: do it now
       const src = shot.renderer.domElement;
       const out = document.createElement('canvas'); out.width = src.width; out.height = src.height;
       const g = out.getContext('2d');
