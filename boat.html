@@ -877,8 +877,11 @@ B.World.prototype.terrain = function (I, c, r, veg) {
   const area = Math.PI * Rw * Rw;
   if (ice) return;
   if (!rocky) place('rock', Math.round(Rw / 12), -.04, .06, 9, -1, .5, 1.6);          // boulders at the water's edge
-  if (land === 'palm' || sand) { place('palm', Math.round(area / (sand ? 900 : 380)), .06, .85, .5, .9, .85, 1.25); place('bush', Math.round(area / 300), .1, .95, .6, 1, .6, 1.3); }
-  else if (green) { place('pine', Math.round(area / 110), .14, 1, .75, 1.6, .7, 1.4); place('bush', Math.round(area / 400), .08, .4, .7, 1, .6, 1.2); }
+  if (land === 'palm' || sand) { place('palm', Math.round(area / (sand ? 900 : 380)), .06, .85, .5, .9, .85, 1.25); place('bush', Math.round(area / 300), .1, .95, .6, 1, .6, 1.3);
+    if (land === 'palm' && I.h > 8) place('jungle', Math.round(area / 150), .3, 1, .6, 3, .75, 1.3); }   // thick jungle on the hills, palms along the beach
+  else if (green) {   // mixed woods: round broadleaf trees on the lower slopes, pines higher up, a band where they mix
+    place('leafy', Math.round(area / 190), .12, .58, .6, 1.6, .7, 1.25); place('pine', Math.round(area / 150), .38, 1, .75, 1.6, .7, 1.4);
+    place('bush', Math.round(area / 400), .08, .4, .7, 1, .6, 1.2); }
   else if (rocky) { place('rock', Math.round(Rw / 6), -.05, .2, 9, -1.5, .8, 3.2); place('pine', Math.round(area / 260), .15, .75, .7, 2, .6, 1.2); place('bush', Math.round(area / 300), .06, .7, .8, .8, .5, 1.1); }
 };
 // icebergs: one shared material. On the steep sides the ice shows thin layers of old blue ice and white bubbly ice,
@@ -947,9 +950,22 @@ B.World.prototype.vegKit = function () {
   const pt = new THREE.CylinderGeometry(.14, .22, 3, 6); pt.translate(0, 1.5, 0); mk('pineTrunk', pt, M(0x5a4030));
   const pc = new THREE.ConeGeometry(2.4, 6, 8); pc.translate(0, 5.5, 0); const pc2 = new THREE.ConeGeometry(1.7, 4.5, 8); pc2.translate(0, 8.5, 0);
   mk('pineA', pc, M(0x1d4426, { flatShading: true })); mk('pineB', pc2, M(0x23502c, { flatShading: true }));
+  // broadleaf tree (oak / beech look): a short trunk and a lumpy crown of three overlapping blobs in two greens
+  const lt = new THREE.CylinderGeometry(.18, .3, 4.2, 6); lt.translate(0, 2.1, 0); mk('leafTrunk', lt, M(0x3e2f22));
+  const lumpy = (r, sx, sy, sz, ox, oy, oz, seed) => { const g = new THREE.IcosahedronGeometry(r, 1), q = g.attributes.position;
+    for (let i = 0; i < q.count; i++) { const x = q.getX(i), y = q.getY(i), z = q.getZ(i), k = 1 + .13 * Math.sin(x * 3.1 + seed) * Math.sin(y * 2.7 + z * 2.3 + seed); q.setXYZ(i, x * k * sx + ox, y * k * sy + oy, z * k * sz + oz); }
+    g.computeVertexNormals(); return g; };
+  mk('leafA', lumpy(2.6, 1.05, .85, 1, 0, 5.6, 0, 1), M(0x1f4416, { flatShading: true }));
+  mk('leafB', lumpy(1.9, 1, .9, 1, 1.3, 6.9, .6, 4), M(0x2d5a1c, { flatShading: true }));
+  mk('leafC', lumpy(1.7, 1, .85, 1, -1.2, 6.5, -.9, 7), M(0x264f19, { flatShading: true }));
+  // tropical jungle tree: a taller pale trunk and a broad, flat-topped crown of bright and deep greens (on the palm islands' hills)
+  const jt = new THREE.CylinderGeometry(.22, .38, 7.5, 6); jt.translate(0, 3.75, 0); mk('jungTrunk', jt, M(0x8b7a62));
+  mk('jungA', lumpy(3.4, 1.15, .6, 1.1, 0, 8.4, 0, 2), M(0x235f1c, { flatShading: true }));
+  mk('jungB', lumpy(2.4, 1.1, .65, 1, 2.1, 9.2, 1.1, 5), M(0x3d7d22, { flatShading: true }));
+  mk('jungC', lumpy(2.2, 1, .6, 1.1, -1.9, 8.9, -1.4, 8), M(0x1c4f17, { flatShading: true }));
   const bg = new THREE.IcosahedronGeometry(1.1, 1); bg.scale(1.3, .75, 1.1); bg.translate(0, .5, 0); mk('bush', bg, M(0x2c5a26, { flatShading: true }));
   const rg = new THREE.IcosahedronGeometry(1, 0); const rp = rg.attributes.position; for (let i = 0; i < rp.count; i++) rp.setY(i, rp.getY(i) * .7); rg.computeVertexNormals(); mk('rock', rg, M(0x6b6760, { flatShading: true }));
-  const KIND = { palm: ['palmTrunk', 'palmCrown'], pine: ['pineTrunk', 'pineA', 'pineB'], bush: ['bush'], rock: ['rock'] };
+  const KIND = { palm: ['palmTrunk', 'palmCrown'], pine: ['pineTrunk', 'pineA', 'pineB'], leafy: ['leafTrunk', 'leafA', 'leafB', 'leafC'], jungle: ['jungTrunk', 'jungA', 'jungB', 'jungC'], bush: ['bush'], rock: ['rock'] };
   return { parts, add(kind, x, y, z, s, rot, t) { for (const p of KIND[kind]) parts[p].list.push([x, y, z, s, rot, t]); } };
 };
 B.World.prototype.vegDone = function (veg) {

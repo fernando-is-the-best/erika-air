@@ -3960,6 +3960,7 @@ SIM.Terrain = (function () {
   };
   W.colorAt = function (x, z, h, ny, out) {
     out = out || [0, 0, 0];
+    this.farmOut = 0;   // how much this point is farmland (0..1); the chunk builder hands it to the terrain shader for hedges and tracks
     if (h < 0.1) { out[0] = COL.water[0]; out[1] = COL.water[1]; out[2] = COL.water[2]; return out; }
     const a = this.nearestAnchor(x, z);
     const bp = a ? a.bp : BIOME_PARAMS.generic;
@@ -4014,6 +4015,7 @@ SIM.Terrain = (function () {
             cc = [cc[0] * (0.92 + row * 0.12), cc[1] * (0.92 + row * 0.12), cc[2] * (0.92 + row * 0.12)];
             const edge = Math.min(((cu % cs) + cs) % cs, ((cv % cs) + cs) % cs, cs - (((cu % cs) + cs) % cs), cs - (((cv % cs) + cs) % cs));
             g = lerp3(g, cc, U.smooth(0.42, 0.55, farm) * (edge < 5 ? 0.55 : 1) * 0.92);
+            this.farmOut = U.smooth(0.42, 0.55, farm);
           }
         }
       }
@@ -4289,7 +4291,7 @@ SIM.World3D = (function () {
     const terrain = this.terrain, half = size / 2;
     const geo = new THREE.BufferGeometry();
     const n = res + 1, verts = n * n, skirtN = 4 * res, skirtDepth = Math.max(6, Math.min(260, size * 0.045));
-    const pos = new Float32Array((verts + skirtN) * 3), col = new Float32Array((verts + skirtN) * 3), norm = new Float32Array((verts + skirtN) * 3);
+    const pos = new Float32Array((verts + skirtN) * 3), col = new Float32Array((verts + skirtN) * 3), norm = new Float32Array((verts + skirtN) * 3), farm = new Float32Array(verts + skirtN);
     const tmp = {};
     for (let j = 0; j <= res; j++) for (let i = 0; i <= res; i++) {
       const x = cx - half + (i / res) * size, z = cz - half + (j / res) * size;
@@ -4299,7 +4301,7 @@ SIM.World3D = (function () {
       terrain.normalAt(x, z, tmp, Math.max(2, size / res * 0.5));
       norm[idx * 3] = tmp.x; norm[idx * 3 + 1] = tmp.y; norm[idx * 3 + 2] = tmp.z;
       const c = terrain.colorAt(x, z, h, tmp.y, this._cTmp || (this._cTmp = [0, 0, 0]));
-      col[idx * 3] = c[0]; col[idx * 3 + 1] = c[1]; col[idx * 3 + 2] = c[2];
+      col[idx * 3] = c[0]; col[idx * 3 + 1] = c[1]; col[idx * 3 + 2] = c[2]; farm[idx] = terrain.farmOut || 0;
     }
     const idxArr = [];
     for (let j = 0; j < res; j++) for (let i = 0; i < res; i++) {
@@ -4320,7 +4322,7 @@ SIM.World3D = (function () {
       edge.forEach((src, e) => {
         pos[k * 3] = pos[src * 3]; pos[k * 3 + 1] = pos[src * 3 + 1] - skirtDepth; pos[k * 3 + 2] = pos[src * 3 + 2];
         norm[k * 3] = norm[src * 3]; norm[k * 3 + 1] = norm[src * 3 + 1]; norm[k * 3 + 2] = norm[src * 3 + 2];
-        col[k * 3] = col[src * 3]; col[k * 3 + 1] = col[src * 3 + 1]; col[k * 3 + 2] = col[src * 3 + 2]; k++;
+        col[k * 3] = col[src * 3]; col[k * 3 + 1] = col[src * 3 + 1]; col[k * 3 + 2] = col[src * 3 + 2]; farm[k] = farm[src]; k++;
       });
       for (let e = 0; e < m; e++) { const s0 = edge[e], s1 = edge[(e + 1) % m], d0 = base + e, d1 = base + (e + 1) % m; idxArr.push(s0, d0, s1, s1, d0, d1, s0, s1, d0, s1, d1, d0); }
     }
@@ -4328,6 +4330,7 @@ SIM.World3D = (function () {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('farm', new THREE.BufferAttribute(farm, 1));
     geo.computeBoundingSphere();
     return geo;
   };
@@ -10239,10 +10242,10 @@ SIM.Entity = (function () {
     mat.onBeforeCompile = (sh) => {
       if (cs) { sh.uniforms.cShP = cs.pts; sh.uniforms.cShN = cs.n; sh.uniforms.cShK = cs.k; }
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 rWP; varying vec3 rWN; varying float rDist;')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nrWP = (modelMatrix * vec4(transformed, 1.0)).xyz; rWN = normalize(mat3(modelMatrix) * objectNormal); rDist = length(mvPosition.xyz);');
+        .replace('#include <common>', '#include <common>\nvarying vec3 rWP; varying vec3 rWN; varying float rDist; attribute float farm; varying float rFarm;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nrWP = (modelMatrix * vec4(transformed, 1.0)).xyz; rWN = normalize(mat3(modelMatrix) * objectNormal); rDist = length(mvPosition.xyz); rFarm = farm;');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 rWP; varying vec3 rWN; varying float rDist;\nuniform vec4 cShP[24]; uniform int cShN; uniform float cShK;\n' + NOISE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 rWP; varying vec3 rWN; varying float rDist; varying float rFarm;\nuniform vec4 cShP[24]; uniform int cShN; uniform float cShK;\n' + NOISE)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 tN = normalize(rWN);
           vec2 xz = rWP.xz;
@@ -10272,6 +10275,35 @@ SIM.Entity = (function () {
           float soil = smoothstep(0.66, 0.82, rfbm(xz * 0.012 + 7.0));
           tb = mix(tb, vec3(0.37, 0.31, 0.22) * (0.8 + 0.4 * m3), soil * tVeg * (1.0 - tForest) * 0.45 * (0.35 + 0.65 * tNear));
           tb *= 1.0 + ((rvn(xz * 1.4) - 0.5) * 0.30 + (rvn(xz * 5.3) - 0.5) * 0.22 * tClose) * tNear * (1.0 - tWater);
+          // farmland from the air: dark hedgerows along the field edges (with gaps and the odd tree), and some edges are pale
+          // dirt farm tracks instead. Same rotated 340 m grid as the fields themselves; drawn only where the land is farmland
+          { float fm = smoothstep(0.35, 0.8, rFarm) * (1.0 - smoothstep(0.05, 0.12, 1.0 - tN.y)) * (1.0 - tWater);
+            if (fm > 0.0) {
+              vec2 q = vec2(xz.x * 0.9323 + xz.y * 0.3616, -xz.x * 0.3616 + xz.y * 0.9323), f = mod(q, 340.0), ed = min(f, 340.0 - f);
+              vec2 px = max(fwidth(q), vec2(0.01));
+              vec2 eid = floor((q + 170.0) / 340.0);
+              float trX = step(rh21(vec2(eid.x, floor(q.y / 340.0)) + 3.1), 0.2), trY = step(rh21(vec2(floor(q.x / 340.0), eid.y) + 7.7), 0.2);
+              float wh = 2.4 + rvn(xz * 0.05) * 1.6, wt = 1.6;
+              float hx = (1.0 - smoothstep(wh, wh + px.x, ed.x)) * clamp(wh * 2.0 / px.x, 0.0, 1.0), hy = (1.0 - smoothstep(wh, wh + px.y, ed.y)) * clamp(wh * 2.0 / px.y, 0.0, 1.0);
+              float tx = (1.0 - smoothstep(wt, wt + px.x, ed.x)) * clamp(wt * 2.0 / px.x, 0.0, 1.0), ty = (1.0 - smoothstep(wt, wt + px.y, ed.y)) * clamp(wt * 2.0 / px.y, 0.0, 1.0);
+              // inside each field, what the farmer did to it: cereal with tractor tramlines (pairs of wheel tracks every 24 m),
+              // ploughed ground in tight dark furrows, or a hay field mown into wide light and dark swaths. Each field picks
+              // one, and its own row direction; the lines fade out before they get thinner than a pixel, so nothing shimmers
+              { vec2 fid = floor(q / 340.0); float fk = rh21(fid + 11.3), fd = step(0.5, rh21(fid + 23.9));
+                float al = mix(q.y, q.x, fd), pa = mix(px.y, px.x, fd), inF = smoothstep(6.0, 12.0, min(ed.x, ed.y)) * fm;
+                float d1 = abs(mod(al + fk * 97.0, 24.0) - 12.0), wl = abs(d1 - 0.95);
+                float tram = (1.0 - smoothstep(0.4, 0.4 + pa, wl)) * clamp(1.2 / pa, 0.0, 1.0) * step(fk, 0.42);
+                tb = mix(tb, vec3(0.42, 0.36, 0.24), tram * inF * 0.8);
+                float fur = (sin(al * 6.98) * 0.5 + 0.5) * clamp(1.4 - pa * 2.2, 0.0, 1.0) * step(0.42, fk) * step(fk, 0.68);
+                tb = mix(tb, mix(tb, vec3(0.3, 0.24, 0.16), 0.55), step(0.42, fk) * step(fk, 0.68) * inF * 0.5);   // ploughed: bare soil
+                tb *= 1.0 - fur * 0.32 * inF;
+                float sw = step(0.5, fract(al / 6.0)) * clamp(2.0 - pa * 0.35, 0.0, 1.0) * step(0.68, fk) * step(fk, 0.86);
+                tb *= 1.0 + (sw - 0.5) * 0.26 * inF * step(0.68, fk) * step(fk, 0.86); }
+              float gap = smoothstep(0.3, 0.42, rvn(xz * 0.025 + 3.0));
+              float hedge = max(hx * (1.0 - trX), hy * (1.0 - trY)) * gap;
+              float tree = smoothstep(0.62, 0.7, rvn(xz * 0.11)) * max(1.0 - smoothstep(4.0, 9.0, ed.x), 1.0 - smoothstep(4.0, 9.0, ed.y)) * (1.0 - max(trX * step(ed.x, ed.y), trY * step(ed.y, ed.x)));
+              tb = mix(tb, vec3(0.06, 0.1, 0.035) * (0.8 + 0.4 * can), max(hedge, tree * tNear) * fm * 0.9);
+              tb = mix(tb, vec3(0.5, 0.45, 0.35) * (0.9 + 0.2 * m3), max(tx * trX, ty * trY) * fm * 0.8); } }
           // per-pixel slope -> exposed rock with strata
           float slope = 1.0 - tN.y;
           float tRock = smoothstep(0.2, 0.38, slope + (rvn(xz * 0.03) - 0.5) * 0.16) * (1.0 - tWater) * (1.0 - tUrban);

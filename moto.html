@@ -2221,16 +2221,122 @@ function macro(mat, key, scale, amount, stripes) {
   mat.customProgramCacheKey = () => 'macro-' + key;
   return mat;
 }
+// grass that isn't one flat green: sun-dried straw patches, darker lush clumps, and tiny daisies
+// you only see up close (they fade out before they could flicker in the distance)
+function grassPatches(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    base(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('uniform sampler2D macroMap;', `uniform sampler2D macroMap;
+        float gpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(gpH(i), gpH(i + vec2(1, 0)), f.x), mix(gpH(i + vec2(0, 1)), gpH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 wp = vWPos.xz;
+          float lum = dot(diffuseColor.rgb, vec3(.3, .55, .15));
+          // dry patches: big soft blobs with ragged, mottled edges
+          float dn = gpN(wp / 31.0) * .62 + gpN(wp / 9.0 + 5.3) * .26 + gpN(wp / 2.3 + 1.7) * .12;
+          float dry = smoothstep(.57, .68, dn) * (.55 + .45 * gpN(wp / 1.1 + 9.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, lum * vec3(1.75, 1.45, .72), dry * .75);
+          // lush clumps: darker, bluer green
+          float lush = smoothstep(.5, .7, gpN(wp / 3.7 + 21.0) * .7 + gpN(wp / 1.3 + 4.0) * .3) * (1.0 - dry);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(.62, .74, .7), lush);
+          // daisies: tiny white dots in some areas, only close by
+          vec2 dc = wp / .32, di = floor(dc), df = fract(dc) - .5 - (vec2(gpH(di + 2.0), gpH(di + 7.0)) - .5) * .6;
+          float fw = fwidth(dc.x), bed = smoothstep(.55, .75, gpN(wp / 6.0 + 40.0)) * (1.0 - dry);
+          float dot1 = step(gpH(di), .14) * (1.0 - smoothstep(.055, .055 + fw, length(df))) * clamp(1.6 - fw * 6.0, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, .98, .9) * (lum * 2.2 + .5), dot1 * bed * .9);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'macro-grass-patches';
+}
+// gravel traps up close: raked into soft parallel furrows (gently wandering, like the marshals' rakes leave them), a fine grain of
+// small stones over the big texture, and darker, churned patches where someone ran off and dug in. Fades out with distance
+function gravelRake(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    base(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('uniform sampler2D macroMap;', `uniform sampler2D macroMap;
+        float grH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float grN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grH(i), grH(i + vec2(1, 0)), f.x), mix(grH(i + vec2(0, 1)), grH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 p = vWPos.xz; float dd = length(vWPos - cameraPosition), near = 1.0 - smoothstep(15.0, 140.0, dd);
+          float a = grN(p / 60.0) * 3.0, w = dot(p, vec2(cos(a), sin(a))) + grN(p / 6.0) * 1.2;
+          float rake = sin(w * 6.0) * .5 + .5, fw = fwidth(w * 6.0);
+          diffuseColor.rgb *= 1.0 + (rake - .5) * .42 * near * clamp(1.6 - fw * .6, 0.0, 1.0);
+          diffuseColor.rgb *= .86 + grH(floor(p / .06)) * .28 * (1.0 - smoothstep(4.0, 30.0, dd)) + .14 * smoothstep(4.0, 30.0, dd);
+          float dug = smoothstep(.66, .78, grN(p / 5.0 + 20.0)) * smoothstep(.5, .65, grN(p / 23.0 + 3.0));
+          diffuseColor.rgb *= 1.0 - dug * (.38 + .2 * grN(p / .8)); }`);
+  };
+  mat.customProgramCacheKey = () => 'macro-gravel-rake';
+}
+// "tar snakes": old cracks in the asphalt sealed with black, slightly shiny tar. They wander in
+// little networks on some stretches of track and not others, and fade out smoothly in the distance.
+// (kept as rough as the asphalt: shinier tar caught the low sun and looked pale from far away)
+function tarSnakes(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    base(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('uniform sampler2D macroMap;', `uniform sampler2D macroMap;
+        float tarL = 0.0;
+        vec2 tsH(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec2 wp = vWPos.xz;
+          float zone = tsH(floor(wp / 55.0) + 7.0).x;                       // some stretches are crack-free
+          vec2 cp = wp / 6.5 + vec2(sin(wp.y * .23 + wp.x * .05), cos(wp.x * .19 - wp.y * .07)) * .32
+                  + vec2(sin(wp.y * 1.9 + wp.x * .7), cos(wp.x * 1.6 - wp.y * .9)) * .045 + vec2(sin(wp.y * 5.3 - wp.x * 2.1), cos(wp.x * 4.7 + wp.y * 1.3)) * .014;
+          vec2 ip = floor(cp), fp = fract(cp); float d1 = 9.0, d2 = 9.0; vec2 id = ip;
+          for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j)), r = g + tsH(ip + g) * .85 + .075 - fp; float d = dot(r, r);
+            if (d < d1) { d2 = d1; d1 = d; id = ip + g; } else if (d < d2) d2 = d;
+          }
+          float e = (sqrt(d2) - sqrt(d1)) * .5;                              // distance to a cell edge (cell units)
+          float keep = step(tsH(id + 3.1).x, .5) * step(zone, .6);
+          float wd = .0065 + .004 * tsH(id).y, fw = max(fwidth(e), 1e-4);
+          tarL = keep * (1.0 - smoothstep(wd, wd + fw, e)) * clamp(wd / fw, 0.0, 1.0) * .9;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .028, .027), tarL * .85);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'macro-asphalt-tar';
+}
 function makeMaterials() {
   const std = o => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: .85, metalness: 0, side: THREE.DoubleSide }, o));
   MAT.asphalt = macro(std({ map: TEX.asphalt, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(.3, .3), roughness: .86 }), 'asphalt', 70, .14, 0);
+  tarSnakes(MAT.asphalt);
   MAT.grass = macro(std({ map: TEX.grassC, normalMap: TEX.grassN, normalScale: new THREE.Vector2(.8, .8), roughness: 1 }), 'grass', 55, .22, .07);
+  grassPatches(MAT.grass);
   MAT.dust = std({ map: TEX.dust, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marbles = std({ map: TEX.marbles, transparent: true, depthWrite: false, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.oildry = std({ map: TEX.oildry, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
+  gravelRake(MAT.gravel);
   MAT.paint = std({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // the green run-off strips are paint on asphalt: the stone texture shows through the paint, the paint is worn back to grey tarmac
+  // in patches (worst near the kerb, where cars run over it), and there are dark rubber smudges
+  MAT.runoff = std({ map: TEX.asphalt, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(.35, .35), roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  MAT.runoff.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vRW;
+        float roH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float roN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(roH(i), roH(i + vec2(1, 0)), f.x), mix(roH(i + vec2(0, 1)), roH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n        vec3 roA = diffuseColor.rgb;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 p = vRW.xz; float al = dot(roA, vec3(.3, .55, .15));
+          vec3 paint = vColor.rgb * clamp(.7 + (al - .25) * 3.2, .45, 1.25) * (.9 + roN(p / 1.7) * .2);
+          float wear = roN(p / 1.3) * .55 + roN(p / .35 + 3.0) * .45;
+          float worn = smoothstep(.68, .76, wear + (roN(p / 7.0 + 7.0) - .5) * .4);
+          vec3 c = mix(paint, roA * .95, worn * .7);
+          float rub = smoothstep(.6, .8, roN(p / 4.0 + 11.0)) * roN(p / .9);
+          diffuseColor.rgb = c * (1.0 - rub * .45); }`);
+  };
+  MAT.runoff.customProgramCacheKey = () => 'runoff';
   MAT.props = std({});
   MAT.concrete = std({ map: TEX.concrete, roughness: .9 });
   MAT.metal = std({ metalness: .85, roughness: .32 });
@@ -2246,7 +2352,7 @@ function makeMaterials() {
   MAT.water = std({ color: '#1d4a63', roughness: .22, metalness: 0, envMapIntensity: .45 }); CAR_ENV_MATS.add(MAT.water);
   Object.assign(LAYER, {
     asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, marbles: { mat: MAT.marbles, uv: [1, 1] }, oildry: { mat: MAT.oildry, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
-    paint: { mat: MAT.paint, uv: [1, 1] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
+    paint: { mat: MAT.paint, uv: [1, 1] }, runoff: { mat: MAT.runoff, uv: [6, 6] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
     concrete: { mat: MAT.concrete, uv: [3, 1.2], cast: true }, metal: { mat: MAT.metal, uv: [1, 1], cast: true },
     facade: { mat: MAT.facade, uv: [4, 3.2], cast: true }, crowd: { mat: MAT.crowd, uv: [9, 4.5] },
     corrugated: { mat: MAT.corrugated, uv: [3, 3], cast: true }, fence: { mat: MAT.fence, uv: [2, 2] },
@@ -5241,7 +5347,7 @@ CircuitWorld.prototype.build3D = function (root) {
     }
   }
   // green painted run-off strip just outside the kerbs (between kerb and gravel/grass)
-  m.use('paint');
+  m.use('runoff');
   for (let i = 0; i < N; i += 2) {
     if (Math.abs(this.curv[i]) < 1 / 300 || this.walls === 'both') continue;
     const j = i + 2;
