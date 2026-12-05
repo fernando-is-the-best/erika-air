@@ -440,6 +440,25 @@ function buildWorld(T) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
     const line = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x050505, alphaMap: lineT, transparent: true, opacity: T.wet ? .25 : S.night ? .5 : .36, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
     line.renderOrder = 1; g.add(line); }
+  // worn grass at corner exits: karts run wide on the way out of a bend, over the run-off and onto the grass, and wear it down to
+  // bare earth (red dust in the desert) with tyre tracks curving back toward the track. A soft patch that thins out along the exit
+  { const wornT = canvasTex(128, 128, (x, w, h) => { x.clearRect(0, 0, w, h); const r = rng(29);
+      for (let i = 0; i < 40; i++) { const px = r() * w * .8, py = r() * h, rad = 10 + r() * 22, gr = x.createRadialGradient(px, py, 0, px, py, rad);
+        gr.addColorStop(0, `rgba(255,255,255,${.35 + r() * .3})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, w, h); }
+      for (let i = 0; i < 1200; i++) { x.fillStyle = `rgba(255,255,255,${r() * .4})`; x.fillRect(r() * w * .9, r() * h, 1 + r(), 1 + r()); }
+      x.strokeStyle = 'rgba(40,30,20,.35)'; x.lineWidth = 2; for (let i = 0; i < 4; i++) { const u = 18 + r() * 70; x.beginPath(); x.moveTo(u, h); x.quadraticCurveTo(u - 10 - r() * 20, h * .5, 2 + r() * 8, 0); x.stroke(); }
+      const gr = x.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.75, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,1)');
+      x.globalCompositeOperation = 'destination-out'; x.fillStyle = gr; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over'; }, [1, 1]);
+    const desertW = T.t.sky === 'desert', wornMat = new THREE.MeshLambertMaterial({ map: wornT, color: desertW ? 0xb0673a : S.night ? 0x4a3a2a : 0x8a6a45, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const pos = [], uv = [], idx = [], onBankK = (i, sd) => T.bank && sd === T.bank.side && ((i - T.bank.a + N) % N) < T.bank.n + 10; const ks = (i) => { let s = 0; for (let j = -6; j <= 6; j++) s += P[(i + j + N) % N].k; return s / 13; };
+    for (let i = 0; i < N; i++) { const a = ks(i), b = ks(i + 1); if (!(Math.abs(a) > 1 / 90 && Math.abs(b) <= 1 / 90)) continue;   // where a real bend ends
+      const sd = Math.sign(a), L = 9 + ((i * 7) % 5) * 2, i0 = i - 2;   // the outside of the bend
+      if (onBankK(i, sd) || onBankK(i + L, sd)) continue;
+      for (let q = 0; q <= L; q++) { const p = P[(i0 + q + N) % N], f = q / L, wd = (GRASS - .6) * (1 - f * f) + .8, o0 = sd * (HW + 1.6), o1 = sd * (HW + 1.6 + wd);
+        const vb = pos.length / 3; pos.push(p.x + p.rx * o0, .025, p.z + p.rz * o0, p.x + p.rx * o1, .025, p.z + p.rz * o1); uv.push(0, f, 1, f);
+        if (q) { const a0 = vb - 2; idx.push(a0, a0 + 1, vb, a0 + 1, vb + 1, vb); } } }
+    if (idx.length) { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const wm = new THREE.Mesh(geo, wornMat); wm.material.side = THREE.DoubleSide; wm.receiveShadow = true; wm.renderOrder = 1; g.add(wm); } }
   // kerbs on the corners: red and white blocks (neon pink and green at night)
   const kpos = [], kcol = [], kidx = []; let kn = 0;
   const c1 = new THREE.Color(S.night ? 0xff2bd6 : 0xd8262e), c2 = new THREE.Color(S.night ? 0x19ff8a : 0xf4f4f2);
