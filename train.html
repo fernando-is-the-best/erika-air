@@ -688,6 +688,21 @@ const World = {
           if (S.night) col.setHSL(.27, .4, .08 + q * .03); else if (fl < .16 && !T.snow) col.setHSL(.26, .3, .46 + q * .08); else if (fl > .86) col.setHSL(.14, .75, .42 + q * .08);
           else col.setHSL(.22 + q * .1, .45 + q * .15, .17 + q * .1); bi.setColorAt(n, col); });
         bi.castShadow = true; bi.receiveShadow = true; g.add(bi); } }
+    // round hay bales out in the fields: after the harvest the baler leaves them in loose rows across a field, straw-gold ones and a
+    // few wrapped in dark plastic for silage. Only on farmland, well away from the line, never in a valley, cutting, station or the hills
+    if (T.fields && !T.city && !S.night) { const hb = [], segL = DS;
+      for (let q = 0; q < 16 * T.fields && hb.length < 80; q++) { const i = Math.round(lerp(i0, i1, r())), p = P[i], sd = r() < .5 ? -1 : 1, off = sd * (38 + r() * 90);
+        if (p.tun || p.brg || this.stn[i] > .05 || this.valley[i] > .05 || this.mount[i] > .05 || (T.sea && off < -20) || r() > .55) continue;
+        const ax = -Math.sin(p.h), az = Math.cos(p.h), n = 3 + (r() * 6 | 0), wrapped = r() < .25, rowA = r() * 6.28, along = Math.cos(rowA), side = Math.sin(rowA);
+        for (let k = 0; k < n; k++) { const t = (k - n / 2) * (5 + r() * 3), da = along * t + (r() - .5) * 2, dof = side * t + (r() - .5) * 2, o2 = off + dof, j = Math.max(i0, Math.min(i1, i + Math.round(da / segL)));
+          if (Math.abs(o2) < 30) continue; const pj = P[j], y = this.groundY(j, o2); if (T.snow && y > T.snow - 10) continue;
+          hb.push([pj.x - Math.sin(pj.h) * o2, y, pj.z + Math.cos(pj.h) * o2, r() * 6.28, wrapped, r()]); } }
+      if (hb.length) { if (!R3.baleG) { const bg = new THREE.CylinderGeometry(.78, .78, 1.25, 16, 1); bg.rotateZ(Math.PI / 2); bg.translate(0, .72, 0); R3.baleG = bg;
+          R3.baleM = new THREE.MeshLambertMaterial({ color: 0xffffff, map: canvasTex(64, 64, (x, w, hh) => { x.fillStyle = '#ddd'; x.fillRect(0, 0, w, hh); for (let k = 0; k < 260; k++) { x.fillStyle = `rgba(${Math.random() < .5 ? 255 : 120},${Math.random() < .5 ? 240 : 110},90,.35)`; x.fillRect(Math.random() * w, Math.random() * hh, 1 + Math.random() * 6, 1); } }) }); }
+        const im = new THREE.InstancedMesh(R3.baleG, R3.baleM, hb.length), mx = new THREE.Matrix4(), qq = new THREE.Quaternion(), ay = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+        hb.forEach(([x, y, z, a, w, v], n) => { qq.setFromAxisAngle(ay, a); mx.compose(new THREE.Vector3(x, y - .05, z), qq, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(n, mx);
+          if (w) col.setHSL(.33, .25, .07 + v * .03); else col.setHSL(.12 + v * .02, .62, .5 + v * .08); im.setColorAt(n, col); });
+        im.castShadow = true; im.receiveShadow = true; g.add(im); } }
     g.traverse((o) => { if (o.isInstancedMesh && o.count === 0) o.visible = false; });
     R3.world.add(g); return c;
   },
