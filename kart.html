@@ -402,6 +402,25 @@ function buildWorld(T) {
         vec4 tf = mapTexelToLinear(texture2D(tuftMap, vGW / 14.0)); diffuseColor.rgb = mix(diffuseColor.rgb, tf.rgb, tf.a * .85);`);
   };
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), groundMat); ground.rotation.x = -Math.PI / 2; ground.position.y = -.02; ground.receiveShadow = true; g.add(ground);
+  // rolling hills all round the far edge of the field, so the horizon isn't a flat line. They start well clear of the
+  // track (nothing you can drive to), rise to 15-65 m and sink into the haze; darker and greener (or redder) as they climb
+  { let cx = 0, cz = 0; for (const p of T.P) { cx += p.x; cz += p.z; } cx /= T.N; cz /= T.N;
+    let rMax = 0; for (const p of T.P) rMax = Math.max(rMax, Math.hypot(p.x - cx, p.z - cz));
+    const rIn = rMax + 110, rOut = Math.max(rIn + 420, S.far + 80), NA = 160, NR = 22, hr = rng((T.t.seed || 1) * 7 + 3), ph = [hr() * 6.3, hr() * 6.3, hr() * 6.3, hr() * 6.3];
+    const c0 = new THREE.Color(S.ground).convertSRGBToLinear(), c1 = new THREE.Color(S.ground2).convertSRGBToLinear().multiplyScalar(.88), c2 = new THREE.Color(S.ground).convertSRGBToLinear().lerp(new THREE.Color(desertG ? 0x8a4a2a : 0x2f5a2a).convertSRGBToLinear(), .35);
+    const pos = [], col = [], idx = [], tmp = new THREE.Color();
+    for (let i = 0; i <= NR; i++) for (let k = 0; k < NA; k++) {
+      const u = i / NR, r = rIn + (rOut - rIn) * u * u * .3 + (rOut - rIn) * u * .7, a = k / NA * Math.PI * 2;
+      const ridge = .55 + .25 * Math.sin(a * 3 + ph[0]) + .14 * Math.sin(a * 7 + ph[1]) + .06 * Math.sin(a * 17 + ph[2]);
+      const lump = .8 + .2 * Math.sin(a * 11 + r * .02 + ph[3]) * Math.sin(r * .013 + a * 2);
+      const rise = Math.min(1, (r - rIn) / 260), h = (rise * rise * (3 - 2 * rise)) * (15 + 50 * ridge) * lump;
+      pos.push(cx + Math.cos(a) * r, h - .3, cz + Math.sin(a) * r);
+      const t = Math.min(1, h / 55); tmp.copy(c0).lerp(c1, Math.min(1, t * 1.4)).lerp(c2, t * t * .8); tmp.multiplyScalar(.94 + .12 * Math.sin(a * 23 + r * .05));
+      col.push(tmp.r, tmp.g, tmp.b);
+    }
+    for (let i = 0; i < NR; i++) for (let k = 0; k < NA; k++) { const A = i * NA + k, B = i * NA + (k + 1) % NA, C = A + NA, D = B + NA; idx.push(A, C, B, B, C, D); }
+    const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); hg.setIndex(idx); hg.computeVertexNormals();
+    g.add(new THREE.Mesh(hg, new THREE.MeshLambertMaterial({ vertexColors: true }))); }
   // the track ribbon, the run-off and the kerbs
   const P = T.P, N = T.N;
   const asph = canvasTex(256, 256, (x, w, h) => { noiseFill(x, w, h, S.night ? '#2b2f36' : '#3b3f46', .16, 9000, 3); x.fillStyle = 'rgba(255,255,255,.75)'; x.fillRect(0, 0, 6, h); x.fillRect(w - 6, 0, 6, h); }, [1, 1]);
