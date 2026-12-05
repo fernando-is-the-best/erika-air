@@ -617,6 +617,24 @@ function buildWorld(T) {
     const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(3, 0), new THREE.MeshLambertMaterial({ color: 0xffffff }), spots.length), cc = new THREE.Color();
     spots.forEach(([x, z, s, q], n) => { const sy = s * (1 + q * 2.5); mtx.compose(new THREE.Vector3(x, sy * 1.2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q, q * 5, 0)), new THREE.Vector3(s * 1.6, sy, s * 1.4)); rocks.setMatrixAt(n, mtx); cc.setHSL(.04 + q * .03, .55, .38 + q * .12); rocks.setColorAt(n, cc); });
     rocks.castShadow = true; g.add(rocks);
+    // the canyon floor up close: sandstone hoodoos (worn pillars in red, orange and pale bands with a hard cap rock on top), round
+    // grey-green desert scrub, a few dead brown bushes, and loose stones scattered over the sand. Own random numbers, so the big rocks stay put
+    const r2 = rng(T.t.seed * 7 + 5), hoo = [], scrub = [], stones = [], V3 = (x, y, z) => new THREE.Vector3(x, y, z), Qy = (a) => new THREE.Quaternion().setFromAxisAngle(V3(0, 1, 0), a);
+    for (let t = 0; t < 6000 && (scrub.length < 650 || stones.length < 500); t++) { const x = lerp(xmin - 60, xmax + 60, r2()), z = lerp(zmin - 60, zmax + 60, r2()), d = near(x, z);
+      if (d < HW + GRASS + 2.5 || d > 55) continue; const k = r2();
+      if (k < .55) { if (scrub.length < 650) scrub.push([x, z, .6 + r2() * 1.1, r2()]); } else if (stones.length < 500) stones.push([x, z, .15 + r2() * r2() * .7, r2()]); }
+    for (let t = 0; t < 400 && hoo.length < 26; t++) { const x = lerp(xmin - 120, xmax + 120, r2()), z = lerp(zmin - 120, zmax + 120, r2()), d = near(x, z); if (d > HW + GRASS + 14 && d < 130) hoo.push([x, z, .8 + r2() * .9, r2()]); }
+    const HP = [[new THREE.CylinderGeometry(1.5, 2.3, 4.2, 7, 2), [.02, .62, .34], 2.1], [new THREE.CylinderGeometry(1.0, 1.4, 3.6, 7, 2), [.06, .6, .48], 5.9], [new THREE.CylinderGeometry(.75, 1.0, 2.6, 7, 1), [.035, .55, .4], 9.0], [new THREE.DodecahedronGeometry(1.7, 0).scale(1, .45, 1), [.09, .35, .72], 10.6]];
+    HP.forEach(([geo, hsl, y]) => { const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), hoo.length);
+      hoo.forEach(([x, z, s, q], n) => { mtx.compose(V3(x + Math.sin(q * 9 + y) * .25 * s, y * s, z + Math.cos(q * 7 + y) * .25 * s), Qy(q * 20 + y), V3(s, s * (.85 + q * .3), s)); im.setMatrixAt(n, mtx); cc.setHSL(hsl[0] + q * .015, hsl[1], hsl[2] - .04 + q * .08); im.setColorAt(n, cc); });
+      im.castShadow = true; g.add(im); });
+    const sg = new THREE.IcosahedronGeometry(.9, 1), sp = sg.attributes.position; for (let k = 0; k < sp.count; k++) { const x = sp.getX(k), y = sp.getY(k), z = sp.getZ(k), f = .8 + .35 * Math.abs(Math.sin(x * 4.1 + z * 3.3) * Math.cos(y * 5.7)); sp.setXYZ(k, x * f, Math.max(-.2, y * f * .7) + .45, z * f); }
+    sg.computeVertexNormals(); const scr = new THREE.InstancedMesh(sg, new THREE.MeshLambertMaterial({ color: 0xffffff }), scrub.length);
+    scrub.forEach(([x, z, s, q], n) => { mtx.compose(V3(x, 0, z), Qy(q * 30), V3(s * (1 + q * .4), s, s)); scr.setMatrixAt(n, mtx); const dead = q > .82; cc.setHSL(dead ? .08 : .17 + q * .06, dead ? .3 : .22, dead ? .34 : .3 + q * .08); scr.setColorAt(n, cc); });
+    scr.castShadow = true; g.add(scr);
+    const st = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0).scale(1.2, .55, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), stones.length);
+    stones.forEach(([x, z, s, q], n) => { mtx.compose(V3(x, s * .2, z), Qy(q * 50), V3(s, s, s)); st.setMatrixAt(n, mtx); cc.setHSL(.04 + q * .04, .45, .3 + q * .15); st.setColorAt(n, cc); });
+    g.add(st);
   } else {
     // tree mix: tall two-tier pines, round leafy trees with lumpy crowns, and a few autumn ones
     const lumpy = (rad, seed) => { const geo = new THREE.IcosahedronGeometry(rad, 1), pa = geo.attributes.position, v = new THREE.Vector3();
