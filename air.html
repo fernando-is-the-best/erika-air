@@ -10285,6 +10285,19 @@ SIM.Entity = (function () {
               float wh = 2.4 + rvn(xz * 0.05) * 1.6, wt = 1.6;
               float hx = (1.0 - smoothstep(wh, wh + px.x, ed.x)) * clamp(wh * 2.0 / px.x, 0.0, 1.0), hy = (1.0 - smoothstep(wh, wh + px.y, ed.y)) * clamp(wh * 2.0 / px.y, 0.0, 1.0);
               float tx = (1.0 - smoothstep(wt, wt + px.x, ed.x)) * clamp(wt * 2.0 / px.x, 0.0, 1.0), ty = (1.0 - smoothstep(wt, wt + px.y, ed.y)) * clamp(wt * 2.0 / px.y, 0.0, 1.0);
+              // inside each field, what the farmer did to it: cereal with tractor tramlines (pairs of wheel tracks every 24 m),
+              // ploughed ground in tight dark furrows, or a hay field mown into wide light and dark swaths. Each field picks
+              // one, and its own row direction; the lines fade out before they get thinner than a pixel, so nothing shimmers
+              { vec2 fid = floor(q / 340.0); float fk = rh21(fid + 11.3), fd = step(0.5, rh21(fid + 23.9));
+                float al = mix(q.y, q.x, fd), pa = mix(px.y, px.x, fd), inF = smoothstep(6.0, 12.0, min(ed.x, ed.y)) * fm;
+                float d1 = abs(mod(al + fk * 97.0, 24.0) - 12.0), wl = abs(d1 - 0.95);
+                float tram = (1.0 - smoothstep(0.4, 0.4 + pa, wl)) * clamp(1.2 / pa, 0.0, 1.0) * step(fk, 0.42);
+                tb = mix(tb, vec3(0.42, 0.36, 0.24), tram * inF * 0.8);
+                float fur = (sin(al * 6.98) * 0.5 + 0.5) * clamp(1.4 - pa * 2.2, 0.0, 1.0) * step(0.42, fk) * step(fk, 0.68);
+                tb = mix(tb, mix(tb, vec3(0.3, 0.24, 0.16), 0.55), step(0.42, fk) * step(fk, 0.68) * inF * 0.5);   // ploughed: bare soil
+                tb *= 1.0 - fur * 0.32 * inF;
+                float sw = step(0.5, fract(al / 6.0)) * clamp(2.0 - pa * 0.35, 0.0, 1.0) * step(0.68, fk) * step(fk, 0.86);
+                tb *= 1.0 + (sw - 0.5) * 0.26 * inF * step(0.68, fk) * step(fk, 0.86); }
               float gap = smoothstep(0.3, 0.42, rvn(xz * 0.025 + 3.0));
               float hedge = max(hx * (1.0 - trX), hy * (1.0 - trY)) * gap;
               float tree = smoothstep(0.62, 0.7, rvn(xz * 0.11)) * max(1.0 - smoothstep(4.0, 9.0, ed.x), 1.0 - smoothstep(4.0, 9.0, ed.y)) * (1.0 - max(trX * step(ed.x, ed.y), trY * step(ed.y, ed.x)));
