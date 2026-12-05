@@ -1078,6 +1078,20 @@ const World = {
             (c) => { const v = .42 + pr() * .16; c.setRGB(v * 1.18, v, v * .8); });
         }
       }
+      // desert mountains: bare, rocky ranges on the horizon all round the desert pad, 7 to 16 km out, with wide flat gaps of plain
+      // between them. Sandy at the foot, rusty brown and dark rock higher up, and hazy blue-grey with distance like real far hills
+      if (kind === 'desert') {
+        const NA = 360, NR = 14, hp = [], hc = [], hi = [], sky = [.5, .62, .76];
+        for (let a = 0; a <= NA; a++) for (let rI = 0; rI <= NR; rI++) { const ang = a / NA * 6.2832, u = rI / NR, rad = 7000 + u * 9000 + (fbm(ang * 3, 5, 3) - .5) * 2500;
+          const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad, mask = smooth(.42, .62, fbm(ang * 2.2 + 11, 2, 3)), ridge = 1 - Math.abs(fbm(ang * 9 + u * 2, u * 3, 4) * 2 - 1);
+          const prof = Math.sin(Math.PI * Math.min(1, Math.max(0, (u - .05) / .9))), hgt = mask * prof * (150 + 1300 * Math.pow(ridge, 1.8) * fbm(ang * 4 + 3, 7, 2) * 1.6);
+          hp.push(x, -(x * x + z * z) / (2 * RE) + hgt - 6, z);
+          const k = smooth(40, 500, hgt), low = [.62, .48, .32], mid = [.42, .26, .17], top = [.24, .18, .16], c0 = k < .5 ? low.map((v, i) => lerp(v, mid[i], k * 2)) : mid.map((v, i) => lerp(v, top[i], (k - .5) * 2));
+          const haze = .12 + .38 * smooth(7000, 18000, rad); hc.push(...c0.map((v, i) => Math.pow(lerp(v, sky[i], haze), 2.2))); }
+        for (let a = 0; a < NA; a++) for (let rI = 0; rI < NR; rI++) { const i0 = a * (NR + 1) + rI, i1 = i0 + NR + 1; hi.push(i0, i0 + 1, i1, i1, i0 + 1, i1 + 1); }
+        const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hg.setIndex(hi); hg.computeVertexNormals();
+        g.add(new THREE.Mesh(hg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide })));
+      }
       Night.rig(H, R.dia, this.tower ? this.tower.position.x : null, kind);
       // the landing pad for boosters that come back (a circle with a big X)
       const lzD = M && M.padD ? M.padD : M && M.back && M.back !== 'ship' && BACK[id] && BACK[id].tgt === 'lz' ? (M.lz != null ? M.lz : BACK[id].padD) : 0;
