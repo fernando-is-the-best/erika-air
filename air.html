@@ -10324,7 +10324,20 @@ SIM.Entity = (function () {
                 tb = mix(tb, mix(tb, vec3(0.3, 0.24, 0.16), 0.55), step(0.42, fk) * step(fk, 0.68) * inF * 0.5);   // ploughed: bare soil
                 tb *= 1.0 - fur * 0.32 * inF;
                 float sw = step(0.5, fract(al / 6.0)) * clamp(2.0 - pa * 0.35, 0.0, 1.0) * step(0.68, fk) * step(fk, 0.86);
-                tb *= 1.0 + (sw - 0.5) * 0.26 * inF * step(0.68, fk) * step(fk, 0.86); }
+                tb *= 1.0 + (sw - 0.5) * 0.26 * inF * step(0.68, fk) * step(fk, 0.86);
+                // the rest are orchards: neat rows of round fruit trees on short grass, a crown every 6 m along rows 8 m apart,
+                // with a mown strip between rows. Far away, where a crown is smaller than a pixel, it blends to a dark mottled green
+                { float orc = step(0.86, fk) * inF; if (orc > 0.0) {
+                  float cr = mix(q.x, q.y, fd), rw = floor(al / 8.0), ca = (al - rw * 8.0) - 4.0, cb = mod(cr + rh21(vec2(rw, fid.x + fid.y)) * 2.0, 6.0) - 3.0;
+                  float miss = step(0.93, rh21(vec2(rw, floor(cr / 6.0)) + fid)), rad = 2.0 + rh21(vec2(floor(cr / 6.0), rw) + 4.0) * 0.5;
+                  float dd = length(vec2(ca, cb)), crown = (1.0 - smoothstep(rad - pa * 0.7, rad + pa * 0.7, dd)) * (1.0 - miss);
+                  float sharp = clamp(3.2 - pa * 2.4, 0.0, 1.0);
+                  vec3 grassC = mix(tb, vec3(0.27, 0.34, 0.14) * (0.9 + 0.2 * m3), 0.75), treeC = vec3(0.09, 0.15, 0.045) * (0.85 + 0.35 * (1.0 - dd / rad));
+                  float shd = (1.0 - smoothstep(rad - pa, rad + pa + 0.3, length(vec2(ca, cb) - vec2(0.8, 0.7)))) * (1.0 - miss);   // each tree's shadow on the grass
+                  treeC *= 1.0 + 0.55 * clamp(-(ca + cb) / (rad * 1.6), 0.0, 1.0) * (1.0 - dd / rad) + 0.25 * (rvn(xz * 1.7) - 0.5);   // lit side of the crown, leafy speckle
+                  vec3 nearC = mix(grassC * (1.0 - 0.18 * (1.0 - smoothstep(0.4, 1.2, abs(ca) - 3.4))) * (1.0 - 0.45 * shd), treeC, crown);
+                  vec3 farC = mix(grassC, treeC, 0.5) * (0.9 + 0.2 * rvn(xz * 0.08));
+                  tb = mix(tb, mix(farC, nearC, sharp), orc); } } }
               float gap = smoothstep(0.3, 0.42, rvn(xz * 0.025 + 3.0));
               float hedge = max(hx * (1.0 - trX), hy * (1.0 - trY)) * gap;
               float tree = smoothstep(0.62, 0.7, rvn(xz * 0.11)) * max(1.0 - smoothstep(4.0, 9.0, ed.x), 1.0 - smoothstep(4.0, 9.0, ed.y)) * (1.0 - max(trX * step(ed.x, ed.y), trY * step(ed.y, ed.x)));
