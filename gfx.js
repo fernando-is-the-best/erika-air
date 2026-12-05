@@ -115,12 +115,12 @@
       #endif
       float l = dot(c, vec3(.2126, .7152, .0722));
       float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
-      c = max(mix(vec3(l), c, sat + (sat - 1.0) * 2.0 * (1.0 - (mx - mn))), 0.0);   // vibrance: dull colors get a bit more color than bright ones
+      c = max(mix(vec3(l), c, sat + (sat - 1.0) * 2.0 * (1.0 - (mx - mn)) * (1.0 - smoothstep(.65, .95, mx))), 0.0);   // (not on near-white: no tinted halos)   // vibrance: dull colors get a bit more color than bright ones
       #ifndef HDR
         c = clamp((c - .5) * contrast + .5 + (contrast - 1.0) * .05, 0.0, 1.0);
       #endif
       vec2 d = vUv - .5; d.x *= texel.y / texel.x * .75 + .25;
-      c *= 1.0 - vig * smoothstep(.55, 1.05, length(d) * 1.35);
+      c *= 1.0 - vig * smoothstep(.55, 1.05, length(d) * 1.35) * (1.0 - smoothstep(.75, 1.0, max(c.r, max(c.g, c.b))));   // the sun stays bright in a corner
       gl_FragColor = vec4(c, 1.0);
       ${MODERN ? '#include <tonemapping_fragment>\n#include <colorspace_fragment>' : ''}
       gl_FragColor.rgb += (hash(gl_FragCoord.xy) - .5) / 255.0;
