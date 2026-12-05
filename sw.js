@@ -2,7 +2,7 @@
 // The first visit with internet saves every game page and the code it needs (three.js, the access system, fonts).
 // After that, pages come from the internet when it works (so updates still arrive) and from the saved copy when it doesn't.
 // Change VERSION to make every device save a fresh copy of the core files.
-const VERSION = 'erika-offline-v85';
+const VERSION = 'erika-offline-v86';
 const CORE = ['./', 'index.html', 'neo.css', 'gate.js', 'sound.js', 'photo.js', 'cloud-config.js', 'cloud.js', 'offline.js', 'intro.js', 'garage.js', 'garage-data.js', 'daily.js', 'dayplay.js', 'howto.js', 'replay.js', 'manifest.webmanifest', 'icon-delta-192.png', 'icon-delta-512.png'];
 const GAMES = ['air.html', 'gp.html', 'moto.html', 'boat.html', 'kart.html', 'train.html', 'rocket.html'];
 const LIBS = [
