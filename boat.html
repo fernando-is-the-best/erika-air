@@ -876,6 +876,7 @@ B.World.prototype.terrain = function (I, c, r, veg) {
   const area = Math.PI * Rw * Rw;
   if (ice) return;
   if (!rocky) place('rock', Math.round(Rw / 12), -.04, .06, 9, -1, .5, 1.6);          // boulders at the water's edge
+  if (!rocky) { place('drift', Math.round(Rw / 3), .04, .16, .45, .4, .6, 1.3); place('wrack', Math.round(Rw / 1.2), .03, .12, .5, .3, .6, 1.6); }   // the strand line along the top of the beach
   if (land === 'palm' || sand) { place('palm', Math.round(area / (sand ? 900 : 380)), .06, .85, .5, .9, .85, 1.25); place('bush', Math.round(area / 300), .1, .95, .6, 1, .6, 1.3);
     if (land === 'palm' && I.h > 8) place('jungle', Math.round(area / 150), .3, 1, .6, 3, .75, 1.3); }   // thick jungle on the hills, palms along the beach
   else if (green) {   // mixed woods: round broadleaf trees on the lower slopes, pines higher up, a band where they mix
@@ -964,7 +965,15 @@ B.World.prototype.vegKit = function () {
   mk('jungC', lumpy(2.2, 1, .6, 1.1, -1.9, 8.9, -1.4, 8), M(0x1c4f17, { flatShading: true }));
   const bg = new THREE.IcosahedronGeometry(1.1, 1); bg.scale(1.3, .75, 1.1); bg.translate(0, .5, 0); mk('bush', bg, M(0x2c5a26, { flatShading: true }));
   const rg = new THREE.IcosahedronGeometry(1, 0); const rp = rg.attributes.position; for (let i = 0; i < rp.count; i++) rp.setY(i, rp.getY(i) * .7); rg.computeVertexNormals(); mk('rock', rg, M(0x6b6760, { flatShading: true }));
-  const KIND = { palm: ['palmTrunk', 'palmCrown'], pine: ['pineTrunk', 'pineA', 'pineB'], leafy: ['leafTrunk', 'leafA', 'leafB', 'leafC'], jungle: ['jungTrunk', 'jungA', 'jungB', 'jungC'], bush: ['bush'], rock: ['rock'] };
+  // the strand line: sun-bleached driftwood logs (one with a broken-off branch) and dark mats of washed-up seaweed along the top of the beach
+  { const lg = new THREE.CylinderGeometry(.17, .26, 4.2, 7, 1); lg.rotateZ(Math.PI / 2); const lp = lg.attributes.position;
+    for (let i = 0; i < lp.count; i++) { const x = lp.getX(i); lp.setY(i, lp.getY(i) + Math.sin(x * .9) * .06); lp.setZ(i, lp.getZ(i) + Math.sin(x * 1.3 + 1) * .08); }
+    const br = new THREE.CylinderGeometry(.06, .11, 1.3, 5); br.rotateZ(-.9); br.translate(1.1, .45, .1);
+    const pa = lg.toNonIndexed(), pb = br.toNonIndexed(), P = new Float32Array(pa.attributes.position.count * 3 + pb.attributes.position.count * 3); P.set(pa.attributes.position.array); P.set(pb.attributes.position.array, pa.attributes.position.array.length);
+    const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(P, 3)); dg.computeVertexNormals(); dg.translate(0, .2, 0); mk('driftLog', dg, M(0x9c907e, { flatShading: true, roughness: 1 }));
+    const wg = new THREE.IcosahedronGeometry(1, 1), wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setXYZ(i, wp.getX(i) * 1.7, wp.getY(i) * .12 + .17, wp.getZ(i) * (.45 + .15 * Math.sin(wp.getX(i) * 4)));
+    wg.computeVertexNormals(); mk('wrack', wg, M(0x3b3a20, { roughness: .75 })); }
+  const KIND = { palm: ['palmTrunk', 'palmCrown'], pine: ['pineTrunk', 'pineA', 'pineB'], leafy: ['leafTrunk', 'leafA', 'leafB', 'leafC'], jungle: ['jungTrunk', 'jungA', 'jungB', 'jungC'], bush: ['bush'], rock: ['rock'], drift: ['driftLog'], wrack: ['wrack'] };
   return { parts, add(kind, x, y, z, s, rot, t) { for (const p of KIND[kind]) parts[p].list.push([x, y, z, s, rot, t]); } };
 };
 B.World.prototype.vegDone = function (veg) {
