@@ -5501,6 +5501,45 @@ CircuitWorld.prototype.build3D = function (root) {
         for (let k = 0; k < dlen; k += 2) { const a = i + k, b = i + k + 2, w0 = 4.2 * (1 - k / dlen) + .6, w1 = 4.2 * (1 - (k + 2) / dlen) + .6;
           m.quadUV(at(a, s * (hw + 1.3), .058), at(b, s * (hw + 1.3), .058), at(b, s * (hw + 1.3 - w1), .058), at(a, s * (hw + 1.3 - w0), .058), dc, 0, k / dlen, 1, (k + 2) / dlen); } } }
   }
+  // the grass beside the track is drawn as flat 10 m squares draped over the hills and sunk a little near the road: things laid on
+  // the grass (ruts, paths) sit on that same surface (worked out the same way, then less the true height added to every vertex later)
+  const gx0 = cxm - 4500, gz0 = cym - 4500, gH = (x, z) => (m.heightFn ? m.heightFn(x, z) : 0) - (m.sink ? m.sink(x, z) : 0) - .02;
+  const gY = (x, z) => { const fx = (x - gx0) / 10, fz = (z - gz0) / 10, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, xa = gx0 + ix * 10, za = gz0 + iz * 10;
+    const h00 = gH(xa, za), h10 = gH(xa + 10, za), h01 = gH(xa, za + 10), h11 = gH(xa + 10, za + 10);
+    return Math.max(h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v, h00 + (h11 - h00) * Math.min(u, v) + (u > v ? (h10 - h00) * (u - v) : (h01 - h00) * (v - u))) + .1 - (m.heightFn ? m.heightFn(x, z) : 0); };
+  // cars that ran wide: at the exit of some corners a car ran out of road and put its wheels on the grass before it came back,
+  // leaving two dark muddy ruts (a car's width apart) that swing out across the verge and curve back to the kerb, with the
+  // turf torn up where it was worst. Only on grass (not in gravel traps, by stands or on the main straight)
+  if (!city && !desert && this.walls === 'none') {
+    m.use('path'); const rr = mulberry32(this.key.length * 43 + N * 7), mud = hex('#4b3a28'), seen = [], ruts = [];
+    const tight = (k) => Math.abs(this.curv[((k % N) + N) % N]) >= 1 / 110;
+    const inSt = (k) => k >= this.straight.i0 - 10 || k <= this.straight.i1 + 10;
+    for (let e = 0; e < N; e++) { if (!tight(e) || tight(e + 1)) continue;
+      if (seen.some((q) => Math.abs(q - e) < 80 / this.seg) || rr() < .3) continue;
+      // most corners have a gravel trap on the outside, so there it is the inside: cars that cut the apex too tight drop their
+      // inside wheels over the kerb onto the grass. Where the outside is grass, a car that ran wide at the exit
+      let b = e; while (tight(b - 1) && e - b < N) b--;
+      const out = this.curv[e] > 0 ? -1 : 1, Go = this.gravel[out > 0 ? 1 : 0], wide = !Go[e] && !Go[(e + 15) % N] && rr() < .6;
+      const s = wide ? out : -out, si = s > 0 ? 1 : 0, B = this.barrier[si], G = this.gravel[si], sk = rr() * 9;
+      const L = Math.max(8, Math.round((wide ? 26 + rr() * 30 : 14 + rr() * 16) / this.seg)), D = wide ? 3 + rr() * 5 : 2 + rr() * 3;
+      const i0 = wide ? e - Math.round((4 + rr() * 10) / this.seg) : Math.round((b + e) / 2) - Math.round(L * (.4 + rr() * .2));
+      let ok = true; for (let k = i0; k <= i0 + L; k++) { const q = ((k % N) + N) % N; if (!B[q] || B[q] < hw + D + 7.5 || G[q] || inSt(q) || this.stands.some((st) => st.side === s && (st.i0 <= st.i1 ? q >= st.i0 - 6 && q <= st.i1 + 6 : q >= st.i0 - 6 || q <= st.i1 + 6))) { ok = false; break; } }
+      if (!ok) continue; seen.push(e);
+      const g = (k, o) => { const p = at(k, o, 0); p[1] = Math.max(gY(p[0], p[2]) - .1, 0) + .18; return p; };
+      const path = (t) => hw + 1.6 + D * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.15)), .8) + Math.sin(t * 9 + sk) * .15;   // out fast, back slower
+      ruts.push([s, i0, L, path]);
+      for (const [w, d, a, tc] of MOTO ? [[.22, 0, 1, mud]] : [[.7, -.8, .5, hex('#6b6438')], [.24, 0, 1, mud], [.24, -1.6, 1, mud]]) {   // a bike leaves just one   // outer ruts, inner ruts, torn turf between them
+        for (let k = 0; k < L; k += 2) { const t0 = k / L, t1 = Math.min(1, (k + 2) / L), o0 = path(t0) + d, o1 = path(t1) + d;
+          if (o0 < hw + 3.75 || o1 < hw + 3.75) continue;   // the green painted strip by the kerb: the grass starts after it
+          const f = Math.min(1, Math.sin(Math.PI * t0) * 2.2) * a, c = tc.map((v) => v * (.8 + .4 * f)), ww = w * (.6 + .4 * f);
+          m.quadUV(g(i0 + k, s * (o0 - ww)), g(i0 + k, s * (o0 + ww)), g(i0 + k + 2, s * (o1 + ww)), g(i0 + k + 2, s * (o1 - ww)), c, 0, t0 * L * this.seg / 6, 1, t1 * L * this.seg / 6); } }
+    }
+    // where the tyres crossed the green strip on the way out and back they left black rubber streaks on the paint
+    m.use('marks'); const rc = hex('#1c1c1c');
+    for (const [s, i0, L, path] of ruts) for (const d of MOTO ? [0] : [0, -1.6]) for (let k = 0; k < L; k++) { const t0 = k / L, t1 = (k + 1) / L, o0 = path(t0) + d, o1 = path(t1) + d;
+      if (Math.max(o0, o1) < hw + 1.35 || Math.min(o0, o1) > hw + 3.7) continue;
+      m.quadUV(at(i0 + k, s * (o0 - .16), .052), at(i0 + k, s * (o0 + .16), .052), at(i0 + k + 1, s * (o1 + .16), .052), at(i0 + k + 1, s * (o1 - .16), .052), rc, .2, t0, .45, t1); }
+  }
   // Moto: the marshals' paths. Behind every flag post the marshals walk up and down along the inside of the barrier all weekend,
   // so a narrow trodden track of bare earth runs through the grass a couple of metres in from it, wandering a little, worn
   // through in some stretches and only flattened grass in others. Not in gravel traps, by the pits or where there is no grass
@@ -5509,10 +5548,6 @@ CircuitWorld.prototype.build3D = function (root) {
     const inSt = (k) => k >= this.straight.i0 - 10 || k <= this.straight.i1 + 10;
     // the grass beside the track is drawn as flat 10 m squares draped over the hills and sunk a little near the road: put the path
     // on that same surface (worked out the same way, then less the true height that gets added to every vertex later)
-    const gx0 = cxm - 4500, gz0 = cym - 4500, gH = (x, z) => (m.heightFn ? m.heightFn(x, z) : 0) - (m.sink ? m.sink(x, z) : 0) - .02;
-    const gY = (x, z) => { const fx = (x - gx0) / 10, fz = (z - gz0) / 10, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz, xa = gx0 + ix * 10, za = gz0 + iz * 10;
-      const h00 = gH(xa, za), h10 = gH(xa + 10, za), h01 = gH(xa, za + 10), h11 = gH(xa + 10, za + 10);
-      return Math.max(h00 * (1 - u) * (1 - v) + h10 * u * (1 - v) + h01 * (1 - u) * v + h11 * u * v, h00 + (h11 - h00) * Math.min(u, v) + (u > v ? (h10 - h00) * (u - v) : (h01 - h00) * (v - u))) + .1 - (m.heightFn ? m.heightFn(x, z) : 0); };
     for (const s of [-1, 1]) { const si = s > 0 ? 1 : 0, B = this.barrier[si], G = this.gravel[si];
       const ok = (k) => { k = ((k % N) + N) % N; return B[k] && B[k] > hw + 9 && !G[k] && !inSt(k) && !this.stands.some((st) => st.side === s && (st.i0 <= st.i1 ? k >= st.i0 - 6 && k <= st.i1 + 6 : k >= st.i0 - 6 || k <= st.i1 + 6)); };
       const off = (k) => { k = ((k % N) + N) % N; return B[k] - 2.1 + Math.sin(k * this.seg / 23 + seedA) * .45 + Math.sin(k * this.seg / 7 + seedB) * .15; };
