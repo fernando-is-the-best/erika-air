@@ -1025,6 +1025,59 @@ const World = {
       vab.position.set(-5200, 80, -2600); g.add(vab);
       for (let i = 0; i < 18; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(20 + rr() * 50, 6 + rr() * 14, 20 + rr() * 40), white); b.position.set(-600 - rr() * 3000, 4, -300 - rr() * 2200); g.add(b); }
       for (const [mx, mz] of [[-90, -110], [90, -110]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.4, .9, H + 30, 6), steel); m.position.set(mx, (H + 30) / 2, mz); g.add(m); }
+      // real 3D plants and rocks round the pad, out to 2.5 km: on the cape, cabbage palms (leaning trunks with a ball of fronds) and
+      // low saw-palmetto clumps; in the desert, round creosote bushes and weathered boulders. Instanced, so each kind is one draw call
+      if (kind === 'cape' || kind === 'desert') {
+        const pr = rng(kind === 'cape' ? 71 : 73), coastX = (z) => 1400 + (fbm(z / 2500, 1, 4) - .5) * 900;
+        const free = (x, z) => { const d = Math.hypot(x, z);
+          if (d < 130 || d > 2500) return false;
+          if (Math.abs(x) < 70 && Math.abs(z) < 260) return false;                       // the burnt ground off the flame trench
+          if (Math.abs(x + 300) < 14 && Math.abs(z) < 3000) return false;                // the road north-south
+          if (x > -310 && x < 0 && Math.abs(z) < 14) return false;                       // the road to the pad
+          if (Math.hypot(x + 170, z + 160) < 22 || (Math.abs(Math.abs(x) - 90) < 8 && Math.abs(z + 110) < 8)) return false;   // water tower, masts
+          if (x < -560 && z < -260) return false;                                       // the sheds
+          if (kind === 'cape' && x > coastX(z) - 110) return false;                     // keep off the beach
+          return true; };
+        const spots = (n, near) => { const out = []; let t = 0; while (out.length < n && t++ < n * 20) {
+            const a = pr() * 6.283, d = 130 + Math.pow(pr(), near) * 2370, x = Math.cos(a) * d, z = Math.sin(a) * d;
+            if (free(x, z)) out.push([x, -(x * x + z * z) / (2 * RE) - .1, z]); } return out; };
+        const lumpy = (r, det, k, smoothN) => { const ge = new THREE.IcosahedronGeometry(r, det), p = ge.attributes.position;
+          for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = 1 + (Math.sin(x * 3.1 + z * 1.7) * Math.cos(y * 2.3 + x) * k); p.setXYZ(i, x * f, y * f, z * f); }
+          ge.computeVertexNormals(); if (smoothN) { const nn = ge.attributes.normal; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).normalize(); nn.setXYZ(i, v.x, v.y, v.z); } }
+          return ge; };
+        const join = (list) => { const P = [], N = [];   // simple merge of non-indexed geometries
+          list.forEach((ge) => { const q = ge.index ? ge.toNonIndexed() : ge; if (!ge.__keepN) q.computeVertexNormals(); P.push(...q.attributes.position.array); N.push(...q.attributes.normal.array); });
+          const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return o; };
+        const scatter = (geo, mat, list, size, tint) => { const im = new THREE.InstancedMesh(geo, mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), c = new THREE.Color();
+          list.forEach((p, i) => { const k = size(); e.set((pr() - .5) * .12, pr() * 6.283, (pr() - .5) * .12); q.setFromEuler(e); s.set(k * (.85 + pr() * .3), k, k * (.85 + pr() * .3));
+            m.compose(new THREE.Vector3(p[0], p[1], p[2]), q, s); im.setMatrixAt(i, m); if (tint) { tint(c); c.convertSRGBToLinear(); im.setColorAt(i, c); } });
+          im.castShadow = false; im.receiveShadow = false; g.add(im); return im; };
+        if (kind === 'cape') {
+          // cabbage palm: a thin grey trunk, gently leaning, topped by a ball of drooping green fronds
+          const fr = []; for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + (i % 2) * .3, up = i % 3 === 0 ? .5 : -.25;
+            const f = new THREE.ConeGeometry(.55, 4.2, 4, 1); f.translate(0, 2.1, 0); f.scale(1, 1, .18); f.rotateZ(-Math.PI / 2 + up); f.rotateY(a); f.translate(0, 8, 0); fr.push(f); }
+          const crown = lumpy(1.1, 1, .2, true); crown.__keepN = true; crown.translate(0, 8, 0); fr.push(crown);
+          const trunk = new THREE.CylinderGeometry(.2, .28, 8.2, 6); trunk.translate(0, 4, 0);
+          const palms = spots(260, 1.6);
+          const trunks = scatter(trunk, new THREE.MeshLambertMaterial({ color: new THREE.Color(0x6b6358).convertSRGBToLinear() }), palms, () => .8 + pr() * .5);
+          { const im = new THREE.InstancedMesh(join(fr), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), palms.length), m = new THREE.Matrix4(), c = new THREE.Color();
+            palms.forEach((p, i) => { trunks.getMatrixAt(i, m); im.setMatrixAt(i, m); c.setRGB(.24 + pr() * .08, .36 + pr() * .1, .13 + pr() * .05).convertSRGBToLinear(); im.setColorAt(i, c); });   // fronds sit on their own trunk
+            g.add(im); }
+          // saw palmetto: low dark fans in clumps, many of them
+          const fan = []; for (let i = 0; i < 7; i++) { const f = new THREE.ConeGeometry(.45, 1.4, 4, 1); f.translate(0, .7, 0); f.scale(1, 1, .2); f.rotateZ(-.4 - pr() * .7); f.rotateY(i / 7 * 6.283); fan.push(f); }
+          const clumps = []; spots(340, 1.5).forEach((p) => { for (let k = 0; k < 5; k++) { const x = p[0] + (pr() - .5) * 9, z = p[2] + (pr() - .5) * 9; if (free(x, z)) clumps.push([x, p[1], z]); } });
+          scatter(join(fan), new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }), clumps, () => .8 + pr() * .9, (c) => c.setRGB(.2 + pr() * .06, .3 + pr() * .08, .14));
+        } else {
+          // creosote and other dry bushes: round, olive and dusty; and weathered boulders, half sunk, alone or in little piles
+          const bushes = spots(1000, 2), bl = [];
+          for (const [bx, by, bz, br] of [[0, .5, 0, .75], [.55, .38, .2, .5], [-.45, .35, -.3, .55], [.1, .32, -.55, .45]]) { const b = lumpy(br, 0, .25, true); b.scale(1, .75, 1); b.translate(bx, by, bz); b.__keepN = true; bl.push(b); }
+          scatter(join(bl), new THREE.MeshLambertMaterial({ color: 0xffffff }), bushes, () => .5 + pr() * 1.1,
+            (c) => c.setRGB(.3 + pr() * .1, .32 + pr() * .08, .18 + pr() * .05));
+          const rocks = []; spots(280, 1.5).forEach((p) => { const n = 1 + Math.floor(pr() * 4); for (let k = 0; k < n; k++) { const x = p[0] + (pr() - .5) * 8, z = p[2] + (pr() - .5) * 8; if (free(x, z)) rocks.push([x, p[1] - .3, z]); } });
+          scatter(lumpy(1, 1, .35).scale(1.2, .7, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), rocks, () => .4 + Math.pow(pr(), 2) * 2.4,
+            (c) => { const v = .42 + pr() * .16; c.setRGB(v * 1.18, v, v * .8); });
+        }
+      }
       Night.rig(H, R.dia, this.tower ? this.tower.position.x : null, kind);
       // the landing pad for boosters that come back (a circle with a big X)
       const lzD = M && M.padD ? M.padD : M && M.back && M.back !== 'ship' && BACK[id] && BACK[id].tgt === 'lz' ? (M.lz != null ? M.lz : BACK[id].padD) : 0;
