@@ -863,7 +863,7 @@ B.World.prototype.terrain = function (I, c, r, veg) {
     const j = 1 + n * .05; col.push(Math.pow(k[0], 1.7) * j, Math.pow(k[1], 1.7) * j, Math.pow(k[2], 1.7) * j);   // to linear-ish, so they read as these colours on screen
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, ice ? this.iceMat() : sand ? this.cayMat() : !rocky && (land === 'palm' || green) ? this.isleMat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky })); m.position.set(I.x, 0, I.z); this.root.add(m);
+  const m = new THREE.Mesh(geo, ice ? this.iceMat() : sand ? this.cayMat() : !rocky && (land === 'palm' || green) ? this.isleMat() : rocky && land === 'rock' ? this.rockMat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky })); m.position.set(I.x, 0, I.z); this.root.add(m);
   // plants and boulders, placed on the terrain where they belong
   const slope = (d, a) => { const e = 1.5, h0 = H(d, a); return Math.hypot(H(d + e, a) - h0, H(d, a + e / Math.max(d, 2)) - h0) / e; };
   const place = (kind, n, uMin, uMax, maxSlope, yMin, sMin, sMax) => {
@@ -940,6 +940,43 @@ B.World.prototype.isleMat = function () {
         diffuseColor.rgb = c; }`);
   };
   return (this._isleMat = m);
+};
+// rocky islands up close: the bare rock gets layered bands and dark cracks, crusts of yellow and grey lichen, and the shore the
+// classic rocky-coast stripes: a black band just above the water where the waves keep it wet, and a pale line of barnacles at the
+// waterline. The green slopes get heather and moss patches. Drawn from the world position, so it is sharp on a coarse mesh
+B.World.prototype.rockMat = function () {
+  if (this._rockMat) return this._rockMat;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: true });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW; varying vec3 vRN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz; vRN = normalize(mat3(modelMatrix) * objectNormal);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRW; varying vec3 vRN;
+      float rh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float rn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec3 P = vRW; vec2 p = P.xz; float y = P.y; vec3 c = diffuseColor.rgb;
+        float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), veg = smoothstep(.0, .03, c.g - c.r) * smoothstep(.02, .06, mx - mn);
+        float rock = 1.0 - veg, side = rn(p * .07 + P.y * .05);
+        // rock: tilted layers, cracks along them, and lichen
+        float band = sin(y * 1.7 + (p.x + p.y) * .12 + rn(p * .05) * 5.0) * .5 + .5;
+        c *= 1.0 + rock * ((band - .5) * .28 + (rn(vec2(p.x + p.y, y) * .9) - .5) * .25);
+        float crack = smoothstep(.46, .5, abs(fract(y * .55 + rn(p * .08) * 1.3) - .5)) * smoothstep(.4, .6, rn(p * .3 + y));
+        c *= 1.0 - rock * crack * .45;
+        vec2 lp = vec2(p.x + y * .8, p.y - y * .6) * 1.7; float li = smoothstep(.68, .78, rn(lp)) * smoothstep(1.5, 3.0, y);
+        c = mix(c, mix(vec3(.2, .18, .07), vec3(.26, .25, .22), rn(lp * .3 + 5.0)), li * rock * .55);
+        // green slopes: heather (purple-brown) and moss patches
+        float he = smoothstep(.55, .7, rn(p * .09 + 3.0)), mo = smoothstep(.6, .75, rn(p * .23 + 9.0));
+        c = mix(c, c * vec3(1.15, .72, .95), he * veg * .6); c = mix(c, c * vec3(.75, 1.05, .6), mo * veg * .5);
+        c *= 1.0 + veg * (rn(p * 1.3) - .5) * .3;
+        // the shore: black wet band above the water, a pale barnacle line at it
+        float wet = 1.0 - smoothstep(.6, 1.4 + side * .6, y);
+        c = mix(c, c * .35, wet * .85);
+        float barn = (1.0 - smoothstep(.06, .16, abs(y - .22 - (side - .5) * .15))) * smoothstep(.3, .5, rn(p * 2.0));
+        c = mix(c, vec3(.42, .41, .36), barn * .6);
+        diffuseColor.rgb = c; }`);
+  };
+  return (this._rockMat = m);
 };
 // sandy cays: one shared material drawn from the world position, so the beach detail is sharp however coarse the island mesh is.
 // A wavy dark line of dried seaweed and driftwood where the high tide left it, pale coral rubble in patches on the beach, and low
