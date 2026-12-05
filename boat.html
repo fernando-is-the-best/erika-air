@@ -863,7 +863,7 @@ B.World.prototype.terrain = function (I, c, r, veg) {
     const j = 1 + n * .05; col.push(Math.pow(k[0], 1.7) * j, Math.pow(k[1], 1.7) * j, Math.pow(k[2], 1.7) * j);   // to linear-ish, so they read as these colours on screen
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, ice ? this.iceMat() : sand ? this.cayMat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky })); m.position.set(I.x, 0, I.z); this.root.add(m);
+  const m = new THREE.Mesh(geo, ice ? this.iceMat() : sand ? this.cayMat() : !rocky && (land === 'palm' || green) ? this.isleMat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky })); m.position.set(I.x, 0, I.z); this.root.add(m);
   // plants and boulders, placed on the terrain where they belong
   const slope = (d, a) => { const e = 1.5, h0 = H(d, a); return Math.hypot(H(d + e, a) - h0, H(d, a + e / Math.max(d, 2)) - h0) / e; };
   const place = (kind, n, uMin, uMax, maxSlope, yMin, sMin, sMax) => {
@@ -905,6 +905,41 @@ B.World.prototype.iceMat = function () {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .62, .66), 1.0 - smoothstep(-2.5, .2, vIW.y));      // turquoise under water`);
   };
   return (this._iceMat = m);
+};
+// palm and wooded islands: their ground drawn from the world position too, so it has detail up close instead of flat colour.
+// The beach gets fine grain, little wind ripples, and a band of dark wet sand where the waves run up; the grass gets darker and lighter patches, clumps, bare sandy spots and fallen leaves under the trees
+B.World.prototype.isleMat = function () {
+  if (this._isleMat) return this._isleMat;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vGW;
+      float gh(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float gn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gh(i), gh(i + vec2(1, 0)), f.x), mix(gh(i + vec2(0, 1)), gh(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 p = vGW.xz; float y = vGW.y, d = length(fwidth(p));
+        vec3 c = diffuseColor.rgb; float grass = smoothstep(.0, .04, c.g - c.r), sandy = 1.0 - grass;
+        float fine = (1.0 - smoothstep(.15, .6, d));                                           // only where a pixel is small enough to show it
+        // beach: grain, wind ripples (fading out with distance) and wet sand at the water's edge
+        float rip = sin(p.x * 2.3 + p.y * .9 + gn(p * .2) * 6.0) * .5 + .5;
+        c *= 1.0 + sandy * ((gh(floor(p * 18.0)) - .5) * .16 * fine + (rip - .5) * .1 * fine + (gn(p * .3) - .5) * .12);
+        float wl = .2 + (gn(p * .25) - .5) * .25 + (gn(p * 1.3) - .5) * .06;
+        c = mix(c, c * vec3(.62, .6, .58), sandy * (1.0 - smoothstep(wl - .1, wl + .08, y)));    // wet sand
+        // grass: big light and dark patches, small clumps, bare sandy spots, and the odd scatter of dead leaves
+        float pa = gn(p * .06) * .6 + gn(p * .23) * .4, cl = gn(p * 1.7);
+        vec3 gc = c * (.6 + pa * .75) * (1.0 + (cl - .5) * .4 * fine);
+        gc = mix(gc, gc * vec3(.55, .7, .5), smoothstep(.55, .75, gn(p * .5 + 1.0)) * .5);           // darker, lusher clumps
+        gc = mix(gc, gc * vec3(1.18, 1.05, .7), smoothstep(.62, .8, gn(p * .11 + 9.0)) * .6);     // dry yellowish patches
+        float bare = smoothstep(.74, .84, gn(p * .18 + 2.0)) * (1.0 - smoothstep(4.0, 9.0, y));
+        gc = mix(gc, vec3(.44, .36, .21) * (.85 + .3 * cl), bare * .75);                                                 // sand showing through
+        float lf = step(.82, gh(floor(p * 6.0))) * smoothstep(.55, .7, gn(p * .4 + 6.0)) * fine;
+        gc = mix(gc, vec3(.21, .13, .05), lf * .6);                                                   // dead leaves
+        c = mix(c, gc, grass);
+        diffuseColor.rgb = c; }`);
+  };
+  return (this._isleMat = m);
 };
 // sandy cays: one shared material drawn from the world position, so the beach detail is sharp however coarse the island mesh is.
 // A wavy dark line of dried seaweed and driftwood where the high tide left it, pale coral rubble in patches on the beach, and low
