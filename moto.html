@@ -2292,6 +2292,26 @@ function makeMaterials() {
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
   MAT.paint = std({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  // the green run-off strips are paint on asphalt: the stone texture shows through the paint, the paint is worn back to grey tarmac
+  // in patches (worst near the kerb, where cars run over it), and there are dark rubber smudges
+  MAT.runoff = std({ map: TEX.asphalt, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(.35, .35), roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  MAT.runoff.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vRW;
+        float roH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float roN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(roH(i), roH(i + vec2(1, 0)), f.x), mix(roH(i + vec2(0, 1)), roH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n        vec3 roA = diffuseColor.rgb;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { vec2 p = vRW.xz; float al = dot(roA, vec3(.3, .55, .15));
+          vec3 paint = vColor.rgb * clamp(.7 + (al - .25) * 3.2, .45, 1.25) * (.9 + roN(p / 1.7) * .2);
+          float wear = roN(p / 1.3) * .55 + roN(p / .35 + 3.0) * .45;
+          float worn = smoothstep(.68, .76, wear + (roN(p / 7.0 + 7.0) - .5) * .4);
+          vec3 c = mix(paint, roA * .95, worn * .7);
+          float rub = smoothstep(.6, .8, roN(p / 4.0 + 11.0)) * roN(p / .9);
+          diffuseColor.rgb = c * (1.0 - rub * .45); }`);
+  };
+  MAT.runoff.customProgramCacheKey = () => 'runoff';
   MAT.props = std({});
   MAT.concrete = std({ map: TEX.concrete, roughness: .9 });
   MAT.metal = std({ metalness: .85, roughness: .32 });
@@ -2307,7 +2327,7 @@ function makeMaterials() {
   MAT.water = std({ color: '#1d4a63', roughness: .22, metalness: 0, envMapIntensity: .45 }); CAR_ENV_MATS.add(MAT.water);
   Object.assign(LAYER, {
     asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, marbles: { mat: MAT.marbles, uv: [1, 1] }, oildry: { mat: MAT.oildry, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
-    paint: { mat: MAT.paint, uv: [1, 1] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
+    paint: { mat: MAT.paint, uv: [1, 1] }, runoff: { mat: MAT.runoff, uv: [6, 6] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
     concrete: { mat: MAT.concrete, uv: [3, 1.2], cast: true }, metal: { mat: MAT.metal, uv: [1, 1], cast: true },
     facade: { mat: MAT.facade, uv: [4, 3.2], cast: true }, crowd: { mat: MAT.crowd, uv: [9, 4.5] },
     corrugated: { mat: MAT.corrugated, uv: [3, 3], cast: true }, fence: { mat: MAT.fence, uv: [2, 2] },
@@ -5302,7 +5322,7 @@ CircuitWorld.prototype.build3D = function (root) {
     }
   }
   // green painted run-off strip just outside the kerbs (between kerb and gravel/grass)
-  m.use('paint');
+  m.use('runoff');
   for (let i = 0; i < N; i += 2) {
     if (Math.abs(this.curv[i]) < 1 / 300 || this.walls === 'both') continue;
     const j = i + 2;
