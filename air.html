@@ -3955,7 +3955,18 @@ SIM.Terrain = (function () {
     const bp = a ? a.bp : BIOME_PARAMS.generic;
     if (bp.desert || h < 1.5 || slope > 0.5 || h > this.treeLine(a)) return false;
     const treeN = this.detail(x * 0.006 + 500, z * 0.006 + 500, 3) * 0.5 + 0.5;
-    return treeN < bp.treeDensity;
+    return treeN < bp.treeDensity && (bp.tropical || this.clearCut(x, z) < 0.5);
+  };
+  // logging clear-cuts: here and there in the woods a block has been felled, with straight-ish edges along a rotated 380 m grid.
+  // Returns 1 inside one (no trees there), and kind 0..1 for how far it has grown back. Out in the open it changes nothing
+  W.clearCut = function (x, z) {
+    const cs = 380, ca = 0.62, cu = x * Math.cos(ca) + z * Math.sin(ca), cv = -x * Math.sin(ca) + z * Math.cos(ca);
+    const i = Math.floor(cu / cs), j = Math.floor(cv / cs);
+    if (U.hash2(i + 71, j - 33) < 0.9) return 0;
+    this.cutKind = U.hash2(i * 7 + 2, j * 3 - 9);
+    const fu = cu - i * cs, fv = cv - j * cs, wob = this.detail(x * 0.02 + 40, z * 0.02 - 15, 2) * 14;
+    const ins = Math.min(fu, cs - fu, fv, cs - fv) - 28 - wob - U.hash2(i, j) * 40;   // some blocks are smaller
+    return U.smooth(-6, 6, ins);
   };
   W.colorAt = function (x, z, h, ny, out) {
     out = out || [0, 0, 0];
@@ -3999,10 +4010,17 @@ SIM.Terrain = (function () {
       }
       else {
         g = lerp3(n > 0.5 ? COL.grass2 : COL.grass, [0.52, 0.52, 0.28], U.smooth(0.55, 0.9, n2) * 0.7);   // dry golden patches
+        // a felled block in the woods: brown ground strewn with branches and stumps when fresh, then scrubby young trees growing back
+        let cut = 0;
+        if (!bp.tropical && !bp.desert && h >= 1.5 && slope <= 0.5 && h <= this.treeLine(a) && (this.detail(x * 0.006 + 500, z * 0.006 + 500, 3) * 0.5 + 0.5) < bp.treeDensity) {
+          cut = this.clearCut(x, z);
+          if (cut > 0) { const k = this.cutKind, fresh = lerp3([0.36, 0.30, 0.20], [0.46, 0.40, 0.28], n), grow = lerp3([0.30, 0.38, 0.15], [0.18, 0.30, 0.11], n);
+            g = lerp3(g, lerp3(fresh, grow, U.smooth(0.3, 0.7, k + (n2 - 0.5) * 0.4)), cut); }
+        }
         // alpine meadow above the tree line
         if (h > this.treeLine(a) - 200) g = lerp3(g, [0.40, 0.44, 0.26], U.smooth(this.treeLine(a) - 200, this.treeLine(a) + 300, h));
         // farmland parcels on flat low ground
-        const lowland = (h - (a ? a.elev : 0)) < 350 && !bp.snowy && slope < 0.08 && h > 3;
+        const lowland = (h - (a ? a.elev : 0)) < 350 && !bp.snowy && slope < 0.08 && h > 3 && cut < 0.05;
         if (lowland) {
           const cs = 340, ca = 0.37, cu = x * Math.cos(ca) + z * Math.sin(ca), cv = -x * Math.sin(ca) + z * Math.cos(ca);
           const i = Math.floor(cu / cs), j = Math.floor(cv / cs), hv = U.hash2(i + 400, j + 900), hv2 = U.hash2(i * 3 + 7, j * 5 + 11);
