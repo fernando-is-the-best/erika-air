@@ -618,11 +618,22 @@ function buildWorld(T) {
     spots.forEach(([x, z, s, q], n) => { const sy = s * (1 + q * 2.5); mtx.compose(new THREE.Vector3(x, sy * 1.2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(q, q * 5, 0)), new THREE.Vector3(s * 1.6, sy, s * 1.4)); rocks.setMatrixAt(n, mtx); cc.setHSL(.04 + q * .03, .55, .38 + q * .12); rocks.setColorAt(n, cc); });
     rocks.castShadow = true; g.add(rocks);
   } else {
-    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .35, 3, 6), new THREE.MeshLambertMaterial({ color: 0x5a3d26 }), spots.length);
-    const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 6, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), spots.length), cc = new THREE.Color();
-    spots.forEach(([x, z, s, q], n) => { mtx.compose(new THREE.Vector3(x, 1.5 * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); trunk.setMatrixAt(n, mtx); mtx.compose(new THREE.Vector3(x, (3 + 2.6) * s, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); crown.setMatrixAt(n, mtx);
-      cc.setHSL(.27 + q * .08, .55, S.night ? .14 : .26 + q * .1); crown.setColorAt(n, cc); });
-    crown.castShadow = true; g.add(trunk); g.add(crown);
+    // tree mix: tall two-tier pines, round leafy trees with lumpy crowns, and a few autumn ones
+    const lumpy = (rad, seed) => { const geo = new THREE.IcosahedronGeometry(rad, 1), pa = geo.attributes.position, v = new THREE.Vector3();
+      for (let k = 0; k < pa.count; k++) { v.fromBufferAttribute(pa, k); const f = .82 + .3 * Math.abs(Math.sin(v.x * 1.7 + seed) * Math.cos(v.z * 1.9 - v.y * 1.3)); pa.setXYZ(k, v.x * f, v.y * f * .85, v.z * f); } geo.computeVertexNormals(); return geo; };
+    const pines = spots.filter((sp) => sp[3] >= .42), leafs = spots.filter((sp) => sp[3] < .42), cc = new THREE.Color(), Q0 = new THREE.Quaternion(), V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.25, .35, 3, 6), new THREE.MeshLambertMaterial({ color: 0x5a3d26 }), pines.length);
+    const crown = new THREE.InstancedMesh(new THREE.ConeGeometry(2.2, 6, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), pines.length);
+    const crown2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.6, 4, 8), new THREE.MeshLambertMaterial({ color: 0xffffff }), pines.length);
+    pines.forEach(([x, z, s, q], n) => { const t = s * (1 + (q - .42) * .9); mtx.compose(V(x, 1.5 * t, z), Q0, V(t, t, t)); trunk.setMatrixAt(n, mtx); mtx.compose(V(x, (3 + 2.6) * t, z), Q0, V(t, t, t)); crown.setMatrixAt(n, mtx); mtx.compose(V(x, (3 + 6.4) * t, z), Q0, V(t, t, t)); crown2.setMatrixAt(n, mtx);
+      cc.setHSL(.3 + q * .05, .5, S.night ? .12 : .2 + q * .08); crown.setColorAt(n, cc); cc.offsetHSL(0, 0, S.night ? .02 : .05); crown2.setColorAt(n, cc); });
+    const lTrunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(.3, .45, 3.4, 6), new THREE.MeshLambertMaterial({ color: 0x6b4a30 }), leafs.length * 1), blobs = [lumpy(2.6, 1), lumpy(2.1, 4), lumpy(1.8, 9)];
+    const lCrown = blobs.map((geo) => new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), leafs.length));
+    leafs.forEach(([x, z, s, q], n) => { const t = s * 1.05, yaw = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), q * 40); mtx.compose(V(x, 1.7 * t, z), yaw, V(t, t, t)); lTrunk.setMatrixAt(n, mtx);
+      const autumn = (q * 97 % 1) < .16 && !S.night, h = autumn ? .07 + (q * 13 % 1) * .06 : .22 + q * .12;
+      [[0, 4.6, 0], [1.3, 4.0, .7], [-1.1, 5.4, -.6]].forEach(([ox, oy, oz], b) => { const c = Math.cos(q * 40), sn = Math.sin(q * 40); mtx.compose(V(x + (ox * c - oz * sn) * t, oy * t, z + (ox * sn + oz * c) * t), yaw, V(t, t, t)); lCrown[b].setMatrixAt(n, mtx);
+        cc.setHSL(h + b * .01, autumn ? .62 : .5, S.night ? .12 + b * .01 : (autumn ? .36 : .22 + q * .2) + b * .035); lCrown[b].setColorAt(n, cc); }); });
+    crown.castShadow = crown2.castShadow = true; lCrown.forEach((m) => { m.castShadow = true; g.add(m); }); g.add(trunk); g.add(crown); g.add(crown2); g.add(lTrunk);
   }
   if (S.night) { const lampG = new THREE.CylinderGeometry(.12, .15, 8, 6), headG = new THREE.SphereGeometry(.5, 10, 8), headM = new THREE.MeshBasicMaterial({ color: 0xfff3c4, toneMapped: false });
     for (let i = 0; i < N; i += 22) { const p = P[i], sd = (i / 22) % 2 ? 1 : -1, o = sd * (HW + GRASS + 2.5), pl = new THREE.Mesh(lampG, steel); pl.position.set(p.x + p.rx * o, 4, p.z + p.rz * o); g.add(pl);
