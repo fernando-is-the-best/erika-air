@@ -5769,6 +5769,35 @@ CircuitWorld.prototype.build3D = function (root) {
   }
   // trees
   addTrees(root, this.trees);
+  // grass tufts and wild flowers out on the verges: real little 3D clumps of long grass, some with yellow and white flowers, scattered
+  // on the grass from 4 m past the track edge out to about 40 m. Never on gravel, run-off, paths or near another part of the track
+  if (this.scenery !== 'city' && !(TRACK_STYLE[this.key] || {}).desert) {
+    if (!PROP.tuft) { const r = mulberry32(77), blades = [], flow = [];
+      for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + r(), lean = .18 + r() * .3, hgt = .35 + r() * .35, m = new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationZ(lean)).setPosition(Math.cos(a) * .06, 0, Math.sin(a) * .06);
+        blades.push({ geo: new THREE.ConeGeometry(.045, hgt, 3).translate(0, hgt / 2, 0), m, color: k % 3 ? '#5f7a34' : '#7f8a45' }); }
+      PROP.tuft = mergeGeo(blades);
+      for (let k = 0; k < 7; k++) { const a = r() * 6.283, d = r() * .25, hgt = .3 + r() * .25, x = Math.cos(a) * d, z = Math.sin(a) * d;
+        flow.push({ geo: new THREE.CylinderGeometry(.008, .012, hgt, 3).translate(x, hgt / 2, z), color: '#4d6a2c' });
+        flow.push({ geo: new THREE.IcosahedronGeometry(.035, 0).translate(x, hgt, z), color: '#ffffff' }); }
+      for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283, m = new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationZ(.35)); flow.push({ geo: new THREE.ConeGeometry(.04, .3, 3).translate(0, .15, 0), m, color: '#5f7a34' }); }
+      PROP.flowers = mergeGeo(flow);
+      PROP.tuftMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }); }
+    const inR = (k, a, b) => { a = ((a % N) + N) % N; b = ((b % N) + N) % N; return a <= b ? k >= a && k <= b : k >= a || k <= b; }, tr = mulberry32(this.N * 13 + 5), tufts = [], flowers = [], hw = this.width / 2;
+    for (let i = 0; i < N; i += 1) for (const s of [-1, 1]) {
+      const si = s > 0 ? 1 : 0, bar = this.barrier[si][i];
+      if (inR(i, this.straight.i0 - 20, this.straight.i1 + 20) || this.stands.some((st) => st.side === s && inR(i, st.i0 - 8, st.i1 + 8))) continue;   // pits, start line, grandstands
+      for (let n = 0; n < 2; n++) {
+        const far = Math.min(40, (bar || 1e9) - 1.5 - hw - 6); if (far < 1.5) continue;
+        const d = hw + 6 + Math.pow(tr(), 1.6) * far; if (this.gravel[si][i] && d < hw + 30) continue;
+        const [x, y] = this.at(i, s * d), q = { x: x + (tr() - .5) * 3, y: y + (tr() - .5) * 3 };
+        if (this.nearest(q.x, q.y).dist < hw + 5.5) continue;   // no hint: a bend of the track further on can be close by
+        q.s = .7 + tr() * .8; q.r = tr() * 6.283;
+        if (tr() < .16) { q.c = tr() < .5 ? '#ffd23a' : '#ffffff'; flowers.push(q); } else tufts.push(q);
+      } }
+    const tint = new THREE.Color(), place = (o, t) => { o.position.set(t.x, -.03, t.y); o.rotation.set(0, t.r, 0); o.scale.set(t.s, t.s * (.8 + (t.r % 1) * .5), t.s); };
+    instancedChunks(root, PROP.tuft, PROP.tuftMat, tufts, place, { cast: false, color: (t, i) => tint.setHSL(.2 + (i % 9) / 140, .3 + (i % 5) / 25, .45 + (i % 7) / 30) }, 120);
+    instancedChunks(root, PROP.flowers, PROP.tuftMat, flowers, place, { cast: false, color: (t) => tint.set(t.c) }, 120);
+  }
   // distant forest: bands of tree-line cards 260–700 m out, so the horizon isn't empty
   if (this.scenery !== 'city') {
     const far = [], r = mulberry32(this.N * 7 + 3), F = farTreeAssets();
