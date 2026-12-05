@@ -703,6 +703,35 @@ const World = {
         hb.forEach(([x, y, z, a, w, v], n) => { qq.setFromAxisAngle(ay, a); mx.compose(new THREE.Vector3(x, y - .05, z), qq, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(n, mx);
           if (w) col.setHSL(.33, .25, .07 + v * .03); else col.setHSL(.12 + v * .02, .62, .5 + v * .08); im.setColorAt(n, col); });
         im.castShadow = true; im.receiveShadow = true; g.add(im); } }
+    // field ponds: now and then a small pond lies out in the farmland, in a dip where the ground is level, with reeds and bulrushes
+    // round its edge and a few lily pads on the water. Only where the ground is nearly level; a muddy bank runs down into the ground under it, so it never floats
+    if (T.fields && !T.city && r() < .3 * T.fields) { const i = Math.round(lerp(i0, i1, .2 + r() * .6)), p = P[i], sd = r() < .5 ? -1 : 1, off = sd * (34 + r() * 60), rad = 6 + r() * 9;
+      const ok = !(p.tun || p.brg || this.stn[i] > .05 || this.valley[i] > .05 || this.mount[i] > .05 || (T.sea && off < -20));
+      const at = (da, dof) => { const j = Math.max(i0, Math.min(i1, i + Math.round(da / DS))), pj = P[j], o2 = off + dof; return [pj.x - Math.sin(pj.h) * o2, this.groundY(j, o2), pj.z + Math.cos(pj.h) * o2]; };
+      let lo = 1e9, hi = -1e9; const ring = []; for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, q = at(Math.cos(a) * rad, Math.sin(a) * rad); ring.push(q); lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }
+      const c0 = at(0, 0);
+      if (ok && hi - lo < .7 && (!T.snow || c0[1] < T.snow - 10)) {
+        const wy = (lo + hi) / 2 + .1, shape = []; for (let k = 0; k < 20; k++) { const a = k / 20 * 6.283, rr = rad * (1.05 + .18 * Math.sin(a * 3 + rad) + .08 * Math.sin(a * 7)); shape.push(new THREE.Vector2(Math.cos(a) * rr, Math.sin(a) * rr)); }
+        if (!R3.pondM) { R3.pondM = new THREE.MeshPhongMaterial({ color: S.night ? 0x10161c : 0x1c3038, specular: 0x3a464c, shininess: 40 }); R3.mudM = new THREE.MeshLambertMaterial({ color: 0x2e2618 }); }
+        const pg = new THREE.ShapeGeometry(new THREE.Shape(shape)); pg.rotateX(-Math.PI / 2);
+        const water = new THREE.Mesh(pg, R3.pondM); water.position.set(c0[0], wy, c0[2]); water.receiveShadow = true; g.add(water);
+        const bp = [], bi = []; shape.forEach((v) => { bp.push(v.x * 1.1, 0, -v.y * 1.1, v.x * 1.1 + v.x / rad * 2.4, -1.0, -v.y * 1.1 - v.y / rad * 2.4); });   // a sloping bank: rim at the water, foot 2.4 m out and 1 m down
+        for (let k = 0; k < shape.length; k++) { const a0 = k * 2, a1 = ((k + 1) % shape.length) * 2; bi.push(a0, a1, a0 + 1, a1, a1 + 1, a0 + 1); }
+        const bank = new THREE.BufferGeometry(); bank.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3)); bank.setIndex(bi); bank.computeVertexNormals();
+        const mud = new THREE.Mesh(bank, R3.mudM); R3.mudM.side = THREE.DoubleSide; mud.position.set(c0[0], wy - .03, c0[2]); mud.receiveShadow = true; g.add(mud);   // a muddy margin where the water has dropped, down into the ground
+        // reeds: tall thin dark-green blades in clumps round the edge, some brown bulrush heads; lily pads on the water
+        if (!R3.reedG) { const parts = []; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, hg = 1.1 + Math.random() * .9, c = new THREE.ConeGeometry(.04, hg, 3); c.translate(0, hg / 2, 0); c.rotateZ(.08 + Math.random() * .12); c.rotateY(a); c.translate(Math.cos(a) * .12, 0, Math.sin(a) * .12); parts.push(c.toNonIndexed()); }
+          const bh = new THREE.CylinderGeometry(.06, .06, .3, 5); bh.translate(.05, 1.75, 0); parts.push(bh.toNonIndexed());
+          const pos = []; parts.forEach((q) => pos.push(...q.attributes.position.array)); R3.reedG = new THREE.BufferGeometry(); R3.reedG.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); R3.reedG.computeVertexNormals();
+          R3.reedM = new THREE.MeshLambertMaterial({ color: 0xffffff }); R3.padG = new THREE.CircleGeometry(.45, 9, .3, 5.9); R3.padG.rotateX(-Math.PI / 2); R3.padM = new THREE.MeshLambertMaterial({ color: 0x3f6a2a }); }
+        const nR = 26 + (r() * 22 | 0), reeds = new THREE.InstancedMesh(R3.reedG, R3.reedM, nR), mx = new THREE.Matrix4(), qq = new THREE.Quaternion(), ay = new THREE.Vector3(0, 1, 0), col = new THREE.Color();
+        let a0 = r() * 6.28; for (let k = 0; k < nR; k++) { a0 += .2 + r() * .4 * (r() < .15 ? 4 : 1); const rr = rad * (1.0 + .18 * Math.sin(a0 * 3 + rad)) + (r() - .5) * 1.2, s = .7 + r() * .6;
+          qq.setFromAxisAngle(ay, r() * 6.28); mx.compose(new THREE.Vector3(c0[0] + Math.cos(a0) * rr, wy - .1, c0[2] + Math.sin(a0) * rr), qq, new THREE.Vector3(s, s * (.8 + r() * .4), s)); reeds.setMatrixAt(k, mx);
+          col.setHSL(.2 + r() * .08, .45, S.night ? .07 : .2 + r() * .1); reeds.setColorAt(k, col); }
+        reeds.castShadow = true; g.add(reeds);
+        const nP = 5 + (r() * 8 | 0), pads = new THREE.InstancedMesh(R3.padG, R3.padM, nP);
+        for (let k = 0; k < nP; k++) { const a = r() * 6.28, rr = rad * (.45 + r() * .4), s = .6 + r() * .7; qq.setFromAxisAngle(ay, r() * 6.28); mx.compose(new THREE.Vector3(c0[0] + Math.cos(a) * rr, wy + .02, c0[2] + Math.sin(a) * rr), qq, new THREE.Vector3(s, 1, s)); pads.setMatrixAt(k, mx); }
+        g.add(pads); } }
     g.traverse((o) => { if (o.isInstancedMesh && o.count === 0) o.visible = false; });
     R3.world.add(g); return c;
   },
