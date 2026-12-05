@@ -1235,8 +1235,21 @@ const Mars = {
       mk(lumpy(1, .16, 1), A, col, pose); mk(lumpy(1, .22, 4), B, col, pose);
       const T = L.filter((r) => r[2] > 1.1);   // dust tails behind the bigger rocks
       mk(lumpy(1, .08, 7), T, (c, [x, z, s, q]) => c.setRGB(.74 + q * .06, .46 + q * .04, .3).convertSRGBToLinear(), (o, [x, z, s, q, v]) => { const len = s * (2.5 + q * 2.5); o.position.set(x + wx * (len * .8), -s * .12, z + wz * (len * .8)); o.rotation.set(0, -wind, 0); o.scale.set(len, s * .55, s * (.8 + v * .3)); }); }
-    for (const [dx, dz, s] of [[2600, -3400, 900], [-4200, 2600, 1300], [5200, 3000, 1100]]) {   // low hills: the crater rim far away
-      const hill = new THREE.Mesh(new THREE.SphereGeometry(s, 24, 10, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x9a5534 })); hill.scale.y = .22; hill.position.set(dx, -30, dz); g.add(hill); }
+    // the crater rim: Jezero is a 45 km bowl, so its wall stands all round the horizon, 6 to 15 km out. A steep, layered inner wall
+    // of rusty and dark bands rising to a ragged crest of up to ~700 m, cut by the old river gap in the west where water once poured
+    // in, worn into spurs and gullies, with dust fans at its foot. Hazed toward the butterscotch sky by hand, since the fog is thin
+    { const NA = 420, NR = 16, hp = [], hc = [], hi = [], sky = [.8, .6, .45];
+      for (let a = 0; a <= NA; a++) for (let rI = 0; rI <= NR; rI++) { const ang = a / NA * 6.2832, u = rI / NR, wob = (fbm(ang * 2.5, 3, 3) - .5) * 2600, rad = 6500 + wob + u * 8500;
+        const x = Math.cos(ang) * rad, z = Math.sin(ang) * rad, gap = 1 - .85 * smooth(.16, .05, Math.abs(((ang - 3.3 + 9.4248) % 6.2832) - 3.1416));   // the inlet gap, toward the west
+        const spur = 1 - Math.abs(fbm(ang * 14 + u * 1.5, u * 2, 4) * 2 - 1), crest = 320 + 620 * fbm(ang * 3 + 7, 2, 3);
+        const wall = smooth(0, .35, u) * (1 - .45 * smooth(.45, 1, u)), hgt = gap * wall * crest * (.6 + .55 * Math.pow(spur, 1.4)) + smooth(.12, 0, u) * 40 * fbm(ang * 30, 1, 2);
+        hp.push(x, -(x * x + z * z) / (2 * RE) + hgt - 8, z);
+        const band = .5 + .5 * Math.sin(hgt / 38 + fbm(ang * 6, u, 2) * 3), dk = smooth(.25, .75, band) * smooth(60, 220, hgt);   // layered rock in the wall
+        const dust = [.72, .44, .28], rust = [.55, .28, .17], dark = [.3, .19, .15], c0 = dust.map((v, i) => lerp(lerp(v, rust[i], smooth(20, 160, hgt)), dark[i], dk * .85));
+        const haze = .1 + .32 * smooth(6000, 16000, rad); hc.push(...c0.map((v, i) => Math.pow(lerp(v, sky[i], haze), 2.2))); }
+      for (let a = 0; a < NA; a++) for (let rI = 0; rI < NR; rI++) { const i0 = a * (NR + 1) + rI, i1 = i0 + NR + 1; hi.push(i0, i0 + 1, i1, i1, i0 + 1, i1 + 1); }
+      const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('color', new THREE.Float32BufferAttribute(hc, 3)); hg.setIndex(hi); hg.computeVertexNormals();
+      g.add(new THREE.Mesh(hg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }))); }
   },
   // every frame: swap the Earth, its clouds, air glow and Moon for Mars, and paint the sky butterscotch by day
   place(c, h, pa) {
