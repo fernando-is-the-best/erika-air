@@ -864,7 +864,7 @@ B.World.prototype.terrain = function (I, c, r, veg) {
     const j = 1 + n * .05; col.push(Math.pow(k[0], 1.7) * j, Math.pow(k[1], 1.7) * j, Math.pow(k[2], 1.7) * j);   // to linear-ish, so they read as these colours on screen
   }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const m = new THREE.Mesh(geo, ice ? this.iceMat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky })); m.position.set(I.x, 0, I.z); this.root.add(m);
+  const m = new THREE.Mesh(geo, ice ? this.iceMat() : sand ? this.cayMat() : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93, flatShading: rocky })); m.position.set(I.x, 0, I.z); this.root.add(m);
   // plants and boulders, placed on the terrain where they belong
   const slope = (d, a) => { const e = 1.5, h0 = H(d, a); return Math.hypot(H(d + e, a) - h0, H(d, a + e / Math.max(d, 2)) - h0) / e; };
   const place = (kind, n, uMin, uMax, maxSlope, yMin, sMin, sMax) => {
@@ -902,6 +902,32 @@ B.World.prototype.iceMat = function () {
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .62, .66), 1.0 - smoothstep(-2.5, .2, vIW.y));      // turquoise under water`);
   };
   return (this._iceMat = m);
+};
+// sandy cays: one shared material drawn from the world position, so the beach detail is sharp however coarse the island mesh is.
+// A wavy dark line of dried seaweed and driftwood where the high tide left it, pale coral rubble in patches on the beach, and low
+// green beach scrub with bare sand blowouts on the top, its edge ragged instead of a smooth blend
+B.World.prototype.cayMat = function () {
+  if (this._cayMat) return this._cayMat;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .93 });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCW;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vCW;
+      float ch(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float cn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(ch(i), ch(i + vec2(1, 0)), f.x), mix(ch(i + vec2(0, 1)), ch(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 p = vCW.xz; float y = vCW.y, w = cn(p * .15) * .25 + cn(p * .6) * .08;
+        float wrack = (1.0 - smoothstep(.02, .14, abs(y - .62 - w + .16))) * smoothstep(.25, .55, cn(p * .35));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .1, .06), wrack * .85);                               // dried seaweed line
+        float rub = smoothstep(.62, .78, cn(p * .09 + 7.0)) * smoothstep(.3, .5, y) * (1.0 - smoothstep(1.4, 1.8, y)) * step(.45, ch(floor(p * 2.5)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.72, .7, .64), rub * .55);                                  // coral rubble
+        float g = smoothstep(1.3, 1.9, y + (cn(p * .08) - .5) * 1.4 + (cn(p * .5) - .5) * .5);
+        g *= 1.0 - smoothstep(.62, .72, cn(p * .045 + 3.0)) * .9;                                                // sand blowouts
+        vec3 scrub = mix(vec3(.11, .2, .05), vec3(.05, .12, .03), cn(p * .7)) * (.8 + .4 * ch(floor(p * 1.5)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, scrub, g * .85); }`);
+  };
+  return (this._cayMat = m);
 };
 // shared plant and boulder models, gathered over every island and drawn as one instanced mesh per part
 B.World.prototype.vegKit = function () {

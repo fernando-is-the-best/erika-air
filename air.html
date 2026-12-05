@@ -10233,15 +10233,16 @@ SIM.Entity = (function () {
   `;
 
   // ======================= TERRAIN: per-pixel lit, procedurally textured, bump-mapped =======================
-  function makeTerrainMaterial() {
+  function makeTerrainMaterial(cs) {
     const mat = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0xffffff, shininess: 18 });
     mat.extensions = { derivatives: true };
     mat.onBeforeCompile = (sh) => {
+      if (cs) { sh.uniforms.cShP = cs.pts; sh.uniforms.cShN = cs.n; sh.uniforms.cShK = cs.k; }
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 rWP; varying vec3 rWN; varying float rDist;')
         .replace('#include <project_vertex>', '#include <project_vertex>\nrWP = (modelMatrix * vec4(transformed, 1.0)).xyz; rWN = normalize(mat3(modelMatrix) * objectNormal); rDist = length(mvPosition.xyz);');
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 rWP; varying vec3 rWN; varying float rDist;\n' + NOISE)
+        .replace('#include <common>', '#include <common>\nvarying vec3 rWP; varying vec3 rWN; varying float rDist;\nuniform vec4 cShP[24]; uniform int cShN; uniform float cShK;\n' + NOISE)
         .replace('#include <color_fragment>', `#include <color_fragment>
           vec3 tN = normalize(rWN);
           vec2 xz = rWP.xz;
@@ -10283,7 +10284,12 @@ SIM.Entity = (function () {
           tb = mix(tb, vec3(0.93, 0.95, 0.98) * (0.92 + 0.08 * rvn(xz * 0.6)), tSnow * (1.0 - smoothstep(0.35, 0.6, slope)));
           // desert: dune ripples
           tb *= 1.0 + tDesert * (sin(xz.x * 0.9 + rvn(xz * 0.05) * 9.0) * 0.5 + 0.5 - 0.5) * 0.12 * tClose;
-          diffuseColor.rgb = mix(diffuseColor.rgb, clamp(tb, 0.0, 1.0), 1.0 - tWater);`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, clamp(tb, 0.0, 1.0), 1.0 - tWater);
+          // cloud shadows: every cloud nearby throws a soft, ragged shadow on the ground below it (along the sun), drifting with it
+          if (cShK > 0.0) { float csh = 0.0, rag = (rvn(xz * 0.004) - 0.5) * 0.45 + (rvn(xz * 0.013) - 0.5) * 0.2;
+            for (int i = 0; i < 24; i++) { if (i >= cShN) break; vec4 c = cShP[i]; float d = length(xz - c.xy) / c.z;
+              csh = max(csh, 1.0 - smoothstep(0.5, 1.0, d + rag)); }
+            diffuseColor.rgb *= 1.0 - csh * cShK; }`)
         .replace('#include <specularmap_fragment>', `#include <specularmap_fragment>
           specularStrength = tSnow * 0.35 + tRock * 0.05 + tWater * 0.6 + tUrban * 0.04;`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
@@ -10310,7 +10316,9 @@ SIM.Entity = (function () {
     origSceneryInit.apply(this, arguments);
     if (!first || this._rTerrain) return;
     this._rTerrain = true;
-    const m = makeTerrainMaterial();
+    const pts = []; for (let i = 0; i < 24; i++) pts.push(new THREE.Vector4(0, 0, 1, 0));
+    this._cShadow = { pts: { value: pts }, n: { value: 0 }, k: { value: 0 } };
+    const m = makeTerrainMaterial(this._cShadow);
     this.terrainMat = m;
     this.terrainGroup.children.forEach((c) => { c.material = m; });
     upgradeSky(this);
@@ -10372,10 +10380,23 @@ SIM.Entity = (function () {
         grp.add(s);
       }
       grp.position.set(centerX + Math.cos(ang) * r, base + Math.random() * 300, centerZ + Math.sin(ang) * r);
-      grp.userData.drift = 2 + Math.random() * 4; grp.userData.dir = weather.windDeg * SIM.U.D2R;
+      grp.userData.drift = 2 + Math.random() * 4; grp.userData.dir = weather.windDeg * SIM.U.D2R; grp.userData.size = size;
       this.cloudGroup.add(grp); this.clouds.push(grp);
     }
     this._cloudTintT = 0;
+  };
+  // cloud shadows: each frame, the 24 clouds nearest the camera are dropped onto the ground along the sun's direction
+  const origUpdClouds = W3.updateClouds;
+  W3.updateClouds = function (dt) {
+    origUpdClouds.call(this, dt);
+    const cs = this._cShadow; if (!cs) return;
+    const sd = this.sun.position, sl = sd.length() || 1, sy = sd.y / sl;
+    cs.k.value = sy > 0.05 ? Math.min(0.42, this.sun.intensity * 0.4) : 0;
+    if (!cs.k.value || !this.clouds.length) { cs.n.value = 0; return; }
+    const cam = this.camera.position, list = this.clouds.map((c) => [c, (c.position.x - cam.x) ** 2 + (c.position.z - cam.z) ** 2]).sort((a, b) => a[1] - b[1]);
+    const n = Math.min(24, list.length); cs.n.value = n;
+    for (let i = 0; i < n; i++) { const c = list[i][0], t = c.position.y / Math.max(0.2, sy);
+      cs.pts.value[i].set(c.position.x - sd.x / sl * t, c.position.z - sd.z / sl * t, 430 * (c.userData.size || 1), 0); }
   };
   const origSky = W3.updateSky;
   W3.updateSky = function (dt, weather) {

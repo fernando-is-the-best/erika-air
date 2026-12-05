@@ -451,12 +451,20 @@ function initRenderer() {
     gt.encoding = THREE.LinearEncoding;
     M.ground.onBeforeCompile = (sh) => {
       sh.uniforms.grainMap = { value: gt };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP;\nuniform sampler2D grainMap;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP; varying float vGNY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = (modelMatrix * vec4(transformed, 1.0)).xyz; vGNY = normalize(mat3(modelMatrix) * objectNormal).y;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGP; varying float vGNY;\nuniform sampler2D grainMap;')
         .replace('#include <color_fragment>', `#include <color_fragment>
           { float dd = distance(vGP, cameraPosition), near = 1.0 - smoothstep(40.0, 420.0, dd);
             float g1 = texture2D(grainMap, vGP.xz / 6.0).r, g2 = texture2D(grainMap, vGP.xz / 41.0 + .31).r;
             diffuseColor.rgb *= 1.0 + (g1 - .5) * .9 * near + (g2 - .5) * .6; }
+          // steep banks and cliffs: the bare earth and rock show layers (beds of lighter and darker stone, wavy and a little tilted),
+          // and a few streaks of green where plants hang on to the ledges
+          { float st = smoothstep(.86, .62, vGNY) * clamp((diffuseColor.r - diffuseColor.g) * 12.0 + .6, 0.0, 1.0);
+            if (st > 0.0) { vec2 h2 = vGP.xz * .07; float tilt = vGP.y + sin(h2.x * .3 + h2.y * .2) * 1.5 + (vGP.x + vGP.z) * .03;
+              float bed = sin(tilt * 1.15), fine = sin(tilt * 4.7 + h2.x * 3.0);
+              diffuseColor.rgb *= 1.0 + (bed * .3 + fine * .08) * st;
+              float ledge = smoothstep(.75, .95, bed) * smoothstep(.45, .7, texture2D(grainMap, vGP.xz / 23.0 + .5).r) * st;
+              diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.55, .85, .4), ledge * .6); } }
           // farmland: a patchwork of fields (wheat, ploughed earth, pale and dark grass, yellow rapeseed) with rows in them and
           // dark hedges between, only on the green ground (not the cess, bare banks, snow or sand) and only where there is farmland
           if (fields > 0.0) { vec2 q = mat2(.82, -.57, .57, .82) * vGP.xz; float cx = floor(q.x / 130.0); q.y += fract(sin(cx * 91.7) * 4375.5) * 95.0;
