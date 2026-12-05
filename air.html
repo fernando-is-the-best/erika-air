@@ -4029,10 +4029,19 @@ SIM.Terrain = (function () {
       const scree = U.smooth(0.14, 0.26, slope) * (1 - U.smooth(0.42, 0.55, slope)) * U.smooth(0.5, 0.72, n2 * 0.6 + n * 0.4) * up;
       if (scree > 0.01) col = lerp3(col, lerp3([0.48, 0.46, 0.43], [0.60, 0.57, 0.52], n), scree * 0.85);
     }
-    if (bp.sand && h < 1.3) col = lerp3(COL.sand, col, U.smooth(0.15, 1.3, h));
+    // the coast changes as you fly along it: long wide beaches with pale dunes behind them, plain narrow beaches,
+    // and rocky stretches where dark boulders and weed-covered rocks run down into the sea instead of sand
+    const shore = bp.sand && !bp.desert && h < 7 ? this.detail(x * 0.0011 + 310, z * 0.0011 - 75, 2) * 0.5 + 0.5 : 0.5;
+    const wide = U.smooth(0.5, 0.58, shore), rocky = bp.sand && !bp.desert && h < 7 ? Math.max(1 - U.smooth(0.4, 0.44, shore), U.smooth(0.10, 0.2, slope)) : 0;
+    const bTop = 1.3 + wide * 3.2;
+    if (bp.sand && h < bTop) col = lerp3(lerp3(COL.sand, [0.86, 0.81, 0.64], wide * n), col, U.smooth(0.15, bTop, h) * (1 - wide * 0.55) + wide * 0.55 * U.smooth(bTop * 0.7, bTop, h));
     // wet dark sand right at the water's edge
     if (bp.sand && !bp.desert && h < 0.45) col = lerp3(col, [0.52, 0.47, 0.34], 1 - U.smooth(0.12, 0.45, h));
-    if (bp.sand && h < 3.2 && h >= 1.3) col = lerp3(col, [0.62, 0.58, 0.42], 0.25 * (1 - U.smooth(1.3, 3.2, h)));
+    if (bp.sand && h < bTop + 2 && h >= bTop * 0.8) col = lerp3(col, [0.62, 0.58, 0.42], (0.25 + wide * 0.3) * (1 - U.smooth(bTop, bTop + 2, h)));   // dune grass
+    if (rocky > 0.01 && h < 3.5) {
+      const rk = lerp3(lerp3([0.24, 0.23, 0.22], [0.40, 0.37, 0.33], n), [0.20, 0.22, 0.13], (1 - U.smooth(0.1, 0.9, h)) * 0.6);   // weed low down
+      col = lerp3(col, rk, rocky * (1 - U.smooth(2.2, 3.5, h)) * 0.92);
+    }
     if (bp.snowy || h > (bp.seaLevel ? 2600 : 2400)) {
       // ragged snow line: it dips down into gullies and climbs up on sunny ridges, with leftover snow patches below it
       const snowLine = (a ? a.elev : 0) + (bp.snowy ? 650 : 1900) + this.detail(x * 0.0025 + 70, z * 0.0025 - 40, 3) * 170;
@@ -10315,6 +10324,15 @@ SIM.Entity = (function () {
           tb = mix(tb, vec3(0.93, 0.95, 0.98) * (0.92 + 0.08 * rvn(xz * 0.6)), tSnow * (1.0 - smoothstep(0.35, 0.6, slope)));
           // desert: dune ripples
           tb *= 1.0 + tDesert * (sin(xz.x * 0.9 + rvn(xz * 0.05) * 9.0) * 0.5 + 0.5 - 0.5) * 0.12 * tClose;
+          // the beach by the sea, sharp per pixel: dark wet sand the waves just left, a thin line of white foam at the
+          // water's edge, and a wavy line of seaweed and driftwood where the high tide stopped
+          { float sandy = smoothstep(0.12, 0.2, diffuseColor.r - diffuseColor.b) * smoothstep(0.55, 0.68, diffuseColor.r) * (1.0 - tVeg) * (1.0 - tWater) * (1.0 - smoothstep(0.08, 0.2, slope));
+            if (sandy > 0.0 && rWP.y < 2.0) { float y = rWP.y + (rvn(xz * 0.05) - 0.5) * 0.25, py = max(fwidth(rWP.y), 0.002);
+              tb = mix(tb, tb * vec3(0.66, 0.64, 0.6), (1.0 - smoothstep(0.35, 0.75, y)) * sandy);
+              float fo = (1.0 - smoothstep(0.06, 0.06 + py * 1.5 + 0.05, abs(y - 0.18))) * smoothstep(0.3, 0.6, rvn(xz * 0.09 + 5.0));
+              tb = mix(tb, vec3(0.92, 0.94, 0.93), fo * sandy * 0.85);
+              float wr = (1.0 - smoothstep(0.03, 0.03 + py * 1.5 + 0.03, abs(y - 0.95 - (rvn(xz * 0.03) - 0.5) * 0.3))) * smoothstep(0.35, 0.55, rvn(xz * 0.2 + 9.0));
+              tb = mix(tb, vec3(0.28, 0.25, 0.17), wr * sandy * 0.7 * tNear); } }
           diffuseColor.rgb = mix(diffuseColor.rgb, clamp(tb, 0.0, 1.0), 1.0 - tWater);
           // cloud shadows: every cloud nearby throws a soft, ragged shadow on the ground below it (along the sun), drifting with it
           if (cShK > 0.0) { float csh = 0.0, rag = (rvn(xz * 0.004) - 0.5) * 0.45 + (rvn(xz * 0.013) - 0.5) * 0.2;
