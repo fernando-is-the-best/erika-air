@@ -2248,6 +2248,27 @@ function grassPatches(mat) {
   };
   mat.customProgramCacheKey = () => 'macro-grass-patches';
 }
+// gravel traps up close: raked into soft parallel furrows (gently wandering, like the marshals' rakes leave them), a fine grain of
+// small stones over the big texture, and darker, churned patches where someone ran off and dug in. Fades out with distance
+function gravelRake(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    base(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('uniform sampler2D macroMap;', `uniform sampler2D macroMap;
+        float grH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float grN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(grH(i), grH(i + vec2(1, 0)), f.x), mix(grH(i + vec2(0, 1)), grH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        { vec2 p = vWPos.xz; float dd = length(vWPos - cameraPosition), near = 1.0 - smoothstep(15.0, 140.0, dd);
+          float a = grN(p / 60.0) * 3.0, w = dot(p, vec2(cos(a), sin(a))) + grN(p / 6.0) * 1.2;
+          float rake = sin(w * 6.0) * .5 + .5, fw = fwidth(w * 6.0);
+          diffuseColor.rgb *= 1.0 + (rake - .5) * .42 * near * clamp(1.6 - fw * .6, 0.0, 1.0);
+          diffuseColor.rgb *= .86 + grH(floor(p / .06)) * .28 * (1.0 - smoothstep(4.0, 30.0, dd)) + .14 * smoothstep(4.0, 30.0, dd);
+          float dug = smoothstep(.66, .78, grN(p / 5.0 + 20.0)) * smoothstep(.5, .65, grN(p / 23.0 + 3.0));
+          diffuseColor.rgb *= 1.0 - dug * (.38 + .2 * grN(p / .8)); }`);
+  };
+  mat.customProgramCacheKey = () => 'macro-gravel-rake';
+}
 // "tar snakes": old cracks in the asphalt sealed with black, slightly shiny tar. They wander in
 // little networks on some stretches of track and not others, and fade out smoothly in the distance.
 // (kept as rough as the asphalt: shinier tar caught the low sun and looked pale from far away)
@@ -2290,6 +2311,7 @@ function makeMaterials() {
   MAT.oildry = std({ map: TEX.oildry, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
+  gravelRake(MAT.gravel);
   MAT.paint = std({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   // the green run-off strips are paint on asphalt: the stone texture shows through the paint, the paint is worn back to grey tarmac
   // in patches (worst near the kerb, where cars run over it), and there are dark rubber smudges
