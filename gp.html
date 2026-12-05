@@ -5837,7 +5837,28 @@ CircuitWorld.prototype.build3D = function (root) {
     lamps.push(mat);
   }
   // trees
-  addTrees(root, this.trees);
+  // desert circuits: no leafy green woods out in the sand. Date palms instead (a ringed, slightly curved trunk under a crown of long
+  // drooping fronds and hanging dates), with low grey-green scrub bushes and dry brown ones between them
+  if ((TRACK_STYLE[this.key] || {}).desert && this.scenery !== 'city') {
+    if (!PROP.datePalm) { const r = mulberry32(91), parts = [];
+      for (let k = 0; k < 7; k++) { const y0 = k * 1.25, bend = k * k * .012; parts.push({ geo: new THREE.CylinderGeometry(.2 - k * .012, .23 - k * .012, 1.3, 7).translate(bend, y0 + .65, 0), color: k % 2 ? '#7a6248' : '#8b7154' }); }
+      const top = 8.75, tx = 6 * 6 * .012;
+      for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283 + r() * .2, droop = k % 2 ? .9 + r() * .4 : .45 + r() * .3, len = 3.6 + r() * 1.2;
+        const fr = new THREE.ConeGeometry(.42, len, 3).scale(1, 1, .18).translate(0, len / 2, 0);
+        parts.push({ geo: fr, m: new THREE.Matrix4().makeTranslation(tx, top, 0).multiply(new THREE.Matrix4().makeRotationY(a)).multiply(new THREE.Matrix4().makeRotationZ(-(Math.PI / 2 - .35) + droop * .6)), color: k % 3 ? '#4f6b2c' : '#6d7a3a' }); }
+      for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + .4; parts.push({ geo: new THREE.IcosahedronGeometry(.32, 0).scale(1, 1.6, 1).translate(tx + Math.cos(a) * .35, top - .55, Math.sin(a) * .35), color: '#b8742c' }); }   // date bunches
+      PROP.datePalm = mergeGeo(parts);
+      const bl = new THREE.IcosahedronGeometry(1, 1), bp = bl.attributes.position; for (let k = 0; k < bp.count; k++) { const x = bp.getX(k), y = bp.getY(k), z = bp.getZ(k), f = .8 + .35 * Math.abs(Math.sin(x * 4.1 + z * 3.3) * Math.cos(y * 5.7)); bp.setXYZ(k, x * f, Math.max(-.2, y) * f * .7, z * f); }
+      bl.computeVertexNormals(); PROP.scrub = bl;
+      if (!PROP.tuftMat) PROP.tuftMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+      PROP.scrubMat = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }); }
+    const palms = this.trees.filter((t, i) => (i * 7) % 10 < 7), shrubs = this.trees.filter((t, i) => (i * 7) % 10 >= 7), sr = mulberry32(this.N * 17 + 3), tint = new THREE.Color();
+    const more = []; shrubs.forEach((t) => { for (let k = 0; k < 4; k++) { const q = { x: t.x + (sr() - .5) * 14, y: t.y + (sr() - .5) * 14, s: .5 + sr() * 1.1, r: sr() * 6.283, dead: sr() < .3 }; if (this.nearest(q.x, q.y).dist > this.width / 2 + 14) more.push(q); } });
+    instancedChunks(root, PROP.datePalm, PROP.tuftMat, palms, (o, t) => { const s = .8 + ((t.x * 7.31 + t.y * 3.17) % 1 + 1) % 1 * .55; o.position.set(t.x, 0, t.y); o.rotation.set(0, (t.x * 13.7) % 6.28, 0); o.scale.set(s, s, s); },
+      { color: (t, i) => tint.setHSL(.1 + ((i * 37) % 10) / 200, .25, .82 + ((i * 53) % 10) / 60), shadow: true });
+    instancedChunks(root, PROP.scrub, PROP.scrubMat, more, (o, t) => { o.position.set(t.x, -.05, t.y); o.rotation.set(0, t.r, 0); o.scale.set(t.s * 1.2, t.s, t.s); },
+      { cast: true, color: (t) => t.dead ? tint.setHSL(.08, .3, .32) : tint.setHSL(.17 + t.r / 100, .2, .34) });
+  } else addTrees(root, this.trees);
   // grass tufts and wild flowers out on the verges: real little 3D clumps of long grass, some with yellow and white flowers, scattered
   // on the grass from 4 m past the track edge out to about 40 m. Never on gravel, run-off, paths or near another part of the track
   if (this.scenery !== 'city' && !(TRACK_STYLE[this.key] || {}).desert) {
@@ -5898,18 +5919,20 @@ CircuitWorld.prototype.build3D = function (root) {
     const far = [], r = mulberry32(this.N * 7 + 3), F = farTreeAssets();
     // wooded circuits get proper forest; open ones (airfields, ovals, Texas) just scattered tree lines
     const woods = { spa: .85, nurburgring: .85, monza: .7, redbullring: .75, bathurst: .6, suzuka: .6, lemans: .7, brandshatch: .85, hockenheim: .8, sepang: .7, montreal: .6, melbourne: .6, hungaroring: .5, oschersleben: .6, moscow: .55, alpine: .9, lakeside: .8, catalunya: .45, interlagos: .4, zandvoort: .4 }[this.key] ?? .3;
+    const sandy = (TRACK_STYLE[this.key] || {}).desert && PROP.datePalm;   // desert: only a few palm groves out in the sand
     const rowsD = [75, 120, 170, 230, 300, 390, 500, 620];
     for (let i = 0; i < N; i += Math.max(1, Math.round(8 / this.seg))) for (const sd of [-1, 1]) for (const base of rowsD) {
-      if (r() > woods) continue;
+      if (r() > (sandy ? .06 : woods)) continue;
       const d = base + r() * 40, [x, y] = this.at(i, sd * d), nd = this.nearest(x, y).dist;
       if (nd < 62 || (this.reserved && this.reserved(x, y))) continue;
       far.push({ x: x + (r() - .5) * 14, y: y + (r() - .5) * 14, s: (1.3 + r() * .9) * (nd < 120 ? .85 : 1), outer: base >= 300 || (base > 120 && r() < .5) });
     }
     const tint = new THREE.Color(), place = (o, t) => { o.position.set(t.x, 0, t.y); o.rotation.set(0, t.x % 6.28, 0); o.scale.setScalar(t.s); };
     const tcol = { cast: false, color: (t, i) => tint.setHSL(.24 + (i % 7) / 90, .3, .75 + (i % 5) / 25) };
+    if (sandy) instancedChunks(root, PROP.datePalm, PROP.tuftMat, far, (o, t) => { o.position.set(t.x, 0, t.y); o.rotation.set(0, t.x % 6.28, 0); o.scale.setScalar(t.s * .7); }, { cast: false, color: (t, i) => tint.setHSL(.1, .25, .8 + (i % 5) / 30) }, 900); else
     instancedChunks(root, F.geo, F.mat, far.filter(t => !t.outer), place, tcol, 900);
     // the outer rows are Graphics: High only (lots of see-through leaves to draw)
-    const outer = new THREE.Group(); outer.name = 'forestOuter'; instancedChunks(outer, F.geo, F.mat, far.filter(t => t.outer), place, tcol, 900); root.add(outer);
+    const outer = new THREE.Group(); outer.name = 'forestOuter'; if (!sandy) instancedChunks(outer, F.geo, F.mat, far.filter(t => t.outer), place, tcol, 900); root.add(outer);
     root.userData.forestOuter = outer; outer.visible = GFX.quality === 'high';
   }
 };
