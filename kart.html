@@ -652,6 +652,33 @@ function buildWorld(T) {
       [[0, 4.6, 0], [1.3, 4.0, .7], [-1.1, 5.4, -.6]].forEach(([ox, oy, oz], b) => { const c = Math.cos(q * 40), sn = Math.sin(q * 40); mtx.compose(V(x + (ox * c - oz * sn) * t, oy * t, z + (ox * sn + oz * c) * t), yaw, V(t, t, t)); lCrown[b].setMatrixAt(n, mtx);
         cc.setHSL(h + b * .01, autumn ? .62 : .5, S.night ? .12 + b * .01 : (autumn ? .36 : .22 + q * .2) + b * .035); lCrown[b].setColorAt(n, cc); }); });
     crown.castShadow = crown2.castShadow = true; lCrown.forEach((m) => { m.castShadow = true; g.add(m); }); g.add(trunk); g.add(crown); g.add(crown2); g.add(lTrunk);
+    // the verges up close: little 3D clumps of long grass, and here and there wild flowers (white daisies, yellow buttercups, purple
+    // clover) standing up out of the lawn, from just past the kerb grass out to 50 m. Not in the town or on the quay
+    if (T.key !== 'oldtown' && T.key !== 'harbour') {
+      const join = (parts) => { const pos = [], nor = [];   // a handful of small shapes merged into one mesh
+        parts.forEach(([geo, m4]) => { const gg = geo.toNonIndexed(); gg.applyMatrix4(m4); pos.push(...gg.attributes.position.array); nor.push(...gg.attributes.normal.array); });
+        const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return out; };
+      const M4 = () => new THREE.Matrix4(), rb = rng(T.t.seed * 11 + 3), bl = [];
+      for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + rb(), hg = .32 + rb() * .34; bl.push([new THREE.ConeGeometry(.05, hg, 3).translate(0, hg / 2, 0), M4().makeRotationY(a).multiply(M4().makeRotationZ(.18 + rb() * .3)).setPosition(Math.cos(a) * .07, 0, Math.sin(a) * .07)]); }
+      const tuftG = join(bl), stemG = [], headG = [];
+      for (let k = 0; k < 6; k++) { const a = rb() * 6.283, d = rb() * .22, hg = .22 + rb() * .2, x = Math.cos(a) * d, z = Math.sin(a) * d;
+        stemG.push([new THREE.CylinderGeometry(.01, .014, hg, 3).translate(x, hg / 2, z), M4()]); headG.push([new THREE.IcosahedronGeometry(.045, 0).scale(1, .55, 1).translate(x, hg, z), M4()]); }
+      for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283; stemG.push([new THREE.ConeGeometry(.045, .26, 3).translate(0, .13, 0), M4().makeRotationY(a).multiply(M4().makeRotationZ(.4))]); }
+      const r3 = rng(T.t.seed * 13 + 9), tufts = [], flowers = [];
+      for (let t = 0; t < 16000 && tufts.length < 3200; t++) { const x = lerp(xmin - 50, xmax + 50, r3()), z = lerp(zmin - 50, zmax + 50, r3()), d = near(x, z);
+        if (d < HW + GRASS + 1.6 || d > 50 || r3() < d / 70 || Math.hypot(x - stand.position.x, z - stand.position.z) < 28) continue;
+        const cl = r3(); for (let c = 0; c < 1 + ((cl * 4) | 0); c++) { const q = [x + (r3() - .5) * 2.2, z + (r3() - .5) * 2.2, 1 + r3() * .9, r3()];
+          if (r3() < .2) flowers.push(q); else tufts.push(q); } }
+      const leafM = new THREE.MeshLambertMaterial({ color: 0xffffff }), cc2 = new THREE.Color(), Qa = (a) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), a);
+      const tm = new THREE.InstancedMesh(tuftG, leafM, tufts.length);
+      tufts.forEach(([x, z, s, q], n) => { mtx.compose(new THREE.Vector3(x, -.02, z), Qa(q * 40), new THREE.Vector3(s, s * (.8 + q * .5), s)); tm.setMatrixAt(n, mtx);
+        cc2.setHSL(.25 + q * .06, .5, S.night ? .1 : .22 + q * .1); tm.setColorAt(n, cc2); }); g.add(tm);
+      const stems = new THREE.InstancedMesh(join(stemG), leafM, flowers.length), heads = new THREE.InstancedMesh(join(headG), new THREE.MeshLambertMaterial({ color: 0xffffff }), flowers.length);
+      const fc = ['#ffffff', '#f7d02c', '#b98ad6', '#ffffff', '#f7d02c'];
+      flowers.forEach(([x, z, s, q], n) => { mtx.compose(new THREE.Vector3(x, -.02, z), Qa(q * 40), new THREE.Vector3(s, s, s)); stems.setMatrixAt(n, mtx); heads.setMatrixAt(n, mtx);
+        cc2.setHSL(.26, .45, S.night ? .1 : .25); stems.setColorAt(n, cc2); cc2.set(fc[(q * 5) | 0]); if (S.night) cc2.multiplyScalar(.35); heads.setColorAt(n, cc2); });
+      g.add(stems); g.add(heads);
+    }
   }
   if (S.night) { const lampG = new THREE.CylinderGeometry(.12, .15, 8, 6), headG = new THREE.SphereGeometry(.5, 10, 8), headM = new THREE.MeshBasicMaterial({ color: 0xfff3c4, toneMapped: false });
     for (let i = 0; i < N; i += 22) { const p = P[i], sd = (i / 22) % 2 ? 1 : -1, o = sd * (HW + GRASS + 2.5), pl = new THREE.Mesh(lampG, steel); pl.position.set(p.x + p.rx * o, 4, p.z + p.rz * o); g.add(pl);
