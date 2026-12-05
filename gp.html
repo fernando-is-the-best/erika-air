@@ -5953,6 +5953,23 @@ CircuitWorld.prototype.build3D = function (root) {
     // the outer rows are Graphics: High only (lots of see-through leaves to draw)
     const outer = new THREE.Group(); outer.name = 'forestOuter'; if (!sandy) instancedChunks(outer, F.geo, FM, far.filter(t => t.outer), place, tcol, 900); root.add(outer);
     root.userData.forestOuter = outer; outer.visible = GFX.quality === 'high';
+    // desert circuits: lone buttes and flat-topped mesas standing out in the sand 300 m to a kilometre away, steep cliffs in bands of
+    // rock (pale and darker layers), a hard cap on top and a skirt of fallen scree round the foot. Red rock at the canyon, tan elsewhere
+    if (sandy) { if (!PROP.mesa) { const prof = [[1.45, 0], [1.28, .06], [1.1, .16], [1, .24], [.97, .5], [.93, .8], [.95, .82], [.93, .86], [0, .87]].map(([x, y]) => new THREE.Vector2(x, y));
+        const ge = new THREE.LatheGeometry(prof, 11).toNonIndexed(), p = ge.attributes.position, col = [];
+        for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), z = p.getZ(k), a = Math.atan2(z, x), w = 1 + .13 * Math.sin(a * 3 + 1) + .08 * Math.sin(a * 7 + y * 9);
+          p.setXYZ(k, x * w, y, z * w);
+          const band = y < .2 ? .62 + y : y > .8 ? .8 : .62 + .26 * Math.sin(y * 38) * Math.sin(y * 11 + 1) + (y > .55 ? .1 : 0); col.push(band, band, band); }
+        ge.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); ge.computeVertexNormals(); PROP.mesa = ge;
+        PROP.mesaMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, flatShading: true, side: THREE.DoubleSide }); }
+      const mr = mulberry32(this.N * 13 + 5), mesas = [], red = this.key === 'canyon';
+      for (let i = 0; i < N; i += Math.max(1, Math.round(60 / this.seg))) for (const sd of [-1, 1]) { if (mr() > (red ? .7 : .35)) continue;
+        const d = 260 + mr() * 640, [x, y] = this.at(i, sd * d); if (this.nearest(x, y).dist < 210 || (this.reserved && this.reserved(x, y))) continue;
+        if (mesas.some((m) => Math.hypot(m.x - x, m.y - y) < 150)) continue;
+        const butte = mr() < .45; mesas.push({ x, y, r: butte ? 24 + mr() * 18 : 40 + mr() * 70, h: (butte ? 38 + mr() * 34 : 32 + mr() * 55) * (red ? 1.35 : 1), a: mr() * 6.283, q: mr() }); }
+      const tc = new THREE.Color();
+      instancedChunks(root, PROP.mesa, PROP.mesaMat, mesas, (o, m) => { o.position.set(m.x, -.5, m.y); o.rotation.set(0, m.a, 0); o.scale.set(m.r, m.h, m.r * (.7 + m.q * .6)); },
+        { cast: false, color: (m) => red ? tc.setHSL(.03 + m.q * .025, .55, .3 + m.q * .07) : tc.setHSL(.075 + m.q * .02, .42, .42 + m.q * .07) }, 900); }
   }
 };
 CircuitWorld.prototype.sync3D = function () {
