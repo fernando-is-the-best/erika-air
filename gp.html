@@ -2073,6 +2073,14 @@ function makeTextures() {
       g.fillStyle = gr; g.fillRect(x, y0, w, len); g.fillRect(x, y0 - s, w, len);
     }
   }, { seed: 41 });
+  // packed snow: bright white with faint blue-grey hollows, sparkly crystals and a few wind-blown drifts
+  TEX.snow = canvasTex(256, (g, s, r) => {
+    g.fillStyle = '#f3f6f9'; g.fillRect(0, 0, s, s);
+    for (let k = 0; k < 60; k++) { const x = r() * s, y = r() * s, rad = 10 + r() * 40; for (const ox of [-s, 0, s]) for (const oy of [-s, 0, s]) { const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, rad);
+      gr.addColorStop(0, `rgba(170,188,212,${.08 + r() * .12})`); gr.addColorStop(1, 'rgba(170,188,212,0)'); g.fillStyle = gr; g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2); } }
+    for (let k = 0; k < 14; k++) { const y = r() * s, a = .05 + r() * .06; g.fillStyle = `rgba(150,170,196,${a})`; g.beginPath(); g.ellipse(r() * s, y, 30 + r() * 60, 2 + r() * 3, (r() - .5) * .3, 0, 7); g.fill(); }
+    speckle(g, s, r, 2400, ['#ffffff', '#dfe7f0', '#c9d5e3'], 1, 1.6, [.3, .8]);
+  }, { seed: 61 });
   // the marshals' trodden path: bare earth in the middle (u = .5), ragged where it meets the grass, with scuffs and pale stones
   // (alpha texture, white so the vertex colour gives the soil its colour)
   TEX.path = canvasTex(128, (g, s, r) => {
@@ -2321,6 +2329,7 @@ function makeMaterials() {
   MAT.dust = std({ map: TEX.dust, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marbles = std({ map: TEX.marbles, transparent: true, depthWrite: false, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.oildry = std({ map: TEX.oildry, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  MAT.snow = std({ map: TEX.snow, roughness: .62 });
   MAT.path = std({ map: TEX.path, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 });
   MAT.marks = std({ map: TEX.marks, transparent: true, depthWrite: false, roughness: .55, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.gravel = macro(std({ map: TEX.gravel, normalMap: TEX.gravelN, normalScale: new THREE.Vector2(.7, .7), roughness: 1 }), 'gravel', 38, .14, 0);
@@ -2360,7 +2369,7 @@ function makeMaterials() {
   MAT.glass = std({ roughness: .05, metalness: .9 });
   MAT.water = std({ color: '#1d4a63', roughness: .22, metalness: 0, envMapIntensity: .45 }); CAR_ENV_MATS.add(MAT.water);
   Object.assign(LAYER, {
-    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, marbles: { mat: MAT.marbles, uv: [1, 1] }, oildry: { mat: MAT.oildry, uv: [1, 1] }, path: { mat: MAT.path, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
+    asphalt: { mat: MAT.asphalt, uv: [6, 6] }, grass: { mat: MAT.grass, uv: [4, 4] }, snow: { mat: MAT.snow, uv: [5, 5] }, marks: { mat: MAT.marks, uv: [1, 1] }, dust: { mat: MAT.dust, uv: [1, 1] }, marbles: { mat: MAT.marbles, uv: [1, 1] }, oildry: { mat: MAT.oildry, uv: [1, 1] }, path: { mat: MAT.path, uv: [1, 1] }, gravel: { mat: MAT.gravel, uv: [5, 5] },
     paint: { mat: MAT.paint, uv: [1, 1] }, runoff: { mat: MAT.runoff, uv: [6, 6] }, props: { mat: MAT.props, uv: [1, 1], cast: true },
     concrete: { mat: MAT.concrete, uv: [3, 1.2], cast: true }, metal: { mat: MAT.metal, uv: [1, 1], cast: true },
     facade: { mat: MAT.facade, uv: [4, 3.2], cast: true }, crowd: { mat: MAT.crowd, uv: [9, 4.5] },
@@ -3220,7 +3229,16 @@ function mapleAtlas() {
   return PROP.mapleAtlas = t;
 }
 // trees: broadleaf, pine and poplar, varied in size, shape and colour (plus Japanese maples where a circuit has them)
-function addTrees(group, trees) {
+// snow lying on the trees: the same leaves, but the lit, upward-facing bits turned white, so a winter forest looks frosted
+function frosty(mat) {
+  if (mat.userData.frost) return mat.userData.frost;
+  const m = mat.clone(); m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11)); diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.7, .78, .8), vec3(.92, .95, .99), (.35 + .5 * smoothstep(.02, .2, lum))); }`); };
+  m.customProgramCacheKey = () => 'frosty-' + mat.uuid;
+  return (mat.userData.frost = m);
+}
+function addTrees(group, trees, snowy) {
   const tint = new THREE.Color(), atlas = foliageAtlas();
   if (!PROP.treeMat) PROP.treeMat = new THREE.MeshStandardMaterial({ map: atlas, alphaTest: .45, side: THREE.DoubleSide, roughness: .85 });
   if (!PROP.trees) PROP.trees = { broad: [treeGeometry('broad', 1), treeGeometry('broad', 2)], pine: [treeGeometry('pine', 3), treeGeometry('pine', 4)], poplar: [treeGeometry('poplar', 5)] };
@@ -3229,7 +3247,7 @@ function addTrees(group, trees) {
   const place = (o, t) => { const s = 1.3 * (t.vr / 2.6) * (.75 + ((t.x * 7.31 + t.y * 3.17) % 1 + 1) % 1 * .5); o.position.set(t.x, 0, t.y); o.rotation.set(0, (t.x * 13.7) % 6.28, 0); o.scale.set(s, s * (.9 + ((t.y * 5.1) % 1 + 1) % 1 * .25), s); };
   const color = (t, i) => tint.setHSL(.22 + ((i * 37) % 10) / 120, .35 + ((i * 11) % 10) / 40, .82 + ((i * 53) % 10) / 45);
   const maples = trees.filter((t) => t.maple);
-  for (const [k, list] of Object.entries(buckets)) { const l2 = list.filter((t) => !t.maple); if (l2.length) instancedChunks(group, PROP.trees[k.slice(0, -1)][+k.slice(-1)], PROP.treeMat, l2, place, { color, shadow: true }); }
+  for (const [k, list] of Object.entries(buckets)) { const l2 = list.filter((t) => !t.maple); if (l2.length) instancedChunks(group, PROP.trees[k.slice(0, -1)][+k.slice(-1)], snowy ? frosty(PROP.treeMat) : PROP.treeMat, l2, place, { color, shadow: true }); }
   if (maples.length) {
     if (!PROP.mapleMat) PROP.mapleMat = new THREE.MeshStandardMaterial({ map: mapleAtlas(), alphaTest: .45, side: THREE.DoubleSide, roughness: .8 });
     if (!PROP.mapleGeo) PROP.mapleGeo = treeGeometry('maple', 11);
@@ -5270,9 +5288,10 @@ CircuitWorld.prototype.build3D = function (root) {
     m.sink = (x, z) => { const d = this.dAt(x, z); return 2.2 * (1 - smooth01((d - hw - 8) / 45)); };
   }
   // ground (desert circuits: sand instead of grass)
-  const desert = !!(TRACK_STYLE[this.key] || {}).desert;
+  const desert = !!(TRACK_STYLE[this.key] || {}).desert, snowy = this.key === 'snowfield';   // Snowfield: deep winter, snow everywhere off the track
   if (city) m.use('concrete').groundTiles(cxm, cym, 4500, 150, -.02, hex('#a9a69e'));
   else if (desert) m.use('gravel').groundTiles(cxm, cym, 4500, 150, -.02, hex('#e2cfa6'));
+  else if (snowy) m.use('snow').groundTiles(cxm, cym, 4500, 150, -.02, hex('#ffffff'));
   else m.use('grass').groundTiles(cxm, cym, 4500, 150, -.02, hex('#8fa274'));
   // racing surface (every 2 samples), darker rubber where the racing line runs
   const rl = this.racingData(CAR_SPECS.road).off, across = [-1, -.75, -.5, -.25, 0, .25, .5, .75, 1];
@@ -5288,11 +5307,11 @@ CircuitWorld.prototype.build3D = function (root) {
   }
   // verge: ground that follows the track exactly for 30 m either side (the open terrain beside it is sunk a little)
   if (this.hgrid) {
-    m.use(city ? 'concrete' : desert ? 'gravel' : 'grass');
-    const vc = hex(city ? '#a9a69e' : desert ? '#e2cfa6' : '#8fa274');
+    m.use(city ? 'concrete' : desert ? 'gravel' : snowy ? 'snow' : 'grass');
+    const vc = hex(city ? '#a9a69e' : desert ? '#e2cfa6' : snowy ? '#ffffff' : '#8fa274');
     // how far the verge can go before it would reach another part of the track
     const reach = (i, s2) => { let r = hw + 1; for (let o = hw + 3; o <= hw + 26; o += 2) { const [x, y] = this.at(i, s2 * o); if (this.dAt(x, y) < o - 2.5) break; r = o; } return r; };
-    const vcA = city ? vc : desert ? hex('#e6d4ac') : hex('#9caf7f'), vcB = city ? vc : desert ? hex('#dbc79c') : hex('#83965f');   // mowing stripes: light and dark bands
+    const vcA = city || snowy ? vc : desert ? hex('#e6d4ac') : hex('#9caf7f'), vcB = city ? vc : snowy ? hex('#eef2f6') : desert ? hex('#dbc79c') : hex('#83965f');   // mowing stripes: light and dark bands
     for (let i = 0; i < N; i += 2) for (const s2 of [-1, 1]) {
       const j = i + 2, ri = reach(i, s2), rj = reach(j % N, s2), vc = ((i * this.seg / 9) | 0) & 1 ? vcA : vcB;
       if (this.bridge && (this.bumpI(i) || this.bumpI(j % N)) && ri > hw + 2.6 && rj > hw + 2.6) {   // ramp: a flat shoulder, then the embankment
@@ -5858,10 +5877,10 @@ CircuitWorld.prototype.build3D = function (root) {
       { color: (t, i) => tint.setHSL(.1 + ((i * 37) % 10) / 200, .25, .82 + ((i * 53) % 10) / 60), shadow: true });
     instancedChunks(root, PROP.scrub, PROP.scrubMat, more, (o, t) => { o.position.set(t.x, -.05, t.y); o.rotation.set(0, t.r, 0); o.scale.set(t.s * 1.2, t.s, t.s); },
       { cast: true, color: (t) => t.dead ? tint.setHSL(.08, .3, .32) : tint.setHSL(.17 + t.r / 100, .2, .34) });
-  } else addTrees(root, this.trees);
+  } else addTrees(root, this.trees, this.key === 'snowfield');
   // grass tufts and wild flowers out on the verges: real little 3D clumps of long grass, some with yellow and white flowers, scattered
   // on the grass from 4 m past the track edge out to about 40 m. Never on gravel, run-off, paths or near another part of the track
-  if (this.scenery !== 'city' && !(TRACK_STYLE[this.key] || {}).desert) {
+  if (this.scenery !== 'city' && !(TRACK_STYLE[this.key] || {}).desert && this.key !== 'snowfield') {
     if (!PROP.tuft) { const r = mulberry32(77), blades = [], flow = [];
       for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283 + r(), lean = .18 + r() * .3, hgt = .35 + r() * .35, m = new THREE.Matrix4().makeRotationY(a).multiply(new THREE.Matrix4().makeRotationZ(lean)).setPosition(Math.cos(a) * .06, 0, Math.sin(a) * .06);
         blades.push({ geo: new THREE.ConeGeometry(.045, hgt, 3).translate(0, hgt / 2, 0), m, color: k % 3 ? '#5f7a34' : '#7f8a45' }); }
@@ -5928,11 +5947,11 @@ CircuitWorld.prototype.build3D = function (root) {
       far.push({ x: x + (r() - .5) * 14, y: y + (r() - .5) * 14, s: (1.3 + r() * .9) * (nd < 120 ? .85 : 1), outer: base >= 300 || (base > 120 && r() < .5) });
     }
     const tint = new THREE.Color(), place = (o, t) => { o.position.set(t.x, 0, t.y); o.rotation.set(0, t.x % 6.28, 0); o.scale.setScalar(t.s); };
-    const tcol = { cast: false, color: (t, i) => tint.setHSL(.24 + (i % 7) / 90, .3, .75 + (i % 5) / 25) };
+    const tcol = { cast: false, color: (t, i) => tint.setHSL(.24 + (i % 7) / 90, .3, .75 + (i % 5) / 25) }, FM = this.key === 'snowfield' ? frosty(F.mat) : F.mat;
     if (sandy) instancedChunks(root, PROP.datePalm, PROP.tuftMat, far, (o, t) => { o.position.set(t.x, 0, t.y); o.rotation.set(0, t.x % 6.28, 0); o.scale.setScalar(t.s * .7); }, { cast: false, color: (t, i) => tint.setHSL(.1, .25, .8 + (i % 5) / 30) }, 900); else
-    instancedChunks(root, F.geo, F.mat, far.filter(t => !t.outer), place, tcol, 900);
+    instancedChunks(root, F.geo, FM, far.filter(t => !t.outer), place, tcol, 900);
     // the outer rows are Graphics: High only (lots of see-through leaves to draw)
-    const outer = new THREE.Group(); outer.name = 'forestOuter'; if (!sandy) instancedChunks(outer, F.geo, F.mat, far.filter(t => t.outer), place, tcol, 900); root.add(outer);
+    const outer = new THREE.Group(); outer.name = 'forestOuter'; if (!sandy) instancedChunks(outer, F.geo, FM, far.filter(t => t.outer), place, tcol, 900); root.add(outer);
     root.userData.forestOuter = outer; outer.visible = GFX.quality === 'high';
   }
 };
