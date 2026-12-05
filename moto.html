@@ -2218,6 +2218,37 @@ function macro(mat, key, scale, amount, stripes) {
   mat.customProgramCacheKey = () => 'macro-' + key;
   return mat;
 }
+// grass that isn't one flat green: sun-dried straw patches, darker lush clumps, and tiny daisies
+// you only see up close (they fade out before they could flicker in the distance)
+function grassPatches(mat) {
+  const base = mat.onBeforeCompile;
+  mat.onBeforeCompile = sh => {
+    base(sh);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('uniform sampler2D macroMap;', `uniform sampler2D macroMap;
+        float gpH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float gpN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(gpH(i), gpH(i + vec2(1, 0)), f.x), mix(gpH(i + vec2(0, 1)), gpH(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        {
+          vec2 wp = vWPos.xz;
+          float lum = dot(diffuseColor.rgb, vec3(.3, .55, .15));
+          // dry patches: big soft blobs with ragged, mottled edges
+          float dn = gpN(wp / 31.0) * .62 + gpN(wp / 9.0 + 5.3) * .26 + gpN(wp / 2.3 + 1.7) * .12;
+          float dry = smoothstep(.57, .68, dn) * (.55 + .45 * gpN(wp / 1.1 + 9.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, lum * vec3(1.75, 1.45, .72), dry * .75);
+          // lush clumps: darker, bluer green
+          float lush = smoothstep(.5, .7, gpN(wp / 3.7 + 21.0) * .7 + gpN(wp / 1.3 + 4.0) * .3) * (1.0 - dry);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(.62, .74, .7), lush);
+          // daisies: tiny white dots in some areas, only close by
+          vec2 dc = wp / .32, di = floor(dc), df = fract(dc) - .5 - (vec2(gpH(di + 2.0), gpH(di + 7.0)) - .5) * .6;
+          float fw = fwidth(dc.x), bed = smoothstep(.55, .75, gpN(wp / 6.0 + 40.0)) * (1.0 - dry);
+          float dot1 = step(gpH(di), .14) * (1.0 - smoothstep(.055, .055 + fw, length(df))) * clamp(1.6 - fw * 6.0, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, .98, .9) * (lum * 2.2 + .5), dot1 * bed * .9);
+        }`);
+  };
+  mat.customProgramCacheKey = () => 'macro-grass-patches';
+}
 // "tar snakes": old cracks in the asphalt sealed with black, slightly shiny tar. They wander in
 // little networks on some stretches of track and not others, and fade out smoothly in the distance.
 // (kept as rough as the asphalt: shinier tar caught the low sun and looked pale from far away)
@@ -2254,6 +2285,7 @@ function makeMaterials() {
   MAT.asphalt = macro(std({ map: TEX.asphalt, normalMap: TEX.asphaltN, normalScale: new THREE.Vector2(.3, .3), roughness: .86 }), 'asphalt', 70, .14, 0);
   tarSnakes(MAT.asphalt);
   MAT.grass = macro(std({ map: TEX.grassC, normalMap: TEX.grassN, normalScale: new THREE.Vector2(.8, .8), roughness: 1 }), 'grass', 55, .22, .07);
+  grassPatches(MAT.grass);
   MAT.dust = std({ map: TEX.dust, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.marbles = std({ map: TEX.marbles, transparent: true, depthWrite: false, roughness: .9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   MAT.oildry = std({ map: TEX.oildry, transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
