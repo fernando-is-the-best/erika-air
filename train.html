@@ -732,6 +732,28 @@ const World = {
         const nP = 5 + (r() * 8 | 0), pads = new THREE.InstancedMesh(R3.padG, R3.padM, nP);
         for (let k = 0; k < nP; k++) { const a = r() * 6.28, rr = rad * (.45 + r() * .4), s = .6 + r() * .7; qq.setFromAxisAngle(ay, r() * 6.28); mx.compose(new THREE.Vector3(c0[0] + Math.cos(a) * rr, wy + .02, c0[2] + Math.sin(a) * rr), qq, new THREE.Vector3(s, 1, s)); pads.setMatrixAt(k, mx); }
         g.add(pads); } }
+    // mountain rocks: boulders that rolled down the slopes and grey crags breaking through the grass, more of them higher up and on
+    // steep ground, a few half-buried in the snow. Only in the mountains, never in a tunnel, on a bridge, at a station or on the cess
+    if (T.snow) { const bo = [];
+      for (let q = 0; q < 460 && bo.length < 220; q++) { const i = Math.round(lerp(i0, i1, r())), p = P[i], sd = r() < .5 ? -1 : 1, off = sd * (11 + r() * r() * 300), big = r() < .14, a = r(), b = r(), c2 = r();
+        if (p.tun || p.brg || this.stn[i] > .1) continue; const y = this.groundY(i, off), sl = Math.abs(this.groundY(i, off + 4 * sd) - y) / 4;
+        if (r() > .4 + sl * 1.6 + smooth(T.snow - 60, T.snow, y) * .5) continue; if (y > T.snow + 40 && r() < .6) continue;
+        const ax = -Math.sin(p.h), az = Math.cos(p.h), sc = big ? 2.4 + a * 3.2 : .35 + a * a * 1.5, n = big ? 1 : 1 + (b * 4 | 0);
+        for (let k = 0; k < n; k++) { const da = k ? (r() - .5) * 7 : 0, dof = k ? (r() - .5) * 5 : 0, o2 = off + dof, s2 = k ? sc * (.4 + r() * .5) : sc;
+          if (Math.abs(o2) < 10) continue; bo.push([p.x + ax * o2 + Math.cos(p.h) * da, this.groundY(i, o2), p.z + az * o2 + Math.sin(p.h) * da, s2, r(), c2, big, y > T.snow]); } }
+      if (bo.length) { if (!R3.rockG) { R3.rockG = [0, 1].map((v0) => { const geo = new THREE.IcosahedronGeometry(1, 1), pa = geo.attributes.position, v = new THREE.Vector3();
+            for (let k = 0; k < pa.count; k++) { v.fromBufferAttribute(pa, k); const f = .78 + .3 * Math.abs(Math.sin(v.x * 3.1 + v0 * 2 + 1) * Math.cos(v.z * 2.7 - v.y * 1.9 + v0));
+              pa.setXYZ(k, v.x * f * (v0 ? 1.5 : 1.2), v.y * f * (v0 ? 1.15 : .7), v.z * f * (v0 ? .9 : 1)); }
+            const g2 = geo.toNonIndexed(); g2.computeVertexNormals(); return g2; });   // flat faces: chipped stone
+          R3.rockM = new THREE.MeshLambertMaterial({ color: 0xffffff }); R3.rockM.userData.own = true; }
+        for (const v0 of [0, 1]) { const list = bo.filter((o) => (o[6] ? 1 : 0) === v0); if (!list.length) continue;
+          const im = new THREE.InstancedMesh(R3.rockG[v0], R3.rockM, list.length), mx = new THREE.Matrix4(), qq = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+          list.forEach(([x, y, z, sc, q, c2, big, snowy], n) => { e.set((q - .5) * .5, q * 6.3, (c2 - .5) * .4); qq.setFromEuler(e);
+            mx.compose(new THREE.Vector3(x, y + sc * (big ? .25 : .2) - (snowy ? sc * .3 : 0), z), qq, new THREE.Vector3(sc, sc, sc)); im.setMatrixAt(n, mx);
+            const l = (S.night ? .03 : .1) + c2 * .07 + q * .03; col.setRGB(l * (1.02 + c2 * .08), l, l * (.96 - c2 * .05));   // grey granite, some with a warm rusty cast
+            if (!snowy && q < .3 && !S.night) col.lerp(new THREE.Color(.07, .09, .045), .4);   // lichen and moss on the older ones
+            im.setColorAt(n, col); });
+          im.castShadow = true; im.receiveShadow = true; g.add(im); } } }
     g.traverse((o) => { if (o.isInstancedMesh && o.count === 0) o.visible = false; });
     R3.world.add(g); return c;
   },
